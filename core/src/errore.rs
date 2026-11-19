@@ -25,6 +25,8 @@ pub enum Errore {
     NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
 
     // Movimento
+    #[error("Movimento non trovato.")]
+    MovimentoNonTrovato,
     #[error("Inserisci una data valida.")]
     DataNonValida,
     #[error("Categoria archiviata: scegline una attiva.")]
@@ -60,6 +62,7 @@ pub enum CodiceErrore {
     NomeDuplicato,
     NomeDuplicatoArchiviata,
     // Movimento
+    MovimentoNonTrovato,
     DataNonValida,
     CategoriaArchiviata,
     CategoriaDiAltroTipo,
@@ -90,6 +93,7 @@ impl Errore {
             Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
             Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
             // Movimento
+            Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
             Errore::DataNonValida => CodiceErrore::DataNonValida,
             Errore::CategoriaArchiviata => CodiceErrore::CategoriaArchiviata,
             Errore::CategoriaDiAltroTipo { .. } => CodiceErrore::CategoriaDiAltroTipo,

@@ -64,6 +64,21 @@ impl Finanze {
         movimento::crea(&mut self.conn, nuovo)
     }
 
+    /// Sostituisce tutti i campi di un Movimento, con le stesse regole della
+    /// creazione: se cambia il Tipo, la Categoria deve essere del nuovo Tipo.
+    pub fn modifica_movimento(
+        &mut self,
+        id: i64,
+        modificato: NuovoMovimento,
+    ) -> Result<Movimento, Errore> {
+        movimento::modifica(&mut self.conn, id, modificato)
+    }
+
+    /// Elimina definitivamente un Movimento (nessun undo).
+    pub fn elimina_movimento(&mut self, id: i64) -> Result<(), Errore> {
+        movimento::elimina(&self.conn, id)
+    }
+
     /// Tutti i Movimenti, dal più recente (a parità di data, l'ultimo inserito).
     pub fn elenca_movimenti(&self) -> Result<Vec<Movimento>, Errore> {
         movimento::elenca(&self.conn)

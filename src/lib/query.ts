@@ -1,6 +1,7 @@
 // Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 
+import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
 
 import { api } from "@/lib/api";
@@ -50,5 +51,28 @@ export function useCreaMovimento() {
         queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),
         queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
       ]),
+  });
+}
+
+/** Dopo ogni scrittura su un Movimento: elenco e conteggi per Categoria. */
+function invalidaMovimentiECategorie() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),
+    queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  ]);
+}
+
+export function useModificaMovimento() {
+  return useMutation({
+    mutationFn: ({ id, modificato }: { id: number; modificato: NuovoMovimento }) =>
+      api.modificaMovimento(id, modificato),
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}
+
+export function useEliminaMovimento() {
+  return useMutation({
+    mutationFn: api.eliminaMovimento,
+    onSuccess: invalidaMovimentiECategorie,
   });
 }

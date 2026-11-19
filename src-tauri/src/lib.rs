@@ -42,6 +42,20 @@ fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movi
 }
 
 #[tauri::command]
+fn modifica_movimento(
+    stato: State<'_, Stato>,
+    id: i64,
+    modificato: NuovoMovimento,
+) -> Result<Movimento, Errore> {
+    stato.finanze().modifica_movimento(id, modificato)
+}
+
+#[tauri::command]
+fn elimina_movimento(stato: State<'_, Stato>, id: i64) -> Result<(), Errore> {
+    stato.finanze().elimina_movimento(id)
+}
+
+#[tauri::command]
 fn elenca_movimenti(stato: State<'_, Stato>) -> Result<Vec<Movimento>, Errore> {
     stato.finanze().elenca_movimenti()
 }
@@ -62,6 +76,8 @@ pub fn run() {
             rinomina_categoria,
             crea_movimento,
             elenca_movimenti,
+            modifica_movimento,
+            elimina_movimento,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");

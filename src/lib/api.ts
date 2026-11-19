@@ -44,4 +44,7 @@ export const api = {
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   elencaMovimenti: () => comando<Movimento[]>("elenca_movimenti"),
+  modificaMovimento: (id: number, modificato: NuovoMovimento) =>
+    comando<Movimento>("modifica_movimento", { id, modificato }),
+  eliminaMovimento: (id: number) => comando<void>("elimina_movimento", { id }),
 };

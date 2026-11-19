@@ -224,3 +224,158 @@ fn il_registro_va_dal_piu_recente_e_a_parita_di_data_dall_ultimo_inserito() {
         [recente, secondo_del_giorno, primo_del_giorno, vecchio]
     );
 }
+
+// Modifica ed eliminazione
+
+fn crea(finanze: &mut Finanze, data: &str, nome_categoria: &str, importo: &str) -> Movimento {
+    let nuovo = nuovo(finanze, data, nome_categoria, importo);
+    finanze.crea_movimento(nuovo).expect("creazione")
+}
+
+#[test]
+fn una_modifica_valida_cambia_tutti_i_campi_e_compare_nel_registro() {
+    let mut finanze = finanze();
+    let originale = crea(&mut finanze, "2026-03-02", "Spesa", "45,90");
+    let altro = crea(&mut finanze, "2026-03-01", "Casa", "700");
+
+    let modificato = finanze
+        .modifica_movimento(
+            originale.id,
+            NuovoMovimento {
+                descrizione: Some("  Mercato ".into()),
+                ..nuovo(&finanze, "2026-03-05", "Svago", "1.234,5")
+            },
+        )
+        .expect("modifica");
+
+    assert_eq!(modificato.id, originale.id);
+    assert_eq!(modificato.data, "2026-03-05");
+    assert_eq!(modificato.tipo, Tipo::Uscita);
+    assert_eq!(modificato.categoria_id, categoria(&finanze, "Svago").id);
+    assert_eq!(modificato.importo.centesimi(), 123_450);
+    assert_eq!(modificato.descrizione.as_deref(), Some("Mercato"));
+    assert_eq!(
+        finanze.elenca_movimenti().expect("elenco"),
+        [modificato, altro]
+    );
+    assert_eq!(categoria(&finanze, "Spesa").movimenti, 0);
+    assert_eq!(categoria(&finanze, "Svago").movimenti, 1);
+}
+
+fn errore_modificando(finanze: &mut Finanze, id: i64, modificato: NuovoMovimento) -> Errore {
+    let prima = finanze.elenca_movimenti().expect("elenco");
+    let errore = finanze
+        .modifica_movimento(id, modificato)
+        .expect_err("modifica rifiutata");
+    assert_eq!(
+        finanze.elenca_movimenti().expect("elenco"),
+        prima,
+        "nulla cambiato"
+    );
+    errore
+}
+
+#[test]
+fn cambiare_il_tipo_senza_una_categoria_del_nuovo_tipo_e_rifiutato() {
+    let mut finanze = finanze();
+    let movimento = crea(&mut finanze, "2026-03-02", "Spesa", "10");
+    let modificato = NuovoMovimento {
+        tipo: Tipo::Entrata,
+        ..nuovo(&finanze, "2026-03-02", "Spesa", "10")
+    };
+
+    let errore = errore_modificando(&mut finanze, movimento.id, modificato);
+
+    assert_eq!(errore.codice(), CodiceErrore::CategoriaDiAltroTipo);
+    assert_eq!(errore.to_string(), "«Spesa» è una categoria di Uscita.");
+}
+
+#[test]
+fn cambiare_il_tipo_con_una_categoria_del_nuovo_tipo_e_accettato() {
+    let mut finanze = finanze();
+    let movimento = crea(&mut finanze, "2026-03-02", "Spesa", "10");
+
+    let modificato = finanze
+        .modifica_movimento(
+            movimento.id,
+            nuovo(&finanze, "2026-03-02", "Rimborsi", "10"),
+        )
+        .expect("modifica");
+
+    assert_eq!(modificato.tipo, Tipo::Entrata);
+    assert_eq!(modificato.categoria_id, categoria(&finanze, "Rimborsi").id);
+}
+
+#[test]
+fn la_modifica_ha_le_stesse_validazioni_della_creazione() {
+    let mut finanze = finanze();
+    let movimento = crea(&mut finanze, "2026-03-02", "Spesa", "10");
+    let casi = [
+        (
+            nuovo(&finanze, "2026-02-30", "Spesa", "10"),
+            CodiceErrore::DataNonValida,
+        ),
+        (
+            nuovo(&finanze, "2026-03-02", "Spesa", "0"),
+            CodiceErrore::ImportoZero,
+        ),
+        (
+            nuovo(&finanze, "2026-03-02", "Spesa", ""),
+            CodiceErrore::ImportoMancante,
+        ),
+        (
+            NuovoMovimento {
+                categoria_id: 9999,
+                ..nuovo(&finanze, "2026-03-02", "Spesa", "10")
+            },
+            CodiceErrore::CategoriaNonTrovata,
+        ),
+        (
+            NuovoMovimento {
+                descrizione: Some("a\nb".into()),
+                ..nuovo(&finanze, "2026-03-02", "Spesa", "10")
+            },
+            CodiceErrore::DescrizioneSuPiuRighe,
+        ),
+    ];
+
+    for (modificato, atteso) in casi {
+        let errore = errore_modificando(&mut finanze, movimento.id, modificato);
+        assert_eq!(errore.codice(), atteso);
+    }
+}
+
+#[test]
+fn modificare_un_movimento_inesistente_e_un_errore_dedicato() {
+    let mut finanze = finanze();
+    let modificato = nuovo(&finanze, "2026-03-02", "Spesa", "10");
+
+    let errore = errore_modificando(&mut finanze, 9999, modificato);
+
+    assert_eq!(errore.codice(), CodiceErrore::MovimentoNonTrovato);
+}
+
+#[test]
+fn un_movimento_eliminato_sparisce_dal_registro() {
+    let mut finanze = finanze();
+    let eliminato = crea(&mut finanze, "2026-03-02", "Spesa", "10");
+    let resta = crea(&mut finanze, "2026-03-01", "Spesa", "20");
+
+    finanze
+        .elimina_movimento(eliminato.id)
+        .expect("eliminazione");
+
+    assert_eq!(finanze.elenca_movimenti().expect("elenco"), [resta]);
+    assert_eq!(categoria(&finanze, "Spesa").movimenti, 1);
+}
+
+#[test]
+fn eliminare_un_movimento_inesistente_e_un_errore_dedicato() {
+    let mut finanze = finanze();
+    let resta = crea(&mut finanze, "2026-03-01", "Spesa", "20");
+
+    let errore = finanze.elimina_movimento(9999).expect_err("inesistente");
+
+    assert_eq!(errore.codice(), CodiceErrore::MovimentoNonTrovato);
+    assert_eq!(finanze.elenca_movimenti().expect("elenco"), [resta]);
+}

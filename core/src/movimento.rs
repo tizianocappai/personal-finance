@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -50,12 +50,26 @@ const COLONNE: &str = "id, data, tipo, categoria_id, importo_centesimi, descrizi
 /// Lunghezza massima della descrizione, in caratteri.
 const MAX_DESCRIZIONE: usize = 200;
 
-pub(crate) fn crea(conn: &mut Connection, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
+/// Campi di un Movimento già validati, pronti per la scrittura.
+struct CampiValidi {
+    importo: Importo,
+    descrizione: Option<String>,
+}
+
+/// Stesse regole per creazione e modifica: data reale, Categoria esistente,
+/// attiva e del Tipo del Movimento, importo e descrizione validi.
+fn valida(conn: &Connection, nuovo: &NuovoMovimento) -> Result<CampiValidi, Errore> {
     valida_data(&nuovo.data)?;
+    verifica_categoria(conn, nuovo.categoria_id, nuovo.tipo)?;
+    Ok(CampiValidi {
+        importo: Importo::da_testo(&nuovo.importo)?,
+        descrizione: normalizza_descrizione(nuovo.descrizione.as_deref())?,
+    })
+}
+
+pub(crate) fn crea(conn: &mut Connection, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     let tx = conn.transaction()?;
-    verifica_categoria(&tx, nuovo.categoria_id, nuovo.tipo)?;
-    let importo = Importo::da_testo(&nuovo.importo)?;
-    let descrizione = normalizza_descrizione(nuovo.descrizione.as_deref())?;
+    let campi = valida(&tx, &nuovo)?;
     let movimento = tx.query_row(
         &format!(
             "INSERT INTO movimento (data, tipo, categoria_id, importo_centesimi, descrizione)
@@ -65,13 +79,51 @@ pub(crate) fn crea(conn: &mut Connection, nuovo: NuovoMovimento) -> Result<Movim
             nuovo.data,
             nuovo.tipo,
             nuovo.categoria_id,
-            importo.centesimi(),
-            descrizione
+            campi.importo.centesimi(),
+            campi.descrizione
         ],
         Movimento::da_riga,
     )?;
     tx.commit()?;
     Ok(movimento)
+}
+
+/// Sostituisce tutti i campi del Movimento `id`, con le regole della creazione.
+pub(crate) fn modifica(
+    conn: &mut Connection,
+    id: i64,
+    modificato: NuovoMovimento,
+) -> Result<Movimento, Errore> {
+    let tx = conn.transaction()?;
+    let campi = valida(&tx, &modificato)?;
+    let movimento = tx
+        .query_row(
+            &format!(
+                "UPDATE movimento
+                 SET data = ?2, tipo = ?3, categoria_id = ?4, importo_centesimi = ?5, descrizione = ?6
+                 WHERE id = ?1 RETURNING {COLONNE}"
+            ),
+            params![
+                id,
+                modificato.data,
+                modificato.tipo,
+                modificato.categoria_id,
+                campi.importo.centesimi(),
+                campi.descrizione
+            ],
+            Movimento::da_riga,
+        )
+        .optional()?
+        .ok_or(Errore::MovimentoNonTrovato)?;
+    tx.commit()?;
+    Ok(movimento)
+}
+
+pub(crate) fn elimina(conn: &Connection, id: i64) -> Result<(), Errore> {
+    match conn.execute("DELETE FROM movimento WHERE id = ?1", [id])? {
+        0 => Err(Errore::MovimentoNonTrovato),
+        _ => Ok(()),
+    }
 }
 
 /// Un giorno reale nel formato `AAAA-MM-GG`.
