@@ -37,6 +37,15 @@ export function useRinominaCategoria() {
   });
 }
 
+/** Archivia (`archiviata: true`) o riattiva una Categoria. */
+export function useArchiviaCategoria() {
+  return useMutation({
+    mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
+      archiviata ? api.archiviaCategoria(id) : api.ripristinaCategoria(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
 // Movimenti
 
 // Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.

@@ -29,7 +29,8 @@ function importoDaModificare(centesimi: number): string {
 /**
  * Riga del Registro trasformata in form: stessi campi del «Nuovo movimento»,
  * Tipo come select. Focus sull'importo, Esc annulla, errori sotto i campi.
- * Cambiare il Tipo azzera la Categoria (ADR 0001: va riscelta).
+ * Cambiare il Tipo azzera la Categoria (ADR 0001: va riscelta). Una Categoria
+ * archiviata già assegnata resta scelta e si può tenere.
  */
 export function RigaModificaMovimento({
   movimento,
@@ -61,7 +62,10 @@ export function RigaModificaMovimento({
     if (importo instanceof HTMLInputElement) importo.select();
   }, []);
 
-  const scelte = categorie.filter((c) => c.tipo === bozza.tipo && !c.archiviata);
+  // Attive del Tipo, più quella già assegnata anche se archiviata (solo per questo Movimento).
+  const scelte = categorie.filter(
+    (c) => c.tipo === bozza.tipo && (!c.archiviata || c.id === movimento.categoriaId),
+  );
 
   function aggiorna(campo: CampoMovimento, cambi: Partial<BozzaMovimento>) {
     setBozza((b) => ({ ...b, ...cambi }));
@@ -82,7 +86,7 @@ export function RigaModificaMovimento({
   function salva(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (modifica.isPending) return;
-    const trovati = validaMovimento(bozza, categorie);
+    const trovati = validaMovimento(bozza, categorie, movimento.categoriaId);
     if (Object.keys(trovati).length > 0 || bozza.categoriaId === null) {
       mostraErrori(trovati);
       return;
@@ -185,7 +189,7 @@ export function RigaModificaMovimento({
               <NativeSelectOption value="">Scegli…</NativeSelectOption>
               {scelte.map((c) => (
                 <NativeSelectOption key={c.id} value={c.id}>
-                  {c.nome}
+                  {c.archiviata ? `${c.nome} (archiviata)` : c.nome}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

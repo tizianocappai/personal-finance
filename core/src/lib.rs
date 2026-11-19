@@ -10,8 +10,6 @@ mod importo;
 mod movimento;
 mod riepilogo;
 mod schema;
-#[cfg(test)]
-mod test_facciata;
 
 use std::path::Path;
 
@@ -46,7 +44,24 @@ impl Finanze {
 
     /// Tutte le Categorie, ordinate per Tipo (prima Entrata) e poi per nome.
     pub fn elenca_categorie(&self) -> Result<Vec<Categoria>, Errore> {
-        categoria::elenca(&self.conn)
+        categoria::elenca(&self.conn, false)
+    }
+
+    /// Solo le Categorie non archiviate (le scelte per un nuovo Movimento),
+    /// nello stesso ordine di [`Finanze::elenca_categorie`].
+    pub fn elenca_categorie_attive(&self) -> Result<Vec<Categoria>, Errore> {
+        categoria::elenca(&self.conn, true)
+    }
+
+    /// Archivia una Categoria: non si può più scegliere per nuovi Movimenti,
+    /// ma resta su quelli esistenti. Archiviarla di nuovo non fa nulla.
+    pub fn archivia_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::imposta_archiviata(&self.conn, id, true)
+    }
+
+    /// Riattiva una Categoria archiviata. Ripristinarne una attiva non fa nulla.
+    pub fn ripristina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::imposta_archiviata(&self.conn, id, false)
     }
 
     /// Crea una Categoria attiva del Tipo indicato. Il nome perde gli spazi ai

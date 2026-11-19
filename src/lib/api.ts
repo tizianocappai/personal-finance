@@ -44,6 +44,9 @@ export const api = {
   elencaCategorie: () => comando<Categoria[]>("elenca_categorie"),
   creaCategoria: (nome: string, tipo: Tipo) => comando<Categoria>("crea_categoria", { nome, tipo }),
   rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
+  elencaCategorieAttive: () => comando<Categoria[]>("elenca_categorie_attive"),
+  archiviaCategoria: (id: number) => comando<Categoria>("archivia_categoria", { id }),
+  ripristinaCategoria: (id: number) => comando<Categoria>("ripristina_categoria", { id }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   elencaMovimenti: () => comando<Movimento[]>("elenca_movimenti"),

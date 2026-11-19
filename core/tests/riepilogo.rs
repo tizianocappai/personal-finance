@@ -244,6 +244,29 @@ fn una_categoria_rinominata_compare_una_volta_sola() {
 }
 
 #[test]
+fn le_categorie_archiviate_compaiono_solo_se_hanno_movimenti_nel_periodo() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-02-05", "Svago", "45");
+    registra(&mut finanze, "2026-02-06", "Spesa", "15");
+    let svago = categoria(&finanze, "Svago");
+    let salute = categoria(&finanze, "Salute");
+    finanze.archivia_categoria(svago.id).expect("archivia Svago");
+    finanze.archivia_categoria(salute.id).expect("archivia Salute");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        voci(&finanze, &r.mesi[1].categorie),
+        [("Svago".into(), 4_500, 75), ("Spesa".into(), 1_500, 25)]
+    );
+    assert_eq!(
+        voci(&finanze, &r.totale.categorie),
+        [("Svago".into(), 4_500, 75), ("Spesa".into(), 1_500, 25)],
+        "Salute, archiviata senza Movimenti, esclusa"
+    );
+}
+
+#[test]
 fn gli_anni_disponibili_sono_quelli_con_movimenti_dal_piu_recente() {
     let mut finanze = finanze();
     assert!(finanze.anni_con_movimenti().unwrap().is_empty());
