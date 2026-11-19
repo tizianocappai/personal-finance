@@ -1,4 +1,4 @@
-use pf_core::{Categoria, CodiceErrore, Finanze, NuovoMovimento, Tipo};
+use pf_core::{Categoria, CodiceErrore, FiltroCategorie, Finanze, NuovoMovimento, Tipo};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -6,7 +6,7 @@ fn finanze() -> Finanze {
 
 fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .find(|c| c.nome == nome)
@@ -21,7 +21,9 @@ fn una_categoria_senza_movimenti_si_elimina() {
     let eliminata = finanze.elimina_categoria(svago.id).expect("eliminazione");
 
     assert_eq!(eliminata, svago);
-    let categorie = finanze.elenca_categorie().unwrap();
+    let categorie = finanze
+        .elenca_categorie(&FiltroCategorie::default())
+        .unwrap();
     assert_eq!(categorie.len(), 9);
     assert!(categorie.iter().all(|c| c.id != svago.id));
 }
@@ -51,7 +53,7 @@ fn una_categoria_con_movimenti_non_si_elimina() {
     );
     assert!(
         finanze
-            .elenca_categorie()
+            .elenca_categorie(&FiltroCategorie::default())
             .unwrap()
             .iter()
             .any(|c| c.id == spesa.id)
@@ -136,4 +138,45 @@ fn i_movimenti_di_una_categoria_archiviata_si_possono_riassegnare() {
 
     assert_eq!(finanze.riassegna_movimenti(spesa.id, casa.id).unwrap(), 1);
     assert_eq!(categoria(&finanze, "Casa").movimenti, 1);
+}
+
+#[test]
+fn annullare_l_eliminazione_ricrea_la_categoria_com_era() {
+    let mut finanze = finanze();
+    let svago = categoria(&finanze, "Svago");
+    finanze.archivia_categoria(svago.id).expect("archiviazione");
+    let eliminata = finanze.elimina_categoria(svago.id).expect("eliminazione");
+
+    let ricreata = finanze
+        .annulla_eliminazione_categoria(&eliminata)
+        .expect("annullamento");
+
+    assert_eq!(ricreata.nome, "Svago");
+    assert_eq!(ricreata.tipo, Tipo::Uscita);
+    assert!(ricreata.archiviata);
+    assert_eq!(ricreata.movimenti, 0);
+    assert_eq!(categoria(&finanze, "Svago"), ricreata);
+}
+
+#[test]
+fn annullare_l_eliminazione_con_il_nome_ormai_occupato_non_crea_nulla() {
+    let mut finanze = finanze();
+    let svago = categoria(&finanze, "Svago");
+    let eliminata = finanze.elimina_categoria(svago.id).expect("eliminazione");
+    finanze
+        .crea_categoria("svago", Tipo::Uscita)
+        .expect("nuova omonima");
+
+    let errore = finanze
+        .annulla_eliminazione_categoria(&eliminata)
+        .unwrap_err();
+
+    assert_eq!(errore.codice(), CodiceErrore::NomeDuplicato);
+    assert_eq!(
+        finanze
+            .elenca_categorie(&FiltroCategorie::default())
+            .unwrap()
+            .len(),
+        10
+    );
 }

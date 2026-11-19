@@ -229,14 +229,15 @@ pub struct TotaliMovimenti {
     pub saldo: i64,
 }
 
-/// Anni distinti in cui c'è almeno un Movimento, dal più recente.
-pub(crate) fn anni(conn: &Connection) -> Result<Vec<i32>, Errore> {
+/// Anni distinti con almeno un Movimento, più `anno_corrente`, dal più recente.
+pub(crate) fn anni(conn: &Connection, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
     let mut stmt = conn.prepare(
-        "SELECT DISTINCT CAST(substr(data, 1, 4) AS INTEGER) AS anno
-         FROM movimento ORDER BY anno DESC",
+        "SELECT CAST(substr(data, 1, 4) AS INTEGER) AS anno FROM movimento
+         UNION SELECT ?1
+         ORDER BY anno DESC",
     )?;
     let anni = stmt
-        .query_map([], |riga| riga.get(0))?
+        .query_map([anno_corrente], |riga| riga.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(anni)
 }
@@ -246,7 +247,7 @@ pub(crate) fn totali(
     conn: &Connection,
     filtro: &FiltroMovimenti,
 ) -> Result<TotaliMovimenti, Errore> {
-    let (dal, al) = filtro.intervallo();
+    let (dal, al) = filtro.intervallo()?;
     let totali = conn.query_row(
         &format!(
             "SELECT COUNT(*) AS movimenti,
@@ -270,7 +271,7 @@ pub(crate) fn totali(
 }
 
 /// Quali Movimenti mostrare nel Registro: un anno e, facoltativamente, un mese
-/// (1–12), un Tipo e una Categoria. I campi assenti non filtrano.
+/// (1–12, altrimenti [`Errore::MeseNonValido`]), un Tipo e una Categoria. I campi assenti non filtrano.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -284,16 +285,18 @@ pub struct FiltroMovimenti {
 impl FiltroMovimenti {
     /// Intervallo di date `[dal, al)` coperto dal filtro, come testo
     /// `AAAA-MM-GG`: confrontabile come stringa, usa l'indice su `data`.
-    fn intervallo(&self) -> (String, String) {
+    /// [`Errore::MeseNonValido`] se il mese è fuori da 1–12.
+    fn intervallo(&self) -> Result<(String, String), Errore> {
         let anno = self.anno;
-        match self.mese {
+        Ok(match self.mese {
+            Some(mese) if !(1..=12).contains(&mese) => return Err(Errore::MeseNonValido),
             None => (format!("{anno:04}-01-01"), format!("{:04}-01-01", anno + 1)),
             Some(12) => (format!("{anno:04}-12-01"), format!("{:04}-01-01", anno + 1)),
             Some(mese) => (
                 format!("{anno:04}-{mese:02}-01"),
                 format!("{anno:04}-{:02}-01", mese + 1),
             ),
-        }
+        })
     }
 }
 
@@ -307,7 +310,7 @@ pub(crate) fn elenca_filtrati(
     conn: &Connection,
     filtro: &FiltroMovimenti,
 ) -> Result<Vec<Movimento>, Errore> {
-    let (dal, al) = filtro.intervallo();
+    let (dal, al) = filtro.intervallo()?;
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLONNE} FROM movimento WHERE {DOVE_FILTRO} ORDER BY data DESC, id DESC"
     ))?;

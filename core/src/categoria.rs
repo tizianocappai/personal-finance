@@ -84,18 +84,28 @@ const SELEZIONA: &str = "SELECT c.id, c.nome, c.tipo, c.archiviata,
         (SELECT count(*) FROM movimento m WHERE m.categoria_id = c.id) AS movimenti
      FROM categoria c";
 
-/// Tutte le Categorie o, con `solo_attive`, quelle non archiviate.
-pub(crate) fn elenca(conn: &Connection, solo_attive: bool) -> Result<Vec<Categoria>, Errore> {
-    let dove = if solo_attive {
-        "WHERE NOT c.archiviata"
-    } else {
-        ""
-    };
+/// Quali Categorie elencare. Il valore di default (nessun Tipo, `solo_attive`
+/// falso) le comprende tutte.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FiltroCategorie {
+    /// Solo le Categorie di questo Tipo.
+    pub tipo: Option<Tipo>,
+    /// Solo le Categorie non archiviate (le scelte per un nuovo Movimento).
+    pub solo_attive: bool,
+}
+
+pub(crate) fn elenca(
+    conn: &Connection,
+    filtro: &FiltroCategorie,
+) -> Result<Vec<Categoria>, Errore> {
     let mut stmt = conn.prepare(&format!(
-        "{SELEZIONA} {dove} ORDER BY c.tipo = 'uscita', c.nome_chiave, c.id"
+        "{SELEZIONA} WHERE (?1 IS NULL OR c.tipo = ?1) AND (NOT ?2 OR NOT c.archiviata)
+         ORDER BY c.tipo = 'uscita', c.nome_chiave, c.id"
     ))?;
     let categorie = stmt
-        .query_map([], Categoria::da_riga)?
+        .query_map(params![filtro.tipo, filtro.solo_attive], Categoria::da_riga)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(categorie)
 }
@@ -138,11 +148,29 @@ fn valida_nome<'a>(
 }
 
 pub(crate) fn crea(conn: &mut Connection, nome: &str, tipo: Tipo) -> Result<Categoria, Errore> {
+    inserisci(conn, nome, tipo, false)
+}
+
+/// Ricrea una Categoria eliminata (era senza Movimenti) con nome, Tipo e archiviazione.
+pub(crate) fn annulla_eliminazione(
+    conn: &mut Connection,
+    eliminata: &Categoria,
+) -> Result<Categoria, Errore> {
+    inserisci(conn, &eliminata.nome, eliminata.tipo, eliminata.archiviata)
+}
+
+/// Inserisce una Categoria in un'unica transazione, validandone il nome.
+fn inserisci(
+    conn: &mut Connection,
+    nome: &str,
+    tipo: Tipo,
+    archiviata: bool,
+) -> Result<Categoria, Errore> {
     let tx = conn.transaction()?;
     let nome = valida_nome(&tx, nome, tipo, None)?;
     tx.execute(
-        "INSERT INTO categoria (nome, nome_chiave, tipo) VALUES (?1, ?2, ?3)",
-        params![nome, chiave_nome(nome), tipo],
+        "INSERT INTO categoria (nome, nome_chiave, tipo, archiviata) VALUES (?1, ?2, ?3, ?4)",
+        params![nome, chiave_nome(nome), tipo, archiviata],
     )?;
     let creata = per_id(&tx, tx.last_insert_rowid())?;
     tx.commit()?;
@@ -162,7 +190,7 @@ pub(crate) fn rinomina(conn: &mut Connection, id: i64, nome: &str) -> Result<Cat
     Ok(rinominata)
 }
 
-/// Archivia (`true`) o ripristina (`false`) una Categoria. Idempotente.
+/// Archivia (`true`) o riattiva (`false`) una Categoria. Idempotente.
 pub(crate) fn imposta_archiviata(
     conn: &Connection,
     id: i64,

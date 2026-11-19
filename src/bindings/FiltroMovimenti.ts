@@ -3,6 +3,6 @@ import type { Tipo } from "./Tipo";
 
 /**
  * Quali Movimenti mostrare nel Registro: un anno e, facoltativamente, un mese
- * (1–12), un Tipo e una Categoria. I campi assenti non filtrano.
+ * (1–12, altrimenti [`Errore::MeseNonValido`]), un Tipo e una Categoria. I campi assenti non filtrano.
  */
 export type FiltroMovimenti = { anno: number, mese: number | null, tipo: Tipo | null, categoriaId: number | null, };

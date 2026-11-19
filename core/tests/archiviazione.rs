@@ -1,4 +1,4 @@
-use pf_core::{Categoria, CodiceErrore, Finanze, Movimento, NuovoMovimento, Tipo};
+use pf_core::{Categoria, CodiceErrore, FiltroCategorie, Finanze, Movimento, NuovoMovimento, Tipo};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -6,7 +6,7 @@ fn finanze() -> Finanze {
 
 fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .find(|c| c.nome == nome)
@@ -44,33 +44,43 @@ fn una_categoria_archiviata_resta_nell_elenco_ma_non_tra_le_attive() {
 
     assert!(archiviata.archiviata);
     assert_eq!(archiviata.nome, "Svago");
-    assert!(finanze.elenca_categorie().unwrap().contains(&archiviata));
-    let attive = finanze.elenca_categorie_attive().expect("attive");
+    assert!(
+        finanze
+            .elenca_categorie(&FiltroCategorie::default())
+            .unwrap()
+            .contains(&archiviata)
+    );
+    let attive = finanze.elenca_categorie(&attive()).expect("attive");
     assert_eq!(attive.len(), 9);
     assert!(attive.iter().all(|c| c.id != svago.id && !c.archiviata));
 }
 
 #[test]
-fn una_categoria_ripristinata_torna_tra_le_attive() {
+fn una_categoria_riattivata_torna_tra_le_attive() {
     let mut finanze = finanze();
     let svago = categoria(&finanze, "Svago");
     finanze.archivia_categoria(svago.id).expect("archiviazione");
 
-    let ripristinata = finanze.ripristina_categoria(svago.id).expect("ripristino");
+    let riattivata = finanze.riattiva_categoria(svago.id).expect("riattivazione");
 
-    assert_eq!(ripristinata, svago);
-    assert!(finanze.elenca_categorie_attive().unwrap().contains(&svago));
+    assert_eq!(riattivata, svago);
+    assert!(
+        finanze
+            .elenca_categorie(&attive())
+            .unwrap()
+            .contains(&svago)
+    );
 }
 
 #[test]
-fn archiviare_o_ripristinare_una_categoria_inesistente_e_un_errore() {
+fn archiviare_o_riattivare_una_categoria_inesistente_e_un_errore() {
     let mut finanze = finanze();
 
     let archivia = finanze.archivia_categoria(999).unwrap_err();
-    let ripristina = finanze.ripristina_categoria(999).unwrap_err();
+    let riattiva = finanze.riattiva_categoria(999).unwrap_err();
 
     assert_eq!(archivia.codice(), CodiceErrore::CategoriaNonTrovata);
-    assert_eq!(ripristina.codice(), CodiceErrore::CategoriaNonTrovata);
+    assert_eq!(riattiva.codice(), CodiceErrore::CategoriaNonTrovata);
 }
 
 #[test]
@@ -163,4 +173,57 @@ fn modificando_un_movimento_attivo_non_si_sceglie_una_categoria_archiviata() {
 
     assert_eq!(errore.codice(), CodiceErrore::CategoriaArchiviata);
     assert_eq!(finanze.elenca_movimenti().unwrap(), [movimento]);
+}
+
+fn attive() -> FiltroCategorie {
+    FiltroCategorie {
+        tipo: None,
+        solo_attive: true,
+    }
+}
+
+#[test]
+fn le_categorie_si_filtrano_per_tipo_e_solo_attive() {
+    let mut finanze = finanze();
+    let svago = categoria(&finanze, "Svago");
+    finanze.archivia_categoria(svago.id).expect("archiviazione");
+
+    let nomi = |filtro: FiltroCategorie| -> Vec<String> {
+        finanze
+            .elenca_categorie(&filtro)
+            .expect("elenco")
+            .into_iter()
+            .map(|c| c.nome)
+            .collect()
+    };
+
+    assert_eq!(
+        nomi(FiltroCategorie {
+            tipo: Some(Tipo::Entrata),
+            solo_attive: false,
+        }),
+        ["Altre entrate", "Rimborsi", "Stipendio"]
+    );
+    assert_eq!(
+        nomi(FiltroCategorie {
+            tipo: Some(Tipo::Uscita),
+            solo_attive: true,
+        }),
+        [
+            "Altre uscite",
+            "Bollette",
+            "Casa",
+            "Salute",
+            "Spesa",
+            "Trasporti"
+        ]
+    );
+    assert_eq!(
+        nomi(FiltroCategorie {
+            tipo: Some(Tipo::Uscita),
+            solo_attive: false,
+        })
+        .len(),
+        7
+    );
 }

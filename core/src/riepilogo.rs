@@ -67,21 +67,37 @@ struct Somma {
     mese: u32,
     categoria_id: i64,
     tipo: Tipo,
-    movimenti: u32,
     centesimi: i64,
 }
+
+/// Riga di un `GROUP BY` per periodo: conteggio e totali per Tipo, in centesimi.
+#[derive(Clone, Copy, Default)]
+struct Periodo {
+    mese: u32,
+    movimenti: u32,
+    entrate: i64,
+    uscite: i64,
+}
+
+/// Espressioni SQL del raggruppamento: per mese (1–12) o per anno intero (0).
+const PER_MESE: &str = "CAST(substr(m.data, 6, 2) AS INTEGER)";
+const PER_ANNO: &str = "0";
 
 pub(crate) fn annuale(conn: &Connection, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
     let dal = format!("{anno:04}-01-01");
     let al = format!("{:04}-01-01", anno + 1);
-    let per_mese = somme(conn, "CAST(substr(m.data, 6, 2) AS INTEGER)", &dal, &al)?;
-    let per_anno = somme(conn, "0", &dal, &al)?;
+    let somme_mesi = somme(conn, PER_MESE, &dal, &al)?;
+    let periodi_mesi = periodi(conn, PER_MESE, &dal, &al)?;
 
     let mut progressivo = 0;
     let mesi = (1..=12)
         .map(|mese| {
-            let righe: Vec<&Somma> = per_mese.iter().filter(|s| s.mese == mese).collect();
-            let periodo = Periodo::da_somme(&righe);
+            let periodo = periodi_mesi
+                .iter()
+                .find(|p| p.mese == mese)
+                .copied()
+                .unwrap_or_default();
+            let righe: Vec<&Somma> = somme_mesi.iter().filter(|s| s.mese == mese).collect();
             progressivo += periodo.saldo();
             MeseRiepilogo {
                 mese,
@@ -95,8 +111,11 @@ pub(crate) fn annuale(conn: &Connection, anno: i32) -> Result<RiepilogoAnnuale, 
         })
         .collect();
 
-    let righe: Vec<&Somma> = per_anno.iter().collect();
-    let periodo = Periodo::da_somme(&righe);
+    let somme_anno = somme(conn, PER_ANNO, &dal, &al)?;
+    let periodo = periodi(conn, PER_ANNO, &dal, &al)?
+        .pop()
+        .unwrap_or_default();
+    let righe: Vec<&Somma> = somme_anno.iter().collect();
     Ok(RiepilogoAnnuale {
         anno,
         mesi,
@@ -115,7 +134,7 @@ pub(crate) fn annuale(conn: &Connection, anno: i32) -> Result<RiepilogoAnnuale, 
 fn somme(conn: &Connection, periodo: &str, dal: &str, al: &str) -> Result<Vec<Somma>, Errore> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {periodo} AS mese, m.categoria_id, m.tipo,
-                COUNT(*) AS movimenti, SUM(m.importo_centesimi) AS centesimi
+                SUM(m.importo_centesimi) AS centesimi
          FROM movimento m JOIN categoria c ON c.id = m.categoria_id
          WHERE m.data >= ?1 AND m.data < ?2
          GROUP BY mese, m.categoria_id
@@ -127,7 +146,6 @@ fn somme(conn: &Connection, periodo: &str, dal: &str, al: &str) -> Result<Vec<So
                 mese: riga.get("mese")?,
                 categoria_id: riga.get("categoria_id")?,
                 tipo: riga.get("tipo")?,
-                movimenti: riga.get("movimenti")?,
                 centesimi: riga.get("centesimi")?,
             })
         })?
@@ -135,33 +153,35 @@ fn somme(conn: &Connection, periodo: &str, dal: &str, al: &str) -> Result<Vec<So
     Ok(somme)
 }
 
-/// Totali per Tipo di un periodo, dalle somme per Categoria (interi).
-struct Periodo {
-    movimenti: u32,
-    entrate: i64,
-    uscite: i64,
+/// Conteggio e totali per Tipo di ogni periodo con Movimenti in `[dal, al)`.
+fn periodi(conn: &Connection, periodo: &str, dal: &str, al: &str) -> Result<Vec<Periodo>, Errore> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {periodo} AS mese, COUNT(*) AS movimenti,
+                COALESCE(SUM(CASE WHEN m.tipo = 'entrata' THEN m.importo_centesimi END), 0) AS entrate,
+                COALESCE(SUM(CASE WHEN m.tipo = 'uscita' THEN m.importo_centesimi END), 0) AS uscite
+         FROM movimento m
+         WHERE m.data >= ?1 AND m.data < ?2
+         GROUP BY mese"
+    ))?;
+    let periodi = stmt
+        .query_map(params![dal, al], |riga| {
+            Ok(Periodo {
+                mese: riga.get("mese")?,
+                movimenti: riga.get("movimenti")?,
+                entrate: riga.get("entrate")?,
+                uscite: riga.get("uscite")?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(periodi)
 }
 
 impl Periodo {
-    fn da_somme(righe: &[&Somma]) -> Self {
-        let del_tipo = |tipo| {
-            righe
-                .iter()
-                .filter(|s| s.tipo == tipo)
-                .map(|s| s.centesimi)
-                .sum()
-        };
-        Self {
-            movimenti: righe.iter().map(|s| s.movimenti).sum(),
-            entrate: del_tipo(Tipo::Entrata),
-            uscite: del_tipo(Tipo::Uscita),
-        }
-    }
-
     fn saldo(&self) -> i64 {
         self.entrate - self.uscite
     }
 
+    /// Ripartizione per Categoria: quota sul totale del Tipo nel periodo.
     fn voci(&self, righe: &[&Somma]) -> Vec<VoceCategoria> {
         righe
             .iter()

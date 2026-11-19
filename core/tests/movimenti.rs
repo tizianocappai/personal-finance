@@ -1,4 +1,6 @@
-use pf_core::{Categoria, CodiceErrore, Errore, Finanze, Movimento, NuovoMovimento, Tipo};
+use pf_core::{
+    Categoria, CodiceErrore, Errore, FiltroCategorie, Finanze, Movimento, NuovoMovimento, Tipo,
+};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -6,7 +8,7 @@ fn finanze() -> Finanze {
 
 fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .find(|c| c.nome == nome)

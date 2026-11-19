@@ -1,5 +1,6 @@
 use pf_core::{
-    Categoria, FiltroMovimenti, Finanze, Movimento, NuovoMovimento, Tipo, TotaliMovimenti,
+    Categoria, CodiceErrore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
+    Tipo, TotaliMovimenti,
 };
 
 fn finanze() -> Finanze {
@@ -8,7 +9,7 @@ fn finanze() -> Finanze {
 
 fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .find(|c| c.nome == nome)
@@ -249,9 +250,9 @@ fn senza_risultati_i_totali_sono_zero() {
 }
 
 #[test]
-fn gli_anni_con_movimenti_sono_distinti_dal_piu_recente() {
+fn gli_anni_disponibili_sono_quelli_con_movimenti_piu_l_anno_corrente() {
     let mut finanze = finanze();
-    assert!(finanze.anni_con_movimenti().expect("anni").is_empty());
+    assert_eq!(finanze.anni_disponibili(2026).expect("anni"), [2026]);
 
     registra(&mut finanze, "2024-06-01", "Spesa", "1");
     registra(&mut finanze, "2026-01-01", "Spesa", "1");
@@ -259,7 +260,28 @@ fn gli_anni_con_movimenti_sono_distinti_dal_piu_recente() {
     registra(&mut finanze, "2025-02-03", "Casa", "1");
 
     assert_eq!(
-        finanze.anni_con_movimenti().expect("anni"),
+        finanze.anni_disponibili(2026).expect("anni"),
         [2026, 2025, 2024]
     );
+    assert_eq!(
+        finanze.anni_disponibili(2027).expect("anni"),
+        [2027, 2026, 2025, 2024]
+    );
+}
+
+#[test]
+fn un_mese_fuori_da_1_12_e_un_errore() {
+    let finanze = finanze();
+    for mese in [0, 13] {
+        let filtro = FiltroMovimenti {
+            mese: Some(mese),
+            ..anno(2026)
+        };
+
+        let errore = finanze.elenca_movimenti_filtrati(&filtro).unwrap_err();
+        assert_eq!(errore.codice(), CodiceErrore::MeseNonValido);
+        assert_eq!(errore.to_string(), "Il mese va da 1 a 12.");
+        let errore = finanze.totali_movimenti(&filtro).unwrap_err();
+        assert_eq!(errore.codice(), CodiceErrore::MeseNonValido);
+    }
 }

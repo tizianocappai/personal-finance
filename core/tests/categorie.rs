@@ -1,4 +1,4 @@
-use pf_core::{CodiceErrore, Finanze, Tipo};
+use pf_core::{CodiceErrore, FiltroCategorie, Finanze, Tipo};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -16,7 +16,9 @@ fn una_categoria_creata_compare_nell_elenco_con_nome_ripulito_e_tipo() {
     assert_eq!(creata.tipo, Tipo::Uscita);
     assert!(!creata.archiviata);
     assert_eq!(creata.movimenti, 0);
-    let elenco = finanze.elenca_categorie().expect("elenco");
+    let elenco = finanze
+        .elenca_categorie(&FiltroCategorie::default())
+        .expect("elenco");
     assert!(elenco.contains(&creata));
 }
 
@@ -28,7 +30,13 @@ fn un_nome_vuoto_o_di_soli_spazi_e_rifiutato() {
         let errore = finanze.crea_categoria(nome, Tipo::Entrata).unwrap_err();
         assert_eq!(errore.codice(), CodiceErrore::NomeVuoto);
     }
-    assert_eq!(finanze.elenca_categorie().expect("elenco").len(), 10);
+    assert_eq!(
+        finanze
+            .elenca_categorie(&FiltroCategorie::default())
+            .expect("elenco")
+            .len(),
+        10
+    );
 }
 
 #[test]
@@ -56,7 +64,7 @@ fn lo_stesso_nome_e_ammesso_in_tipi_diversi() {
 
     assert_eq!(creata.tipo, Tipo::Entrata);
     let omonime = finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco")
         .into_iter()
         .filter(|c| c.nome == "Spesa")
@@ -66,7 +74,7 @@ fn lo_stesso_nome_e_ammesso_in_tipi_diversi() {
 
 fn categoria_chiamata(finanze: &Finanze, nome: &str, tipo: Tipo) -> pf_core::Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco")
         .into_iter()
         .find(|c| c.nome == nome && c.tipo == tipo)
@@ -91,7 +99,7 @@ fn rinominare_cambia_il_nome_e_mantiene_id_e_tipo() {
     );
     assert!(
         finanze
-            .elenca_categorie()
+            .elenca_categorie(&FiltroCategorie::default())
             .expect("elenco")
             .iter()
             .all(|c| c.nome != "Svago")
@@ -164,7 +172,7 @@ fn una_categoria_senza_movimenti_ha_conteggio_zero() {
 
     assert!(
         finanze
-            .elenca_categorie()
+            .elenca_categorie(&FiltroCategorie::default())
             .expect("elenco")
             .iter()
             .all(|c| c.movimenti == 0)

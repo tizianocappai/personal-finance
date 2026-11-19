@@ -50,6 +50,10 @@ pub enum Errore {
     #[error("Massimo 200 caratteri (ora {lunghezza}).")]
     DescrizioneTroppoLunga { lunghezza: usize },
 
+    // Filtri
+    #[error("Il mese va da 1 a 12.")]
+    MeseNonValido,
+
     // Eliminazione e riassegnazione di Categoria
     #[error(
         "«{nome}» ha {}: archiviala per non usarla più, oppure riassegna prima i movimenti.",
@@ -90,6 +94,8 @@ pub enum CodiceErrore {
     ImportoTroppoGrande,
     DescrizioneSuPiuRighe,
     DescrizioneTroppoLunga,
+    // Filtri
+    MeseNonValido,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
 }
@@ -123,6 +129,8 @@ impl Errore {
             Errore::ImportoTroppoGrande => CodiceErrore::ImportoTroppoGrande,
             Errore::DescrizioneSuPiuRighe => CodiceErrore::DescrizioneSuPiuRighe,
             Errore::DescrizioneTroppoLunga { .. } => CodiceErrore::DescrizioneTroppoLunga,
+            // Filtri
+            Errore::MeseNonValido => CodiceErrore::MeseNonValido,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
         }

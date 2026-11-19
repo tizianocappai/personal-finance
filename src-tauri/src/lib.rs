@@ -5,8 +5,8 @@
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Errore, FiltroMovimenti, Finanze, Movimento, NuovoMovimento, RiepilogoAnnuale, Tipo,
-    TotaliMovimenti,
+    Categoria, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
+    RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
 use tauri::{Manager, State};
 
@@ -25,8 +25,11 @@ impl Stato {
 }
 
 #[tauri::command]
-fn elenca_categorie(stato: State<'_, Stato>) -> Result<Vec<Categoria>, Errore> {
-    stato.finanze().elenca_categorie()
+fn elenca_categorie(
+    stato: State<'_, Stato>,
+    filtro: FiltroCategorie,
+) -> Result<Vec<Categoria>, Errore> {
+    stato.finanze().elenca_categorie(&filtro)
 }
 
 #[tauri::command]
@@ -40,18 +43,21 @@ fn rinomina_categoria(stato: State<'_, Stato>, id: i64, nome: String) -> Result<
 }
 
 #[tauri::command]
-fn elenca_categorie_attive(stato: State<'_, Stato>) -> Result<Vec<Categoria>, Errore> {
-    stato.finanze().elenca_categorie_attive()
-}
-
-#[tauri::command]
 fn archivia_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
     stato.finanze().archivia_categoria(id)
 }
 
 #[tauri::command]
-fn ripristina_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
-    stato.finanze().ripristina_categoria(id)
+fn riattiva_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
+    stato.finanze().riattiva_categoria(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_categoria(
+    stato: State<'_, Stato>,
+    eliminata: Categoria,
+) -> Result<Categoria, Errore> {
+    stato.finanze().annulla_eliminazione_categoria(&eliminata)
 }
 
 #[tauri::command]
@@ -74,11 +80,6 @@ fn elimina_movimento(stato: State<'_, Stato>, id: i64) -> Result<(), Errore> {
 }
 
 #[tauri::command]
-fn elenca_movimenti(stato: State<'_, Stato>) -> Result<Vec<Movimento>, Errore> {
-    stato.finanze().elenca_movimenti()
-}
-
-#[tauri::command]
 fn elenca_movimenti_filtrati(
     stato: State<'_, Stato>,
     filtro: FiltroMovimenti,
@@ -95,8 +96,8 @@ fn totali_movimenti(
 }
 
 #[tauri::command]
-fn anni_con_movimenti(stato: State<'_, Stato>) -> Result<Vec<i32>, Errore> {
-    stato.finanze().anni_con_movimenti()
+fn anni_disponibili(stato: State<'_, Stato>, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
+    stato.finanze().anni_disponibili(anno_corrente)
 }
 
 #[tauri::command]
@@ -128,16 +129,15 @@ pub fn run() {
             elenca_categorie,
             crea_categoria,
             rinomina_categoria,
-            elenca_categorie_attive,
             archivia_categoria,
-            ripristina_categoria,
+            riattiva_categoria,
+            annulla_eliminazione_categoria,
             crea_movimento,
-            elenca_movimenti,
             modifica_movimento,
             elimina_movimento,
             elenca_movimenti_filtrati,
             totali_movimenti,
-            anni_con_movimenti,
+            anni_disponibili,
             elimina_categoria,
             riassegna_movimenti,
             riepilogo_annuale,

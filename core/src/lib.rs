@@ -15,7 +15,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
-pub use categoria::{Categoria, Tipo};
+pub use categoria::{Categoria, FiltroCategorie, Tipo};
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
@@ -42,15 +42,10 @@ impl Finanze {
         Ok(Self { conn })
     }
 
-    /// Tutte le Categorie, ordinate per Tipo (prima Entrata) e poi per nome.
-    pub fn elenca_categorie(&self) -> Result<Vec<Categoria>, Errore> {
-        categoria::elenca(&self.conn, false)
-    }
-
-    /// Solo le Categorie non archiviate (le scelte per un nuovo Movimento),
-    /// nello stesso ordine di [`Finanze::elenca_categorie`].
-    pub fn elenca_categorie_attive(&self) -> Result<Vec<Categoria>, Errore> {
-        categoria::elenca(&self.conn, true)
+    /// Le Categorie che rispettano il filtro (vedi [`FiltroCategorie`]; il
+    /// filtro di default le dà tutte), ordinate per Tipo (prima Entrata) e poi per nome.
+    pub fn elenca_categorie(&self, filtro: &FiltroCategorie) -> Result<Vec<Categoria>, Errore> {
+        categoria::elenca(&self.conn, filtro)
     }
 
     /// Archivia una Categoria: non si può più scegliere per nuovi Movimenti,
@@ -59,8 +54,9 @@ impl Finanze {
         categoria::imposta_archiviata(&self.conn, id, true)
     }
 
-    /// Riattiva una Categoria archiviata. Ripristinarne una attiva non fa nulla.
-    pub fn ripristina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+    /// Riattiva una Categoria archiviata (la riporta in uso). Riattivarne una
+    /// attiva non fa nulla.
+    pub fn riattiva_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
         categoria::imposta_archiviata(&self.conn, id, false)
     }
 
@@ -81,6 +77,17 @@ impl Finanze {
     /// riassegnali prima).
     pub fn elimina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
         categoria::elimina(&mut self.conn, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_categoria`]: ricrea, in un'unica
+    /// transazione, una Categoria con nome, Tipo e archiviazione di `eliminata`.
+    /// Era senza Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo
+    /// il nome è stato preso: [`Errore::NomeDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_categoria(
+        &mut self,
+        eliminata: &Categoria,
+    ) -> Result<Categoria, Errore> {
+        categoria::annulla_eliminazione(&mut self.conn, eliminata)
     }
 
     /// Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`, in
@@ -130,14 +137,15 @@ impl Finanze {
         movimento::totali(&self.conn, filtro)
     }
 
-    /// Gli anni in cui c'è almeno un Movimento, dal più recente (per il filtro Anno).
-    pub fn anni_con_movimenti(&self) -> Result<Vec<i32>, Errore> {
-        movimento::anni(&self.conn)
+    /// Gli anni da offrire nei filtri Anno: quelli con almeno un Movimento più
+    /// `anno_corrente` (deciso dal chiamante), distinti, dal più recente.
+    pub fn anni_disponibili(&self, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
+        movimento::anni(&self.conn, anno_corrente)
     }
 
     /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,
     /// saldo, progressivo, conteggio e ripartizione per Categoria; lo stesso
-    /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_con_movimenti`].
+    /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_disponibili`].
     pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
         riepilogo::annuale(&self.conn, anno)
     }

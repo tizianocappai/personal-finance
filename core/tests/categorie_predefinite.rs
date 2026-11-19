@@ -1,8 +1,8 @@
-use pf_core::{Finanze, Tipo};
+use pf_core::{FiltroCategorie, Finanze, Tipo};
 
 fn nomi_per_tipo(finanze: &Finanze, tipo: Tipo) -> Vec<String> {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .filter(|c| c.tipo == tipo)
@@ -36,7 +36,9 @@ fn un_db_nuovo_contiene_le_categorie_predefinite_divise_per_tipo() {
 fn le_categorie_predefinite_sono_attive() {
     let finanze = Finanze::in_memoria().expect("apertura in memoria");
 
-    let categorie = finanze.elenca_categorie().expect("elenco");
+    let categorie = finanze
+        .elenca_categorie(&FiltroCategorie::default())
+        .expect("elenco");
 
     assert!(categorie.iter().all(|c| !c.archiviata));
 }
@@ -48,11 +50,11 @@ fn riaprire_un_db_esistente_non_duplica_le_categorie_predefinite() {
 
     let prima = Finanze::apri(&file)
         .expect("prima apertura")
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco");
     let dopo = Finanze::apri(&file)
         .expect("seconda apertura")
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco");
 
     assert_eq!(prima.len(), 10);

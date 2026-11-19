@@ -1,4 +1,6 @@
-use pf_core::{Categoria, Finanze, NuovoMovimento, RiepilogoAnnuale, Tipo, VoceCategoria};
+use pf_core::{
+    Categoria, FiltroCategorie, Finanze, NuovoMovimento, RiepilogoAnnuale, Tipo, VoceCategoria,
+};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -6,7 +8,7 @@ fn finanze() -> Finanze {
 
 fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
     finanze
-        .elenca_categorie()
+        .elenca_categorie(&FiltroCategorie::default())
         .expect("elenco categorie")
         .into_iter()
         .find(|c| c.nome == nome)
@@ -33,7 +35,9 @@ fn riepilogo(finanze: &Finanze, anno: i32) -> RiepilogoAnnuale {
 
 /// `(nome Categoria, centesimi, quota %)` di una ripartizione, nell'ordine dato.
 fn voci(finanze: &Finanze, voci: &[VoceCategoria]) -> Vec<(String, i64, u32)> {
-    let categorie = finanze.elenca_categorie().expect("elenco categorie");
+    let categorie = finanze
+        .elenca_categorie(&FiltroCategorie::default())
+        .expect("elenco categorie");
     voci.iter()
         .map(|v| {
             let nome = categorie
@@ -107,8 +111,8 @@ fn il_progressivo_accumula_i_saldi_e_resta_fermo_nei_mesi_vuoti() {
     assert_eq!(
         progressivi,
         [
-            100_000, 70_000, 70_000, -20_000, -20_000, -20_000, -20_000, -20_000, -20_000,
-            -20_000, -20_000, -20_000
+            100_000, 70_000, 70_000, -20_000, -20_000, -20_000, -20_000, -20_000, -20_000, -20_000,
+            -20_000, -20_000
         ]
     );
 }
@@ -182,9 +186,18 @@ fn la_ripartizione_del_mese_ha_solo_le_categorie_con_movimenti_prima_le_entrate_
     let tipi: Vec<Tipo> = r.mesi[2].categorie.iter().map(|v| v.tipo).collect();
     assert_eq!(
         tipi,
-        [Tipo::Entrata, Tipo::Entrata, Tipo::Uscita, Tipo::Uscita, Tipo::Uscita]
+        [
+            Tipo::Entrata,
+            Tipo::Entrata,
+            Tipo::Uscita,
+            Tipo::Uscita,
+            Tipo::Uscita
+        ]
     );
-    assert_eq!(voci(&finanze, &r.mesi[3].categorie), [("Svago".into(), 2_000, 100)]);
+    assert_eq!(
+        voci(&finanze, &r.mesi[3].categorie),
+        [("Svago".into(), 2_000, 100)]
+    );
     assert!(r.mesi[4].categorie.is_empty());
 }
 
@@ -250,8 +263,12 @@ fn le_categorie_archiviate_compaiono_solo_se_hanno_movimenti_nel_periodo() {
     registra(&mut finanze, "2026-02-06", "Spesa", "15");
     let svago = categoria(&finanze, "Svago");
     let salute = categoria(&finanze, "Salute");
-    finanze.archivia_categoria(svago.id).expect("archivia Svago");
-    finanze.archivia_categoria(salute.id).expect("archivia Salute");
+    finanze
+        .archivia_categoria(svago.id)
+        .expect("archivia Svago");
+    finanze
+        .archivia_categoria(salute.id)
+        .expect("archivia Salute");
 
     let r = riepilogo(&finanze, 2026);
 
@@ -269,10 +286,10 @@ fn le_categorie_archiviate_compaiono_solo_se_hanno_movimenti_nel_periodo() {
 #[test]
 fn gli_anni_disponibili_sono_quelli_con_movimenti_dal_piu_recente() {
     let mut finanze = finanze();
-    assert!(finanze.anni_con_movimenti().unwrap().is_empty());
+    assert_eq!(finanze.anni_disponibili(2025).unwrap(), [2025]);
     registra(&mut finanze, "2024-05-01", "Spesa", "1");
     registra(&mut finanze, "2026-01-01", "Spesa", "1");
     registra(&mut finanze, "2026-12-31", "Spesa", "1");
 
-    assert_eq!(finanze.anni_con_movimenti().unwrap(), [2026, 2024]);
+    assert_eq!(finanze.anni_disponibili(2025).unwrap(), [2026, 2025, 2024]);
 }
