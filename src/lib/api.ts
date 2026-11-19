@@ -1,0 +1,71 @@
+// Unico punto in cui il frontend chiama i comandi Tauri.
+// Ogni funzione corrisponde a un comando in `src-tauri/src/lib.rs` e quindi a
+// un'operazione della facciata `pf_core::Finanze`. I tipi vengono da
+// `src/bindings/` (generati da ts-rs con `pnpm bindings`, mai scritti a mano).
+import { invoke } from "@tauri-apps/api/core";
+
+import type { Categoria } from "@/bindings/Categoria";
+import type { ErroreApp } from "@/bindings/ErroreApp";
+import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
+import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
+import type { Movimento } from "@/bindings/Movimento";
+import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
+import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
+import type { Tipo } from "@/bindings/Tipo";
+
+/** Errore restituito da un comando: porta il codice stabile di `core`. */
+export class ErroreComando extends Error {
+  readonly codice: ErroreApp["codice"] | "sconosciuto";
+
+  constructor(errore: unknown) {
+    const app = comeErroreApp(errore);
+    super(app?.messaggio ?? String(errore));
+    this.name = "ErroreComando";
+    this.codice = app?.codice ?? "sconosciuto";
+  }
+}
+
+function comeErroreApp(valore: unknown): ErroreApp | null {
+  if (typeof valore === "object" && valore !== null && "codice" in valore && "messaggio" in valore) {
+    return valore as ErroreApp;
+  }
+  return null;
+}
+
+async function comando<T>(nome: string, argomenti?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(nome, argomenti);
+  } catch (errore) {
+    throw new ErroreComando(errore);
+  }
+}
+
+export const api = {
+  elencaCategorie: (filtro: FiltroCategorie) => comando<Categoria[]>("elenca_categorie", { filtro }),
+  creaCategoria: (nome: string, tipo: Tipo) => comando<Categoria>("crea_categoria", { nome, tipo }),
+  rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
+  archiviaCategoria: (id: number) => comando<Categoria>("archivia_categoria", { id }),
+  riattivaCategoria: (id: number) => comando<Categoria>("riattiva_categoria", { id }),
+  // Movimenti
+  creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
+  modificaMovimento: (id: number, modificato: NuovoMovimento) =>
+    comando<Movimento>("modifica_movimento", { id, modificato }),
+  eliminaMovimento: (id: number) => comando<void>("elimina_movimento", { id }),
+  elencaMovimentiFiltrati: (filtro: FiltroMovimenti) =>
+    comando<Movimento[]>("elenca_movimenti_filtrati", { filtro }),
+  totaliMovimenti: (filtro: FiltroMovimenti) => comando<TotaliMovimenti>("totali_movimenti", { filtro }),
+  /** Anni con Movimenti più `annoCorrente` e `annoMostrato`, dal più recente. */
+  anniDisponibili: (annoCorrente: number, annoMostrato: number) =>
+    comando<number[]>("anni_disponibili", { annoCorrente, annoMostrato }),
+  // Eliminazione e riassegnazione di Categoria
+  eliminaCategoria: (id: number) => comando<Categoria>("elimina_categoria", { id }),
+  /** «Annulla» dopo `eliminaCategoria`: ricrea la Categoria com'era (un'unica operazione di `core`). */
+  annullaEliminazioneCategoria: (eliminata: Categoria) =>
+    comando<Categoria>("annulla_eliminazione_categoria", { eliminata }),
+  /** Sposta i Movimenti dalla Categoria `da` alla Categoria `a`; restituisce quanti. */
+  riassegnaMovimenti: ({ da, a }: { da: Categoria["id"]; a: Categoria["id"] }) =>
+    comando<number>("riassegna_movimenti", { da, a }),
+  // Riepilogo annuale
+  riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
+};

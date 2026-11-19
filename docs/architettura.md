@@ -1,0 +1,50 @@
+# Architettura
+
+Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché delle scelte di stack sta in `docs/adr/0002-stack-tauri-react-rusqlite.md`.
+
+## Moduli
+
+- `core/`: crate `pf-core` (lib `pf_core`), tutto il dominio, nessuna dipendenza da Tauri. Non si chiama `core` perché collide con il crate built-in di Rust.
+- `src-tauri/`: app Tauri. Ogni comando delega a `Finanze` in una riga.
+- `src/`: frontend React. `src/bindings/` è generato da ts-rs: si rigenera con `cargo test` (o `pnpm bindings`) e si committa.
+
+## core
+
+- Facciata unica `Finanze` in `core/src/lib.rs`: possiede la connessione, si apre con `Finanze::apri(path)` o `Finanze::in_memoria()`. Ogni operazione è un `pub fn` che delega a una funzione del modulo di area (`categoria.rs`, `movimento.rs`, `riepilogo.rs`).
+- Scritture dentro `self.conn.transaction()`.
+- Migrazioni: `MIGRAZIONI` in `core/src/schema.rs`, indice + 1 = `PRAGMA user_version`. Una migrazione già rilasciata non si modifica: se ne aggiunge una in coda. Il seed delle Categorie predefinite sta nella migrazione 1.
+- Il DB garantisce la coerenza Tipo-Categoria con la FK composta `movimento(categoria_id, tipo) → categoria(id, tipo)`.
+- `nome_chiave` (trim + minuscole) si calcola in Rust: `lower()` di SQLite tratta solo l'ASCII.
+- Ordine stabile dei Movimenti: `data DESC, id DESC`.
+- Errori: `Errore` (messaggio in italiano) e `CodiceErrore` (codice stabile) in `core/src/errore.rs`. Una nuova variante va in entrambi e in `Errore::codice()`. Verso il frontend arriva come `ErroreApp { codice, messaggio }`.
+- Struct con nomi composti che attraversano Tauri: `#[serde(rename_all = "camelCase")]`.
+
+## Aggiungere un'operazione
+
+1. Test in `core/tests/<area>.rs` su `Finanze::in_memoria()`, solo API pubblica.
+2. `pub fn` su `Finanze`; i tipi pubblici nuovi con `#[derive(Serialize, Deserialize, TS)] #[ts(export)]`, riesportati da `lib.rs`.
+3. Comando in `src-tauri/src/lib.rs` e voce in `generate_handler![...]`. Gli argomenti arrivano in camelCase.
+4. `cargo test`, poi commit dei nuovi `src/bindings/*.ts`.
+5. Funzione in `src/lib/api.ts`, hook in `src/lib/query.ts` con chiave in `chiavi`.
+
+## Frontend
+
+- Due tab, **Registro | Riepilogo annuale** (`src/App.tsx`, HashRouter). Le Categorie si gestiscono nel dialog «Gestisci categorie…» (`src/components/categorie/GestisciCategorie.tsx`), non in una pagina.
+- I filtri del Registro vivono nell'URL: per aprirlo già filtrato usa `percorsoRegistro({ anno, mese, tipo, categoriaId })` da `src/lib/filtro.ts`. L'anno del Riepilogo è `#/riepilogo?anno=`.
+- Dati con TanStack Query. Le chiavi dei Movimenti hanno prefisso `chiavi.movimenti`: ogni scrittura di Movimento invalida `chiavi.movimenti` **e** `chiavi.categorie` (la Categoria porta il conteggio dei Movimenti).
+- Se il successo di una mutation può smontare il componente (la riga sparisce dopo il refetch), usa `mutateAsync().then(...)`: TanStack salta le callback di `mutate` dopo l'unmount.
+- Formattazione e parsing degli importi solo in `src/lib/formato.ts` (`Intl.NumberFormat('it-IT', …, useGrouping: 'always')`: senza, `it-IT` non raggruppa i numeri a 4 cifre).
+- Le validazioni in `src/lib/movimento.ts` ripetono quelle di `core` solo per il feedback immediato, con gli stessi testi.
+- Logica condivisa dei form di Movimento: `src/components/movimenti/formMovimento.tsx`.
+- Colori degli importi: token `text-entrata` / `text-uscita` in `src/index.css`, sempre accompagnati da segno o etichetta.
+- Tema: `src/lib/tema.ts`, classe `dark` su `<html>`.
+
+## shadcn/ui
+
+Stile `base-nova` su Base UI: si usa `render={<Button …/>}` al posto di `asChild`. Dopo ogni `pnpm dlx shadcn@4.23.0 add <nome> -y`:
+
+1. `pnpm remove cn` (shadcn lo reinstalla);
+2. negli import dei nuovi file sostituisci `from "cn"` con `from "@/lib/utils"`;
+3. traduci in italiano le stringhe inglesi.
+
+`pnpm lint` fallisce finché i passi 1–2 non sono fatti.

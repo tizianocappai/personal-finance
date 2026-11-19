@@ -1,0 +1,157 @@
+//! Dominio delle finanze personali.
+//!
+//! Unico punto d'ingresso: [`Finanze`], la facciata che possiede la connessione
+//! SQLite. Nessuna dipendenza da Tauri: la UI chiama questa facciata tramite
+//! comandi sottili.
+
+mod categoria;
+mod errore;
+mod importo;
+mod movimento;
+mod riepilogo;
+mod schema;
+
+use std::path::Path;
+
+use rusqlite::Connection;
+
+pub use categoria::{Categoria, FiltroCategorie, Tipo};
+pub use errore::{CodiceErrore, Errore, ErroreApp};
+pub use importo::Importo;
+pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
+pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria};
+
+/// Facciata del dominio. Si apre su un file o in memoria.
+pub struct Finanze {
+    conn: Connection,
+}
+
+impl Finanze {
+    /// Apre (o crea) il database nel file indicato, applicando le migrazioni.
+    pub fn apri(path: impl AsRef<Path>) -> Result<Self, Errore> {
+        Self::da_connessione(Connection::open(path)?)
+    }
+
+    /// Apre un database nuovo in memoria (usato nei test).
+    pub fn in_memoria() -> Result<Self, Errore> {
+        Self::da_connessione(Connection::open_in_memory()?)
+    }
+
+    fn da_connessione(mut conn: Connection) -> Result<Self, Errore> {
+        schema::prepara(&mut conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Le Categorie che rispettano il filtro (vedi [`FiltroCategorie`]; il
+    /// filtro di default le dà tutte), ordinate per Tipo (prima Entrata) e poi per nome.
+    pub fn elenca_categorie(&self, filtro: &FiltroCategorie) -> Result<Vec<Categoria>, Errore> {
+        categoria::elenca(&self.conn, filtro)
+    }
+
+    /// Archivia una Categoria: non si può più scegliere per nuovi Movimenti,
+    /// ma resta su quelli esistenti. Archiviarla di nuovo non fa nulla.
+    pub fn archivia_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::imposta_archiviata(&self.conn, id, true)
+    }
+
+    /// Riattiva una Categoria archiviata (la riporta in uso). Riattivarne una
+    /// attiva non fa nulla.
+    pub fn riattiva_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::imposta_archiviata(&self.conn, id, false)
+    }
+
+    /// Crea una Categoria attiva del Tipo indicato. Il nome perde gli spazi ai
+    /// bordi; il Tipo non si potrà più cambiare (ADR 0001).
+    pub fn crea_categoria(&mut self, nome: &str, tipo: Tipo) -> Result<Categoria, Errore> {
+        categoria::crea(&mut self.conn, nome, tipo)
+    }
+
+    /// Cambia il nome di una Categoria (stesse regole della creazione). I
+    /// Movimenti che la usano mostrano subito il nuovo nome; il Tipo non cambia.
+    pub fn rinomina_categoria(&mut self, id: i64, nome: &str) -> Result<Categoria, Errore> {
+        categoria::rinomina(&mut self.conn, id, nome)
+    }
+
+    /// Elimina definitivamente una Categoria senza Movimenti e la restituisce
+    /// com'era. Se ha Movimenti: [`Errore::CategoriaInUso`] (archiviala o
+    /// riassegnali prima).
+    pub fn elimina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::elimina(&mut self.conn, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_categoria`]: ricrea, in un'unica
+    /// transazione, una Categoria con nome, Tipo e archiviazione di `eliminata`.
+    /// Era senza Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo
+    /// il nome è stato preso: [`Errore::NomeDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_categoria(
+        &mut self,
+        eliminata: &Categoria,
+    ) -> Result<Categoria, Errore> {
+        categoria::annulla_eliminazione(&mut self.conn, eliminata)
+    }
+
+    /// Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`, in
+    /// un'unica transazione: `a` dev'essere attiva e dello stesso Tipo (`da`
+    /// può essere archiviata). Restituisce quanti Movimenti sono stati spostati.
+    pub fn riassegna_movimenti(&mut self, da: i64, a: i64) -> Result<u32, Errore> {
+        categoria::riassegna_movimenti(&mut self.conn, da, a)
+    }
+
+    /// Registra un nuovo Movimento, validandone tutti i campi.
+    pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
+        movimento::crea(&mut self.conn, nuovo)
+    }
+
+    /// Sostituisce tutti i campi di un Movimento, con le stesse regole della
+    /// creazione: se cambia il Tipo, la Categoria deve essere del nuovo Tipo.
+    pub fn modifica_movimento(
+        &mut self,
+        id: i64,
+        modificato: NuovoMovimento,
+    ) -> Result<Movimento, Errore> {
+        movimento::modifica(&mut self.conn, id, modificato)
+    }
+
+    /// Elimina definitivamente un Movimento (nessun undo).
+    pub fn elimina_movimento(&mut self, id: i64) -> Result<(), Errore> {
+        movimento::elimina(&self.conn, id)
+    }
+
+    /// Tutti i Movimenti, dal più recente (a parità di data, l'ultimo inserito).
+    pub fn elenca_movimenti(&self) -> Result<Vec<Movimento>, Errore> {
+        movimento::elenca(&self.conn)
+    }
+
+    /// I Movimenti che rispettano il filtro, nello stesso ordine di
+    /// [`Finanze::elenca_movimenti`].
+    pub fn elenca_movimenti_filtrati(
+        &self,
+        filtro: &FiltroMovimenti,
+    ) -> Result<Vec<Movimento>, Errore> {
+        movimento::elenca_filtrati(&self.conn, filtro)
+    }
+
+    /// Numero, totale Entrate, totale Uscite e saldo dei Movimenti che
+    /// rispettano il filtro.
+    pub fn totali_movimenti(&self, filtro: &FiltroMovimenti) -> Result<TotaliMovimenti, Errore> {
+        movimento::totali(&self.conn, filtro)
+    }
+
+    /// Gli anni da offrire nelle scelte Anno: quelli con almeno un Movimento,
+    /// più `anno_corrente` (deciso dal chiamante) e `anno_mostrato` (quello
+    /// scelto ora, anche se vuoto), distinti, dal più recente.
+    pub fn anni_disponibili(
+        &self,
+        anno_corrente: i32,
+        anno_mostrato: i32,
+    ) -> Result<Vec<i32>, Errore> {
+        movimento::anni(&self.conn, anno_corrente, anno_mostrato)
+    }
+
+    /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,
+    /// saldo, progressivo, conteggio e ripartizione per Categoria; lo stesso
+    /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_disponibili`].
+    pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
+        riepilogo::annuale(&self.conn, anno)
+    }
+}

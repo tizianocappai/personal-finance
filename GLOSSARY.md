@@ -16,6 +16,7 @@ Etichetta che raggruppa i **Movimenti** per natura (es. "Spesa", "Stipendio"). O
 
 Una **Categoria** ritirata dall'uso: non si può scegliere per nuovi **Movimenti**, ma resta su quelli esistenti e nel **Riepilogo annuale**.
 _Da evitare_: categoria eliminata (l'eliminazione è un'altra cosa, possibile solo per una Categoria senza Movimenti).
+**Riattivare** una Categoria archiviata = riportarla in uso. _Da evitare_: ripristinare (è «Annulla» dopo un'eliminazione, che ricrea la Categoria).
 
 ## Registro
 

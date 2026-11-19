@@ -1,0 +1,157 @@
+// Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
+import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+
+import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
+import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { Tipo } from "@/bindings/Tipo";
+
+import { api } from "@/lib/api";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    // Dati locali: nessun refetch "di cortesia", solo dopo invalidazione.
+    queries: { staleTime: Infinity, refetchOnWindowFocus: false, retry: false },
+  },
+});
+
+export const chiavi = {
+  categorie: ["categorie"] as const,
+  movimenti: ["movimenti"] as const,
+};
+
+/** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
+export function useCategorie() {
+  return useQuery({
+    queryKey: chiavi.categorie,
+    queryFn: () => api.elencaCategorie({ tipo: null, soloAttive: false }),
+  });
+}
+
+export function useCreaCategoria() {
+  return useMutation({
+    mutationFn: ({ nome, tipo }: { nome: string; tipo: Tipo }) => api.creaCategoria(nome, tipo),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+export function useRinominaCategoria() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaCategoria(id, nome),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+/** Archivia (`archiviata: true`) o riattiva una Categoria. */
+export function useArchiviaCategoria() {
+  return useMutation({
+    mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
+      archiviata ? api.archiviaCategoria(id) : api.riattivaCategoria(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+// Movimenti
+
+// Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.
+const chiaviFiltro = {
+  elenco: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "filtrati", filtro] as const,
+  totali: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "totali", filtro] as const,
+  anni: (annoCorrente: number, annoMostrato: number) =>
+    [...chiavi.movimenti, "anni", annoCorrente, annoMostrato] as const,
+};
+
+export function useMovimentiFiltrati(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.elenco(filtro),
+    queryFn: () => api.elencaMovimentiFiltrati(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTotaliMovimenti(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.totali(filtro),
+    queryFn: () => api.totaliMovimenti(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Anni tra cui scegliere (da `core`): con Movimenti, l'anno corrente e `annoMostrato`; dal più recente. */
+export function useAnniDisponibili(annoMostrato: number) {
+  const annoCorrente = new Date().getFullYear();
+  return useQuery({
+    queryKey: chiaviFiltro.anni(annoCorrente, annoMostrato),
+    queryFn: () => api.anniDisponibili(annoCorrente, annoMostrato),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Riepilogo annuale: sotto `chiavi.movimenti`, così ogni scrittura su un
+// Movimento lo aggiorna. Nomi e stato archiviata delle Categorie arrivano da
+// `useCategorie()` (il riepilogo porta solo `categoriaId`).
+export function useRiepilogoAnnuale(anno: number) {
+  return useQuery({
+    queryKey: [...chiavi.movimenti, "riepilogo", anno] as const,
+    queryFn: () => api.riepilogoAnnuale(anno),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreaMovimento() {
+  return useMutation({
+    mutationFn: api.creaMovimento,
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}
+
+/**
+ * Dopo ogni scrittura su un Movimento: elenco, totali e anni (tutti sotto
+ * `chiavi.movimenti`) e conteggi per Categoria.
+ */
+function invalidaMovimentiECategorie() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),
+    queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  ]);
+}
+
+export function useModificaMovimento() {
+  return useMutation({
+    mutationFn: ({ id, modificato }: { id: number; modificato: NuovoMovimento }) =>
+      api.modificaMovimento(id, modificato),
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}
+
+export function useEliminaMovimento() {
+  return useMutation({
+    mutationFn: api.eliminaMovimento,
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}
+
+// Eliminazione e riassegnazione di Categoria
+
+/** Elimina una Categoria senza Movimenti; restituisce la Categoria com'era (per «Annulla»). */
+export function useEliminaCategoria() {
+  return useMutation({
+    mutationFn: api.eliminaCategoria,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` ricrea la Categoria com'era (nome, Tipo, archiviazione). */
+export function useAnnullaEliminazioneCategoria() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneCategoria,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+/** Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`. */
+export function useRiassegnaMovimenti() {
+  return useMutation({
+    mutationFn: api.riassegnaMovimenti,
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}

@@ -1,0 +1,153 @@
+use serde::{Serialize, Serializer};
+use ts_rs::TS;
+
+use crate::Tipo;
+
+/// Errori di dominio. Ogni variante ha un [`CodiceErrore`] stabile e un
+/// messaggio in italiano; verso il frontend viaggia come [`ErroreApp`].
+#[derive(Debug, thiserror::Error)]
+pub enum Errore {
+    #[error("Errore del database: {0}")]
+    Database(#[from] rusqlite::Error),
+
+    #[error("Categoria non trovata.")]
+    CategoriaNonTrovata,
+
+    #[error("Inserisci un nome.")]
+    NomeVuoto,
+
+    #[error("Esiste già una categoria di {tipo} chiamata «{nome}».")]
+    NomeDuplicato { tipo: Tipo, nome: String },
+
+    #[error(
+        "Esiste già una categoria di {tipo} chiamata «{nome}», archiviata: riattivala invece di ricrearla."
+    )]
+    NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
+
+    // Movimento
+    #[error("Movimento non trovato.")]
+    MovimentoNonTrovato,
+    #[error("Inserisci una data valida.")]
+    DataNonValida,
+    #[error("Categoria archiviata: scegline una attiva.")]
+    CategoriaArchiviata,
+    #[error("«{nome}» è una categoria di {tipo}.")]
+    CategoriaDiAltroTipo { nome: String, tipo: Tipo },
+    #[error("Inserisci un importo.")]
+    ImportoMancante,
+    #[error("Importo non valido: usa il formato 1.234,56")]
+    ImportoNonValido,
+    #[error("L'importo è sempre positivo: il segno lo decide il Tipo.")]
+    ImportoNegativo,
+    #[error("L'importo deve essere maggiore di zero.")]
+    ImportoZero,
+    #[error("Al massimo due decimali.")]
+    ImportoTroppiDecimali,
+    #[error("Massimo 999.999.999,99 €.")]
+    ImportoTroppoGrande,
+    #[error("La descrizione sta su una sola riga.")]
+    DescrizioneSuPiuRighe,
+    #[error("Massimo 200 caratteri (ora {lunghezza}).")]
+    DescrizioneTroppoLunga { lunghezza: usize },
+
+    // Filtri
+    #[error("Il mese va da 1 a 12.")]
+    MeseNonValido,
+
+    // Eliminazione e riassegnazione di Categoria
+    #[error(
+        "«{nome}» ha {}: archiviala per non usarla più, oppure riassegna prima i movimenti.",
+        conteggio_movimenti(*movimenti)
+    )]
+    CategoriaInUso { nome: String, movimenti: u32 },
+}
+
+/// "1 movimento", "3 movimenti".
+fn conteggio_movimenti(movimenti: u32) -> String {
+    if movimenti == 1 {
+        "1 movimento".into()
+    } else {
+        format!("{movimenti} movimenti")
+    }
+}
+
+/// Codice stabile, su cui il frontend può fare `switch`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CodiceErrore {
+    Database,
+    CategoriaNonTrovata,
+    NomeVuoto,
+    NomeDuplicato,
+    NomeDuplicatoArchiviata,
+    // Movimento
+    MovimentoNonTrovato,
+    DataNonValida,
+    CategoriaArchiviata,
+    CategoriaDiAltroTipo,
+    ImportoMancante,
+    ImportoNonValido,
+    ImportoNegativo,
+    ImportoZero,
+    ImportoTroppiDecimali,
+    ImportoTroppoGrande,
+    DescrizioneSuPiuRighe,
+    DescrizioneTroppoLunga,
+    // Filtri
+    MeseNonValido,
+    // Eliminazione e riassegnazione di Categoria
+    CategoriaInUso,
+}
+
+/// Forma serializzata di [`Errore`] (quella che riceve il frontend).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ErroreApp {
+    pub codice: CodiceErrore,
+    pub messaggio: String,
+}
+
+impl Errore {
+    pub fn codice(&self) -> CodiceErrore {
+        match self {
+            Errore::Database(_) => CodiceErrore::Database,
+            Errore::CategoriaNonTrovata => CodiceErrore::CategoriaNonTrovata,
+            Errore::NomeVuoto => CodiceErrore::NomeVuoto,
+            Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
+            Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
+            // Movimento
+            Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
+            Errore::DataNonValida => CodiceErrore::DataNonValida,
+            Errore::CategoriaArchiviata => CodiceErrore::CategoriaArchiviata,
+            Errore::CategoriaDiAltroTipo { .. } => CodiceErrore::CategoriaDiAltroTipo,
+            Errore::ImportoMancante => CodiceErrore::ImportoMancante,
+            Errore::ImportoNonValido => CodiceErrore::ImportoNonValido,
+            Errore::ImportoNegativo => CodiceErrore::ImportoNegativo,
+            Errore::ImportoZero => CodiceErrore::ImportoZero,
+            Errore::ImportoTroppiDecimali => CodiceErrore::ImportoTroppiDecimali,
+            Errore::ImportoTroppoGrande => CodiceErrore::ImportoTroppoGrande,
+            Errore::DescrizioneSuPiuRighe => CodiceErrore::DescrizioneSuPiuRighe,
+            Errore::DescrizioneTroppoLunga { .. } => CodiceErrore::DescrizioneTroppoLunga,
+            // Filtri
+            Errore::MeseNonValido => CodiceErrore::MeseNonValido,
+            // Eliminazione e riassegnazione di Categoria
+            Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
+        }
+    }
+}
+
+impl From<&Errore> for ErroreApp {
+    fn from(errore: &Errore) -> Self {
+        Self {
+            codice: errore.codice(),
+            messaggio: errore.to_string(),
+        }
+    }
+}
+
+impl Serialize for Errore {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        ErroreApp::from(self).serialize(serializer)
+    }
+}

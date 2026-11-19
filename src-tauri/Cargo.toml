@@ -1,0 +1,16 @@
+[package]
+name = "personal-finance"
+description = "Shell Tauri: comandi sottili verso pf-core"
+edition.workspace = true
+version.workspace = true
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.6", features = [] }
+
+[dependencies]
+pf-core = { path = "../core" }
+tauri = { version = "2.12.7", features = [] }

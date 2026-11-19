@@ -1,0 +1,4 @@
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+pnpm lint
+pnpm typecheck
+cargo fmt --all --check
