@@ -1,0 +1,39 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { HashRouter, Navigate, Route, Routes } from "react-router";
+
+import { BarraSuperiore } from "@/components/BarraSuperiore";
+import { Toaster } from "@/components/ui/sonner";
+import { queryClient } from "@/lib/query";
+import { PaginaRegistro } from "@/pages/Registro";
+import { PaginaRiepilogoAnnuale } from "@/pages/RiepilogoAnnuale";
+
+// HashRouter: nessuna dipendenza dal server per il fallback delle route.
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <HashRouter>
+        <a
+          href="#contenuto"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
+          onClick={(e) => {
+            // con HashRouter l'ancora cambierebbe la route: si sposta solo il focus
+            e.preventDefault();
+            document.getElementById("contenuto")?.focus();
+          }}
+        >
+          Vai al contenuto
+        </a>
+        <BarraSuperiore />
+        <main id="contenuto" tabIndex={-1} className="mx-auto w-full max-w-6xl px-6 pt-6 pb-24 outline-none">
+          <Routes>
+            <Route path="/" element={<Navigate to="/registro" replace />} />
+            <Route path="/registro" element={<PaginaRegistro />} />
+            <Route path="/riepilogo" element={<PaginaRiepilogoAnnuale />} />
+            <Route path="*" element={<Navigate to="/registro" replace />} />
+          </Routes>
+        </main>
+      </HashRouter>
+      <Toaster />
+    </QueryClientProvider>
+  );
+}

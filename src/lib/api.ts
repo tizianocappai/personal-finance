@@ -1,0 +1,39 @@
+// Unico punto in cui il frontend chiama i comandi Tauri.
+// Ogni funzione corrisponde a un comando in `src-tauri/src/lib.rs` e quindi a
+// un'operazione della facciata `pf_core::Finanze`. I tipi vengono da
+// `src/bindings/` (generati da ts-rs con `pnpm bindings`, mai scritti a mano).
+import { invoke } from "@tauri-apps/api/core";
+
+import type { Categoria } from "@/bindings/Categoria";
+import type { ErroreApp } from "@/bindings/ErroreApp";
+
+/** Errore restituito da un comando: porta il codice stabile di `core`. */
+export class ErroreComando extends Error {
+  readonly codice: ErroreApp["codice"] | "sconosciuto";
+
+  constructor(errore: unknown) {
+    const app = comeErroreApp(errore);
+    super(app?.messaggio ?? String(errore));
+    this.name = "ErroreComando";
+    this.codice = app?.codice ?? "sconosciuto";
+  }
+}
+
+function comeErroreApp(valore: unknown): ErroreApp | null {
+  if (typeof valore === "object" && valore !== null && "codice" in valore && "messaggio" in valore) {
+    return valore as ErroreApp;
+  }
+  return null;
+}
+
+async function comando<T>(nome: string, argomenti?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(nome, argomenti);
+  } catch (errore) {
+    throw new ErroreComando(errore);
+  }
+}
+
+export const api = {
+  elencaCategorie: () => comando<Categoria[]>("elenca_categorie"),
+};
