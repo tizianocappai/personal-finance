@@ -1,8 +1,8 @@
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Errore, Importo, Tipo};
+use crate::{Errore, Importo, Tipo, categoria};
 
 /// Una registrazione di denaro che entra o esce (vedi `GLOSSARY.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -107,30 +107,17 @@ fn valida_data(data: &str) -> Result<(), Errore> {
 
 /// La Categoria deve esistere, essere attiva ed essere del Tipo del Movimento.
 fn verifica_categoria(conn: &Connection, categoria_id: i64, tipo: Tipo) -> Result<(), Errore> {
-    let categoria = conn
-        .query_row(
-            "SELECT nome, tipo, archiviata FROM categoria WHERE id = ?1",
-            [categoria_id],
-            |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, Tipo>(1)?,
-                    r.get::<_, bool>(2)?,
-                ))
-            },
-        )
-        .optional()?;
-    match categoria {
-        None => Err(Errore::CategoriaInesistente),
-        Some((nome, tipo_categoria, _)) if tipo_categoria != tipo => {
-            Err(Errore::CategoriaDiAltroTipo {
-                nome,
-                tipo: tipo_categoria,
-            })
-        }
-        Some((_, _, true)) => Err(Errore::CategoriaArchiviata),
-        Some(_) => Ok(()),
+    let categoria = categoria::per_id(conn, categoria_id)?;
+    if categoria.tipo != tipo {
+        return Err(Errore::CategoriaDiAltroTipo {
+            nome: categoria.nome,
+            tipo: categoria.tipo,
+        });
     }
+    if categoria.archiviata {
+        return Err(Errore::CategoriaArchiviata);
+    }
+    Ok(())
 }
 
 /// Spazi ai bordi rimossi; vuota diventa assente; una sola riga, max 200 caratteri.

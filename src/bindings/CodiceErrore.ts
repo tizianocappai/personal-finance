@@ -3,4 +3,4 @@
 /**
  * Codice stabile, su cui il frontend può fare `switch`.
  */
-export type CodiceErrore = "database" | "data_non_valida" | "categoria_inesistente" | "categoria_archiviata" | "categoria_di_altro_tipo" | "importo_mancante" | "importo_non_valido" | "importo_negativo" | "importo_zero" | "importo_troppi_decimali" | "importo_troppo_grande" | "descrizione_su_piu_righe" | "descrizione_troppo_lunga";
+export type CodiceErrore = "database" | "categoria_non_trovata" | "nome_vuoto" | "nome_duplicato" | "nome_duplicato_archiviata" | "data_non_valida" | "categoria_archiviata" | "categoria_di_altro_tipo" | "importo_mancante" | "importo_non_valido" | "importo_negativo" | "importo_zero" | "importo_troppi_decimali" | "importo_troppo_grande" | "descrizione_su_piu_righe" | "descrizione_troppo_lunga";

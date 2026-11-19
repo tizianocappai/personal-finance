@@ -77,7 +77,7 @@ export function campoDiErrore(codice: CodiceErrore | "sconosciuto"): CampoMovime
   switch (codice) {
     case "data_non_valida":
       return "data";
-    case "categoria_inesistente":
+    case "categoria_non_trovata":
     case "categoria_archiviata":
     case "categoria_di_altro_tipo":
       return "categoria";

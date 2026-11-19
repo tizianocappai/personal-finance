@@ -87,7 +87,7 @@ fn rifiuta_una_categoria_inesistente() {
 
     let errore = errore_creando(&mut finanze, nuovo);
 
-    assert_eq!(errore.codice(), CodiceErrore::CategoriaInesistente);
+    assert_eq!(errore.codice(), CodiceErrore::CategoriaNonTrovata);
 }
 
 #[test]
@@ -177,6 +177,27 @@ fn la_descrizione_sta_su_una_sola_riga() {
     let errore = con_descrizione(&mut finanze, "prima\nseconda").expect_err("a capo");
 
     assert_eq!(errore.codice(), CodiceErrore::DescrizioneSuPiuRighe);
+}
+
+#[test]
+fn ogni_categoria_conta_i_suoi_movimenti_anche_dopo_la_rinomina() {
+    let mut finanze = finanze();
+    for _ in 0..3 {
+        let nuovo = nuovo(&finanze, "2026-03-01", "Spesa", "10");
+        finanze.crea_movimento(nuovo).expect("creazione");
+    }
+    let nuovo = nuovo(&finanze, "2026-03-01", "Stipendio", "1000");
+    finanze.crea_movimento(nuovo).expect("creazione");
+
+    assert_eq!(categoria(&finanze, "Spesa").movimenti, 3);
+    assert_eq!(categoria(&finanze, "Stipendio").movimenti, 1);
+    assert_eq!(categoria(&finanze, "Casa").movimenti, 0);
+
+    let spesa = categoria(&finanze, "Spesa").id;
+    let rinominata = finanze
+        .rinomina_categoria(spesa, "Alimentari")
+        .expect("rinomina");
+    assert_eq!(rinominata.movimenti, 3);
 }
 
 #[test]

@@ -10,14 +10,26 @@ pub enum Errore {
     #[error("Errore del database: {0}")]
     Database(#[from] rusqlite::Error),
 
+    #[error("Categoria non trovata.")]
+    CategoriaNonTrovata,
+
+    #[error("Inserisci un nome.")]
+    NomeVuoto,
+
+    #[error("Esiste già una categoria di {tipo} chiamata «{nome}».")]
+    NomeDuplicato { tipo: Tipo, nome: String },
+
+    #[error(
+        "Esiste già una categoria di {tipo} chiamata «{nome}», archiviata: riattivala invece di ricrearla."
+    )]
+    NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
+
     // Movimento
     #[error("Inserisci una data valida.")]
     DataNonValida,
-    #[error("Scegli una categoria.")]
-    CategoriaInesistente,
     #[error("Categoria archiviata: scegline una attiva.")]
     CategoriaArchiviata,
-    #[error("«{nome}» è una categoria di {}.", etichetta_tipo(*.tipo))]
+    #[error("«{nome}» è una categoria di {tipo}.")]
     CategoriaDiAltroTipo { nome: String, tipo: Tipo },
     #[error("Inserisci un importo.")]
     ImportoMancante,
@@ -37,22 +49,18 @@ pub enum Errore {
     DescrizioneTroppoLunga { lunghezza: usize },
 }
 
-fn etichetta_tipo(tipo: Tipo) -> &'static str {
-    match tipo {
-        Tipo::Entrata => "Entrata",
-        Tipo::Uscita => "Uscita",
-    }
-}
-
 /// Codice stabile, su cui il frontend può fare `switch`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum CodiceErrore {
     Database,
+    CategoriaNonTrovata,
+    NomeVuoto,
+    NomeDuplicato,
+    NomeDuplicatoArchiviata,
     // Movimento
     DataNonValida,
-    CategoriaInesistente,
     CategoriaArchiviata,
     CategoriaDiAltroTipo,
     ImportoMancante,
@@ -77,9 +85,12 @@ impl Errore {
     pub fn codice(&self) -> CodiceErrore {
         match self {
             Errore::Database(_) => CodiceErrore::Database,
+            Errore::CategoriaNonTrovata => CodiceErrore::CategoriaNonTrovata,
+            Errore::NomeVuoto => CodiceErrore::NomeVuoto,
+            Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
+            Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
             // Movimento
             Errore::DataNonValida => CodiceErrore::DataNonValida,
-            Errore::CategoriaInesistente => CodiceErrore::CategoriaInesistente,
             Errore::CategoriaArchiviata => CodiceErrore::CategoriaArchiviata,
             Errore::CategoriaDiAltroTipo { .. } => CodiceErrore::CategoriaDiAltroTipo,
             Errore::ImportoMancante => CodiceErrore::ImportoMancante,
