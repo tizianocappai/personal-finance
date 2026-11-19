@@ -21,11 +21,13 @@ export const CHIAVE_ANNO = "anno";
  * il totale si espandono nella ripartizione per Categoria.
  */
 export function TabellaRiepilogo({
+  id,
   riepilogo,
   categorie,
   aperti,
   onCambiaAperto,
 }: {
+  id?: string;
   riepilogo: RiepilogoAnnuale;
   categorie: Map<number, Categoria>;
   aperti: ReadonlySet<string>;
@@ -35,7 +37,7 @@ export function TabellaRiepilogo({
   const totaleAperto = aperti.has(CHIAVE_ANNO);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-xl border-collapse text-sm tabular-nums">
+      <table id={id} className="w-full min-w-xl border-collapse text-sm tabular-nums">
         <caption className="sr-only">
           Riepilogo {anno} per mese, importi in euro. Espandi un mese per la ripartizione per categoria.
         </caption>

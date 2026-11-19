@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
+import { GraficoMesi } from "@/components/riepilogo/GraficoMesi";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
 import { TabellaRiepilogo, chiaveMese } from "@/components/riepilogo/TabellaRiepilogo";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,6 +11,9 @@ import { formattaEuro, formattaSaldo } from "@/lib/formato";
 import { useAnniConMovimenti, useCategorie, useRiepilogoAnnuale } from "@/lib/query";
 import { useAnnoRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
+
+/** La tabella è l'alternativa testuale del grafico (`aria-describedby`). */
+const ID_TABELLA = "tabella-riepilogo";
 
 export function PaginaRiepilogoAnnuale() {
   const [anno, impostaAnno] = useAnnoRiepilogo();
@@ -88,9 +92,9 @@ export function PaginaRiepilogoAnnuale() {
       ) : (
         <>
           <TotaliAnno riepilogo={dati} />
-          {/* #16: il grafico Entrate/Uscite per mese va qui, alimentato da `dati.mesi`. */}
+          <GraficoMesi anno={anno} mesi={dati.mesi} idTabella={ID_TABELLA} />
           <div className="flex flex-col gap-2">
-            <TabellaRiepilogo riepilogo={dati} categorie={perId} aperti={chiaviAperte} onCambiaAperto={cambiaAperto} />
+            <TabellaRiepilogo id={ID_TABELLA} riepilogo={dati} categorie={perId} aperti={chiaviAperte} onCambiaAperto={cambiaAperto} />
             <p className="text-xs text-muted-foreground">
               Importi in €. Espandi un mese per la ripartizione per categoria; clic su un importo per aprirlo nel
               Registro.
