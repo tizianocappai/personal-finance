@@ -6,6 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { ErroreApp } from "@/bindings/ErroreApp";
+import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
@@ -47,4 +49,8 @@ export const api = {
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>
     comando<Movimento>("modifica_movimento", { id, modificato }),
   eliminaMovimento: (id: number) => comando<void>("elimina_movimento", { id }),
+  elencaMovimentiFiltrati: (filtro: FiltroMovimenti) =>
+    comando<Movimento[]>("elenca_movimenti_filtrati", { filtro }),
+  totaliMovimenti: (filtro: FiltroMovimenti) => comando<TotaliMovimenti>("totali_movimenti", { filtro }),
+  anniConMovimenti: () => comando<number[]>("anni_con_movimenti"),
 };

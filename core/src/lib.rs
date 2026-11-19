@@ -19,7 +19,7 @@ use rusqlite::Connection;
 pub use categoria::{Categoria, Tipo};
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
-pub use movimento::{Movimento, NuovoMovimento};
+pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -82,5 +82,25 @@ impl Finanze {
     /// Tutti i Movimenti, dal più recente (a parità di data, l'ultimo inserito).
     pub fn elenca_movimenti(&self) -> Result<Vec<Movimento>, Errore> {
         movimento::elenca(&self.conn)
+    }
+
+    /// I Movimenti che rispettano il filtro, nello stesso ordine di
+    /// [`Finanze::elenca_movimenti`].
+    pub fn elenca_movimenti_filtrati(
+        &self,
+        filtro: &FiltroMovimenti,
+    ) -> Result<Vec<Movimento>, Errore> {
+        movimento::elenca_filtrati(&self.conn, filtro)
+    }
+
+    /// Numero, totale Entrate, totale Uscite e saldo dei Movimenti che
+    /// rispettano il filtro.
+    pub fn totali_movimenti(&self, filtro: &FiltroMovimenti) -> Result<TotaliMovimenti, Errore> {
+        movimento::totali(&self.conn, filtro)
+    }
+
+    /// Gli anni in cui c'è almeno un Movimento, dal più recente (per il filtro Anno).
+    pub fn anni_con_movimenti(&self) -> Result<Vec<i32>, Errore> {
+        movimento::anni(&self.conn)
     }
 }

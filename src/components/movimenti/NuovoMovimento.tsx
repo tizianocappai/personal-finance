@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErroreComando } from "@/lib/api";
+import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
 import { formattaData, formattaImportoConSegno, oggi } from "@/lib/formato";
 import {
   campoDiErrore,
@@ -28,6 +29,7 @@ const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entra
 export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
   const id = useId();
   const crea = useCreaMovimento();
+  const { filtro } = useFiltroRegistro(categorie);
   const [bozza, setBozza] = useState<BozzaMovimento>(() => ({
     data: oggi(),
     tipo: "uscita",
@@ -79,9 +81,9 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
       },
       {
         onSuccess: (movimento) => {
-          toast.success(
-            `Aggiunto: ${formattaData(movimento.data)} · ${formattaImportoConSegno(movimento.importo, movimento.tipo)}`,
-          );
+          const aggiunto = `Aggiunto: ${formattaData(movimento.data)} · ${formattaImportoConSegno(movimento.importo, movimento.tipo)}`;
+          if (rispettaFiltro(movimento, filtro)) toast.success(aggiunto);
+          else toast.info(`${aggiunto}, non visibile con i filtri attuali.`);
           setBozza((b) => ({ ...b, importo: "", descrizione: "" }));
           setErrori({});
           campi.current.importo?.focus();

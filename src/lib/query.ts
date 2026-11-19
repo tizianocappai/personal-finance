@@ -1,7 +1,8 @@
 // Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
-import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
+import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
 
 import { api } from "@/lib/api";
@@ -38,23 +39,44 @@ export function useRinominaCategoria() {
 
 // Movimenti
 
-export function useMovimenti() {
-  return useQuery({ queryKey: chiavi.movimenti, queryFn: api.elencaMovimenti });
+// Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.
+const chiaviFiltro = {
+  elenco: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "filtrati", filtro] as const,
+  totali: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "totali", filtro] as const,
+  anni: [...chiavi.movimenti, "anni"] as const,
+};
+
+export function useMovimentiFiltrati(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.elenco(filtro),
+    queryFn: () => api.elencaMovimentiFiltrati(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTotaliMovimenti(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.totali(filtro),
+    queryFn: () => api.totaliMovimenti(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAnniConMovimenti() {
+  return useQuery({ queryKey: chiaviFiltro.anni, queryFn: api.anniConMovimenti });
 }
 
 export function useCreaMovimento() {
   return useMutation({
     mutationFn: api.creaMovimento,
-    // anche le Categorie: portano il conteggio dei Movimenti
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),
-        queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
-      ]),
+    onSuccess: invalidaMovimentiECategorie,
   });
 }
 
-/** Dopo ogni scrittura su un Movimento: elenco e conteggi per Categoria. */
+/**
+ * Dopo ogni scrittura su un Movimento: elenco, totali e anni (tutti sotto
+ * `chiavi.movimenti`) e conteggi per Categoria.
+ */
 function invalidaMovimentiECategorie() {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),

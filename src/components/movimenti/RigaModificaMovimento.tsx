@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErroreComando } from "@/lib/api";
+import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
 import {
   campoDiErrore,
@@ -43,6 +44,7 @@ export function RigaModificaMovimento({
 }) {
   const id = useId();
   const modifica = useModificaMovimento();
+  const { filtro } = useFiltroRegistro(categorie);
   const [bozza, setBozza] = useState<BozzaMovimento>(() => ({
     data: movimento.data,
     tipo: movimento.tipo,
@@ -101,9 +103,9 @@ export function RigaModificaMovimento({
       })
       .then(
         (salvato) => {
-          toast.success(
-            `Modificato: ${formattaData(salvato.data)} · ${formattaImportoConSegno(salvato.importo, salvato.tipo)}`,
-          );
+          const modificato = `Modificato: ${formattaData(salvato.data)} · ${formattaImportoConSegno(salvato.importo, salvato.tipo)}`;
+          if (rispettaFiltro(salvato, filtro)) toast.success(modificato);
+          else toast.info(`${modificato}, non visibile con i filtri attuali.`);
           onChiudi();
         },
         (errore: Error) => {

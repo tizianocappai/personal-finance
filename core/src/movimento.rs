@@ -197,3 +197,105 @@ pub(crate) fn elenca(conn: &Connection) -> Result<Vec<Movimento>, Errore> {
         .collect::<Result<Vec<_>, _>>()?;
     Ok(movimenti)
 }
+
+/// Conteggio e somme dei Movimenti che rispettano un filtro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct TotaliMovimenti {
+    pub movimenti: u32,
+    pub entrate: Importo,
+    pub uscite: Importo,
+    /// Entrate − Uscite, in centesimi: negativo se si è speso più di quanto entrato.
+    pub saldo: i64,
+}
+
+/// Anni distinti in cui c'è almeno un Movimento, dal più recente.
+pub(crate) fn anni(conn: &Connection) -> Result<Vec<i32>, Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT CAST(substr(data, 1, 4) AS INTEGER) AS anno
+         FROM movimento ORDER BY anno DESC",
+    )?;
+    let anni = stmt
+        .query_map([], |riga| riga.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(anni)
+}
+
+/// Somme calcolate in SQL su centesimi interi.
+pub(crate) fn totali(
+    conn: &Connection,
+    filtro: &FiltroMovimenti,
+) -> Result<TotaliMovimenti, Errore> {
+    let (dal, al) = filtro.intervallo();
+    let totali = conn.query_row(
+        &format!(
+            "SELECT COUNT(*) AS movimenti,
+                    COALESCE(SUM(CASE WHEN tipo = 'entrata' THEN importo_centesimi END), 0) AS entrate,
+                    COALESCE(SUM(CASE WHEN tipo = 'uscita' THEN importo_centesimi END), 0) AS uscite,
+                    COALESCE(SUM(CASE WHEN tipo = 'entrata' THEN importo_centesimi
+                                      ELSE -importo_centesimi END), 0) AS saldo
+             FROM movimento WHERE {DOVE_FILTRO}"
+        ),
+        params![dal, al, filtro.tipo, filtro.categoria_id],
+        |riga| {
+            Ok(TotaliMovimenti {
+                movimenti: riga.get("movimenti")?,
+                entrate: Importo::da_centesimi(riga.get("entrate")?),
+                uscite: Importo::da_centesimi(riga.get("uscite")?),
+                saldo: riga.get("saldo")?,
+            })
+        },
+    )?;
+    Ok(totali)
+}
+
+/// Quali Movimenti mostrare nel Registro: un anno e, facoltativamente, un mese
+/// (1–12), un Tipo e una Categoria. I campi assenti non filtrano.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FiltroMovimenti {
+    pub anno: i32,
+    pub mese: Option<u32>,
+    pub tipo: Option<Tipo>,
+    pub categoria_id: Option<i64>,
+}
+
+impl FiltroMovimenti {
+    /// Intervallo di date `[dal, al)` coperto dal filtro, come testo
+    /// `AAAA-MM-GG`: confrontabile come stringa, usa l'indice su `data`.
+    fn intervallo(&self) -> (String, String) {
+        let anno = self.anno;
+        match self.mese {
+            None => (format!("{anno:04}-01-01"), format!("{:04}-01-01", anno + 1)),
+            Some(12) => (format!("{anno:04}-12-01"), format!("{:04}-01-01", anno + 1)),
+            Some(mese) => (
+                format!("{anno:04}-{mese:02}-01"),
+                format!("{anno:04}-{:02}-01", mese + 1),
+            ),
+        }
+    }
+}
+
+/// Condizione SQL del filtro: `?1` dal, `?2` al (escluso), `?3` Tipo, `?4` Categoria.
+const DOVE_FILTRO: &str = "data >= ?1 AND data < ?2
+    AND (?3 IS NULL OR tipo = ?3)
+    AND (?4 IS NULL OR categoria_id = ?4)";
+
+/// Come [`elenca`], ristretto al filtro.
+pub(crate) fn elenca_filtrati(
+    conn: &Connection,
+    filtro: &FiltroMovimenti,
+) -> Result<Vec<Movimento>, Errore> {
+    let (dal, al) = filtro.intervallo();
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLONNE} FROM movimento WHERE {DOVE_FILTRO} ORDER BY data DESC, id DESC"
+    ))?;
+    let movimenti = stmt
+        .query_map(
+            params![dal, al, filtro.tipo, filtro.categoria_id],
+            Movimento::da_riga,
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(movimenti)
+}
