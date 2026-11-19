@@ -24,6 +24,24 @@ export function formattaSaldo(centesimi: number): string {
   return `${centesimi > 0 ? "+" : "−"}${formattaEuro(Math.abs(centesimi))}`;
 }
 
+// Riepilogo annuale: importi senza simbolo (nota «Importi in €» sotto la tabella).
+const numero = new Intl.NumberFormat("it-IT", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  useGrouping: "always",
+});
+
+/** `123456` → `1.234,56` */
+export function formattaNumero(centesimi: number): string {
+  return numero.format(centesimi / 100);
+}
+
+/** Numero con segno: `+1.234,56`, `−45,00`, `0,00`. */
+export function formattaNumeroConSegno(centesimi: number): string {
+  if (centesimi === 0) return formattaNumero(0);
+  return `${centesimi > 0 ? "+" : "−"}${formattaNumero(Math.abs(centesimi))}`;
+}
+
 /** `2026-03-02` → `02/03/2026` */
 export function formattaData(data: string): string {
   const [anno, mese, giorno] = data.split("-");

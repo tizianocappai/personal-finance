@@ -6,6 +6,7 @@ import { GestisciCategorie } from "@/components/categorie/GestisciCategorie";
 import { FiltriRegistro } from "@/components/movimenti/FiltriRegistro";
 import { NuovoMovimento } from "@/components/movimenti/NuovoMovimento";
 import { TabellaMovimenti } from "@/components/movimenti/TabellaMovimenti";
+import { BarraDalRiepilogo } from "@/components/riepilogo/BarraDalRiepilogo";
 import { Button } from "@/components/ui/button";
 import { etichettaFiltro, filtriAttivi, useFiltroRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
@@ -19,6 +20,7 @@ export function PaginaRegistro() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Registro</h1>
+      <BarraDalRiepilogo />
       <NuovoMovimento categorie={categorie.data ?? []} />
       <div className="flex flex-col gap-2">
         <div role="group" aria-label="Filtri" className="flex flex-wrap items-center gap-2">

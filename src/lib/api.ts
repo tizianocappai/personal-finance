@@ -10,6 +10,7 @@ import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
+import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import type { Tipo } from "@/bindings/Tipo";
 
 /** Errore restituito da un comando: porta il codice stabile di `core`. */
@@ -60,4 +61,6 @@ export const api = {
   eliminaCategoria: (id: number) => comando<Categoria>("elimina_categoria", { id }),
   /** Restituisce quanti Movimenti sono stati spostati da `da` ad `a`. */
   riassegnaMovimenti: (da: number, a: number) => comando<number>("riassegna_movimenti", { da, a }),
+  // Riepilogo annuale
+  riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
 };

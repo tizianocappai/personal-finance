@@ -5,7 +5,8 @@
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Errore, FiltroMovimenti, Finanze, Movimento, NuovoMovimento, Tipo, TotaliMovimenti,
+    Categoria, Errore, FiltroMovimenti, Finanze, Movimento, NuovoMovimento, RiepilogoAnnuale, Tipo,
+    TotaliMovimenti,
 };
 use tauri::{Manager, State};
 
@@ -108,6 +109,11 @@ fn riassegna_movimenti(stato: State<'_, Stato>, da: i64, a: i64) -> Result<u32, 
     stato.finanze().riassegna_movimenti(da, a)
 }
 
+#[tauri::command]
+fn riepilogo_annuale(stato: State<'_, Stato>, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
+    stato.finanze().riepilogo_annuale(anno)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -134,6 +140,7 @@ pub fn run() {
             anni_con_movimenti,
             elimina_categoria,
             riassegna_movimenti,
+            riepilogo_annuale,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");
