@@ -4,7 +4,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use pf_core::{Categoria, Errore, Finanze};
+use pf_core::{Categoria, Errore, Finanze, Movimento, NuovoMovimento};
 use tauri::{Manager, State};
 
 const FILE_DATI: &str = "finanze.sqlite";
@@ -15,13 +15,25 @@ impl Stato {
     fn finanze(&self) -> MutexGuard<'_, Finanze> {
         // Un panic durante un comando non lascia dati a metà (le scritture sono
         // transazionali), quindi si può riusare la connessione.
-        self.0.lock().unwrap_or_else(|avvelenato| avvelenato.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|avvelenato| avvelenato.into_inner())
     }
 }
 
 #[tauri::command]
 fn elenca_categorie(stato: State<'_, Stato>) -> Result<Vec<Categoria>, Errore> {
     stato.finanze().elenca_categorie()
+}
+
+#[tauri::command]
+fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
+    stato.finanze().crea_movimento(nuovo)
+}
+
+#[tauri::command]
+fn elenca_movimenti(stato: State<'_, Stato>) -> Result<Vec<Movimento>, Errore> {
+    stato.finanze().elenca_movimenti()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -34,7 +46,11 @@ pub fn run() {
             app.manage(Stato(Mutex::new(finanze)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![elenca_categorie])
+        .invoke_handler(tauri::generate_handler![
+            elenca_categorie,
+            crea_movimento,
+            elenca_movimenti,
+        ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");
 }

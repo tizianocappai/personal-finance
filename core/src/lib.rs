@@ -6,6 +6,8 @@
 
 mod categoria;
 mod errore;
+mod importo;
+mod movimento;
 mod schema;
 
 use std::path::Path;
@@ -14,6 +16,8 @@ use rusqlite::Connection;
 
 pub use categoria::{Categoria, Tipo};
 pub use errore::{CodiceErrore, Errore, ErroreApp};
+pub use importo::Importo;
+pub use movimento::{Movimento, NuovoMovimento};
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -39,5 +43,15 @@ impl Finanze {
     /// Tutte le Categorie, ordinate per Tipo (prima Entrata) e poi per nome.
     pub fn elenca_categorie(&self) -> Result<Vec<Categoria>, Errore> {
         categoria::elenca(&self.conn)
+    }
+
+    /// Registra un nuovo Movimento, validandone tutti i campi.
+    pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
+        movimento::crea(&mut self.conn, nuovo)
+    }
+
+    /// Tutti i Movimenti, dal più recente (a parità di data, l'ultimo inserito).
+    pub fn elenca_movimenti(&self) -> Result<Vec<Movimento>, Errore> {
+        movimento::elenca(&self.conn)
     }
 }
