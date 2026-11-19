@@ -39,6 +39,21 @@ fn rinomina_categoria(stato: State<'_, Stato>, id: i64, nome: String) -> Result<
 }
 
 #[tauri::command]
+fn elenca_categorie_attive(stato: State<'_, Stato>) -> Result<Vec<Categoria>, Errore> {
+    stato.finanze().elenca_categorie_attive()
+}
+
+#[tauri::command]
+fn archivia_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
+    stato.finanze().archivia_categoria(id)
+}
+
+#[tauri::command]
+fn ripristina_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
+    stato.finanze().ripristina_categoria(id)
+}
+
+#[tauri::command]
 fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     stato.finanze().crea_movimento(nuovo)
 }
@@ -97,6 +112,9 @@ pub fn run() {
             elenca_categorie,
             crea_categoria,
             rinomina_categoria,
+            elenca_categorie_attive,
+            archivia_categoria,
+            ripristina_categoria,
             crea_movimento,
             elenca_movimenti,
             modifica_movimento,

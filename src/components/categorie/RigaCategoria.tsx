@@ -6,7 +6,7 @@ import { erroreDelNome } from "@/components/categorie/errori";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useRinominaCategoria } from "@/lib/query";
+import { useArchiviaCategoria, useRinominaCategoria } from "@/lib/query";
 
 function conteggio(movimenti: number) {
   return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
@@ -19,9 +19,40 @@ type Props = {
   onFineRinomina: () => void;
 };
 
-/** Una Categoria nella colonna del suo Tipo: nome, n. Movimenti, Rinomina inline. */
+/**
+ * Una Categoria nella colonna del suo Tipo: nome, n. Movimenti, Rinomina inline,
+ * Archivia / Riattiva (archiviare offre «Annulla» nel toast).
+ */
 export function RigaCategoria({ categoria, inRinomina, onRinomina, onFineRinomina }: Props) {
   const bottoneRinomina = useRef<HTMLButtonElement>(null);
+  const archivia = useArchiviaCategoria();
+
+  function cambiaArchiviazione() {
+    const archiviata = !categoria.archiviata;
+    // `mutateAsync`: il toast «Annulla» può scattare a dialog chiuso (riga smontata).
+    archivia.mutateAsync({ id: categoria.id, archiviata }).then(
+      () => {
+        if (!archiviata) {
+          toast.success(`Categoria «${categoria.nome}» riattivata.`);
+          return;
+        }
+        toast.success(`Categoria «${categoria.nome}» archiviata.`, {
+          action: {
+            label: "Annulla",
+            onClick: () => {
+              archivia
+                .mutateAsync({ id: categoria.id, archiviata: false })
+                .catch((e: Error) => toast.error(`Impossibile riattivare la categoria: ${e.message}`));
+            },
+          },
+        });
+      },
+      (e: Error) =>
+        toast.error(
+          `Impossibile ${archiviata ? "archiviare" : "riattivare"} la categoria: ${e.message}`,
+        ),
+    );
+  }
 
   function chiudi() {
     onFineRinomina();
@@ -54,6 +85,15 @@ export function RigaCategoria({ categoria, inRinomina, onRinomina, onFineRinomin
         aria-label={`Rinomina «${categoria.nome}»`}
       >
         Rinomina
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={cambiaArchiviazione}
+        disabled={archivia.isPending}
+        aria-label={`${categoria.archiviata ? "Riattiva" : "Archivia"} «${categoria.nome}»`}
+      >
+        {categoria.archiviata ? "Riattiva" : "Archivia"}
       </Button>
     </li>
   );

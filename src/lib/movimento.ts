@@ -51,7 +51,15 @@ export interface BozzaMovimento {
   descrizione: string;
 }
 
-export function validaMovimento(bozza: BozzaMovimento, categorie: Categoria[]): ErroriMovimento {
+/**
+ * Stesse regole di `core`. `archiviataAmmessa`: in modifica, la Categoria già
+ * assegnata al Movimento, ammessa anche se archiviata.
+ */
+export function validaMovimento(
+  bozza: BozzaMovimento,
+  categorie: Categoria[],
+  archiviataAmmessa: number | null = null,
+): ErroriMovimento {
   const errori: ErroriMovimento = {};
   if (!dataValida(bozza.data)) errori.data = "Inserisci una data valida.";
 
@@ -59,7 +67,7 @@ export function validaMovimento(bozza: BozzaMovimento, categorie: Categoria[]): 
   if (!categoria) errori.categoria = "Scegli una categoria.";
   else if (categoria.tipo !== bozza.tipo)
     errori.categoria = `«${categoria.nome}» è una categoria di ${categoria.tipo === "entrata" ? "Entrata" : "Uscita"}.`;
-  else if (categoria.archiviata) errori.categoria = "Categoria archiviata: scegline una attiva.";
+  else if (categoria.archiviata && categoria.id !== archiviataAmmessa) errori.categoria = "Categoria archiviata: scegline una attiva.";
 
   const importo = interpretaImporto(bozza.importo);
   if ("errore" in importo) errori.importo = importo.errore;

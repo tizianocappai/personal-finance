@@ -58,9 +58,15 @@ struct CampiValidi {
 
 /// Stesse regole per creazione e modifica: data reale, Categoria esistente,
 /// attiva e del Tipo del Movimento, importo e descrizione validi.
-fn valida(conn: &Connection, nuovo: &NuovoMovimento) -> Result<CampiValidi, Errore> {
+/// `archiviata_ammessa`: la Categoria già assegnata al Movimento in modifica,
+/// che resta valida anche se nel frattempo è stata archiviata.
+fn valida(
+    conn: &Connection,
+    nuovo: &NuovoMovimento,
+    archiviata_ammessa: Option<i64>,
+) -> Result<CampiValidi, Errore> {
     valida_data(&nuovo.data)?;
-    verifica_categoria(conn, nuovo.categoria_id, nuovo.tipo)?;
+    verifica_categoria(conn, nuovo.categoria_id, nuovo.tipo, archiviata_ammessa)?;
     Ok(CampiValidi {
         importo: Importo::da_testo(&nuovo.importo)?,
         descrizione: normalizza_descrizione(nuovo.descrizione.as_deref())?,
@@ -69,7 +75,7 @@ fn valida(conn: &Connection, nuovo: &NuovoMovimento) -> Result<CampiValidi, Erro
 
 pub(crate) fn crea(conn: &mut Connection, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     let tx = conn.transaction()?;
-    let campi = valida(&tx, &nuovo)?;
+    let campi = valida(&tx, &nuovo, None)?;
     let movimento = tx.query_row(
         &format!(
             "INSERT INTO movimento (data, tipo, categoria_id, importo_centesimi, descrizione)
@@ -95,7 +101,15 @@ pub(crate) fn modifica(
     modificato: NuovoMovimento,
 ) -> Result<Movimento, Errore> {
     let tx = conn.transaction()?;
-    let campi = valida(&tx, &modificato)?;
+    let categoria_attuale: i64 = tx
+        .query_row(
+            "SELECT categoria_id FROM movimento WHERE id = ?1",
+            [id],
+            |riga| riga.get(0),
+        )
+        .optional()?
+        .ok_or(Errore::MovimentoNonTrovato)?;
+    let campi = valida(&tx, &modificato, Some(categoria_attuale))?;
     let movimento = tx
         .query_row(
             &format!(
@@ -157,8 +171,14 @@ fn valida_data(data: &str) -> Result<(), Errore> {
     }
 }
 
-/// La Categoria deve esistere, essere attiva ed essere del Tipo del Movimento.
-fn verifica_categoria(conn: &Connection, categoria_id: i64, tipo: Tipo) -> Result<(), Errore> {
+/// La Categoria deve esistere, essere del Tipo del Movimento ed essere attiva
+/// (o essere `archiviata_ammessa`).
+fn verifica_categoria(
+    conn: &Connection,
+    categoria_id: i64,
+    tipo: Tipo,
+    archiviata_ammessa: Option<i64>,
+) -> Result<(), Errore> {
     let categoria = categoria::per_id(conn, categoria_id)?;
     if categoria.tipo != tipo {
         return Err(Errore::CategoriaDiAltroTipo {
@@ -166,7 +186,7 @@ fn verifica_categoria(conn: &Connection, categoria_id: i64, tipo: Tipo) -> Resul
             tipo: categoria.tipo,
         });
     }
-    if categoria.archiviata {
+    if categoria.archiviata && archiviata_ammessa != Some(categoria_id) {
         return Err(Errore::CategoriaArchiviata);
     }
     Ok(())

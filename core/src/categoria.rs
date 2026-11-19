@@ -84,9 +84,15 @@ const SELEZIONA: &str = "SELECT c.id, c.nome, c.tipo, c.archiviata,
         (SELECT count(*) FROM movimento m WHERE m.categoria_id = c.id) AS movimenti
      FROM categoria c";
 
-pub(crate) fn elenca(conn: &Connection) -> Result<Vec<Categoria>, Errore> {
+/// Tutte le Categorie o, con `solo_attive`, quelle non archiviate.
+pub(crate) fn elenca(conn: &Connection, solo_attive: bool) -> Result<Vec<Categoria>, Errore> {
+    let dove = if solo_attive {
+        "WHERE NOT c.archiviata"
+    } else {
+        ""
+    };
     let mut stmt = conn.prepare(&format!(
-        "{SELEZIONA} ORDER BY c.tipo = 'uscita', c.nome_chiave, c.id"
+        "{SELEZIONA} {dove} ORDER BY c.tipo = 'uscita', c.nome_chiave, c.id"
     ))?;
     let categorie = stmt
         .query_map([], Categoria::da_riga)?
@@ -154,4 +160,20 @@ pub(crate) fn rinomina(conn: &mut Connection, id: i64, nome: &str) -> Result<Cat
     let rinominata = per_id(&tx, id)?;
     tx.commit()?;
     Ok(rinominata)
+}
+
+/// Archivia (`true`) o ripristina (`false`) una Categoria. Idempotente.
+pub(crate) fn imposta_archiviata(
+    conn: &Connection,
+    id: i64,
+    archiviata: bool,
+) -> Result<Categoria, Errore> {
+    if conn.execute(
+        "UPDATE categoria SET archiviata = ?1 WHERE id = ?2",
+        params![archiviata, id],
+    )? == 0
+    {
+        return Err(Errore::CategoriaNonTrovata);
+    }
+    per_id(conn, id)
 }
