@@ -1,5 +1,11 @@
 # AGENTS.md
 
+## Codebase
+
+- Aggiungere un'operazione, una pagina o un componente shadcn: `docs/architettura.md`.
+- Prima di dichiarare finito un lavoro: `pnpm check` (lint, build, fmt, clippy, test, binding aggiornati).
+- Review: `CODING_STANDARDS.md`.
+
 ## Agent skills
 
 ### Issue tracker
