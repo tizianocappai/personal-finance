@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { ErroreApp } from "@/bindings/ErroreApp";
+import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
@@ -41,26 +42,30 @@ async function comando<T>(nome: string, argomenti?: Record<string, unknown>): Pr
 }
 
 export const api = {
-  elencaCategorie: () => comando<Categoria[]>("elenca_categorie"),
+  elencaCategorie: (filtro: FiltroCategorie) => comando<Categoria[]>("elenca_categorie", { filtro }),
   creaCategoria: (nome: string, tipo: Tipo) => comando<Categoria>("crea_categoria", { nome, tipo }),
   rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
-  elencaCategorieAttive: () => comando<Categoria[]>("elenca_categorie_attive"),
   archiviaCategoria: (id: number) => comando<Categoria>("archivia_categoria", { id }),
-  ripristinaCategoria: (id: number) => comando<Categoria>("ripristina_categoria", { id }),
+  riattivaCategoria: (id: number) => comando<Categoria>("riattiva_categoria", { id }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
-  elencaMovimenti: () => comando<Movimento[]>("elenca_movimenti"),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>
     comando<Movimento>("modifica_movimento", { id, modificato }),
   eliminaMovimento: (id: number) => comando<void>("elimina_movimento", { id }),
   elencaMovimentiFiltrati: (filtro: FiltroMovimenti) =>
     comando<Movimento[]>("elenca_movimenti_filtrati", { filtro }),
   totaliMovimenti: (filtro: FiltroMovimenti) => comando<TotaliMovimenti>("totali_movimenti", { filtro }),
-  anniConMovimenti: () => comando<number[]>("anni_con_movimenti"),
+  /** Anni con Movimenti più `annoCorrente` e `annoMostrato`, dal più recente. */
+  anniDisponibili: (annoCorrente: number, annoMostrato: number) =>
+    comando<number[]>("anni_disponibili", { annoCorrente, annoMostrato }),
   // Eliminazione e riassegnazione di Categoria
   eliminaCategoria: (id: number) => comando<Categoria>("elimina_categoria", { id }),
-  /** Restituisce quanti Movimenti sono stati spostati da `da` ad `a`. */
-  riassegnaMovimenti: (da: number, a: number) => comando<number>("riassegna_movimenti", { da, a }),
+  /** «Annulla» dopo `eliminaCategoria`: ricrea la Categoria com'era (un'unica operazione di `core`). */
+  annullaEliminazioneCategoria: (eliminata: Categoria) =>
+    comando<Categoria>("annulla_eliminazione_categoria", { eliminata }),
+  /** Sposta i Movimenti dalla Categoria `da` alla Categoria `a`; restituisce quanti. */
+  riassegnaMovimenti: ({ da, a }: { da: Categoria["id"]; a: Categoria["id"] }) =>
+    comando<number>("riassegna_movimenti", { da, a }),
   // Riepilogo annuale
   riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
 };

@@ -22,13 +22,12 @@ export function FiltriRegistro({
   onAzzera,
 }: {
   filtro: FiltroMovimenti;
-  /** Anni con Movimenti; l'anno corrente e quello del filtro si aggiungono qui. */
+  /** Anni tra cui scegliere, dal più recente (da `core`: comprendono il corrente e `filtro.anno`). */
   anni: number[];
   categorie: Categoria[];
   onCambia: (modifica: Partial<FiltroMovimenti>) => void;
   onAzzera: () => void;
 }) {
-  const opzioniAnno = [...new Set([...anni, new Date().getFullYear(), filtro.anno])].sort((a, b) => b - a);
   const gruppi = GRUPPI.filter((g) => filtro.tipo === null || g.tipo === filtro.tipo);
 
   return (
@@ -38,7 +37,7 @@ export function FiltriRegistro({
         value={filtro.anno}
         onChange={(e) => onCambia({ anno: Number(e.target.value) })}
       >
-        {opzioniAnno.map((anno) => (
+        {anni.map((anno) => (
           <NativeSelectOption key={anno} value={anno}>
             {anno}
           </NativeSelectOption>

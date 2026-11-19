@@ -13,7 +13,7 @@ import {
   useEliminaCategoria,
   useRiassegnaMovimenti,
   useRinominaCategoria,
-  useRipristinaCategoriaEliminata,
+  useAnnullaEliminazioneCategoria,
 } from "@/lib/query";
 
 function conteggio(movimenti: number) {
@@ -43,7 +43,7 @@ export function RigaCategoria({ categoria, inModifica, onAzione, onFine }: Props
   const bottoneElimina = useRef<HTMLButtonElement>(null);
   const archivia = useArchiviaCategoria();
   const elimina = useEliminaCategoria();
-  const ripristina = useRipristinaCategoriaEliminata();
+  const annullaEliminazione = useAnnullaEliminazioneCategoria();
   const inUso = categoria.movimenti > 0;
 
   function cambiaArchiviazione() {
@@ -81,9 +81,9 @@ export function RigaCategoria({ categoria, inModifica, onAzione, onFine }: Props
         toast.success(`Categoria «${eliminata.nome}» eliminata.`, {
           action: {
             label: "Annulla",
-            // Era vuota: ricrearla con stesso nome, Tipo e archiviazione equivale a ripristinarla.
+            // `core` la ricrea com'era (era vuota: nessun Movimento da ricollegare).
             onClick: () => {
-              ripristina
+              annullaEliminazione
                 .mutateAsync(eliminata)
                 .catch((e: Error) => toast.error(`Impossibile ripristinare la categoria: ${e.message}`));
             },

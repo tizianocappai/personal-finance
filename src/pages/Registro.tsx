@@ -10,12 +10,14 @@ import { BarraDalRiepilogo } from "@/components/riepilogo/BarraDalRiepilogo";
 import { Button } from "@/components/ui/button";
 import { etichettaFiltro, filtriAttivi, useFiltroRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
-import { useAnniConMovimenti, useCategorie, useMovimentiFiltrati, useTotaliMovimenti } from "@/lib/query";
+import { useAnniDisponibili, useCategorie, useMovimentiFiltrati, useTotaliMovimenti } from "@/lib/query";
 
 export function PaginaRegistro() {
   const categorie = useCategorie();
-  const anni = useAnniConMovimenti();
   const { filtro, imposta, azzera } = useFiltroRegistro(categorie.data ?? []);
+  const anni = useAnniDisponibili(filtro.anno);
+  // Primo avvio: nessuna Categoria ha Movimenti (conteggi già calcolati da `core`).
+  const nessunMovimento = categorie.data?.every((c) => c.movimenti === 0) ?? false;
 
   return (
     <div className="flex flex-col gap-6">
@@ -26,14 +28,14 @@ export function PaginaRegistro() {
         <div role="group" aria-label="Filtri" className="flex flex-wrap items-center gap-2">
           <FiltriRegistro
             filtro={filtro}
-            anni={anni.data ?? []}
+            anni={anni.data ?? [filtro.anno]}
             categorie={categorie.data ?? []}
             onCambia={imposta}
             onAzzera={azzera}
           />
           <GestisciCategorie />
         </div>
-        <ElencoMovimenti filtro={filtro} nessunMovimento={anni.data?.length === 0} onAzzera={azzera} />
+        <ElencoMovimenti filtro={filtro} nessunMovimento={nessunMovimento} onAzzera={azzera} />
       </div>
     </div>
   );

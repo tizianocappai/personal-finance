@@ -4,36 +4,12 @@
 import type { Categoria } from "@/bindings/Categoria";
 import type { CodiceErrore } from "@/bindings/CodiceErrore";
 import type { Tipo } from "@/bindings/Tipo";
+import { interpretaImporto } from "@/lib/formato";
 
 export type CampoMovimento = "data" | "categoria" | "importo" | "descrizione";
 export type ErroriMovimento = Partial<Record<CampoMovimento, string>>;
 
 export const MAX_DESCRIZIONE = 200;
-const MAX_CENTESIMI = 99_999_999_999;
-const NON_VALIDO = "Importo non valido: usa il formato 1.234,56";
-
-/** Stesse regole di `Importo::da_testo` in `core`. */
-export function interpretaImporto(testo: string): { centesimi: number } | { errore: string } {
-  let s = testo.replace(/[\s€]/g, "");
-  if (!s) return { errore: "Inserisci un importo." };
-  if (s.startsWith("-")) return { errore: "L'importo è sempre positivo: il segno lo decide il Tipo." };
-  if (s.includes(",")) {
-    if (!/^(\d{1,3}(\.\d{3})+|\d+),\d*$/.test(s)) return { errore: NON_VALIDO };
-    s = s.replace(/\./g, "").replace(",", ".");
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
-    s = s.replace(/\./g, "");
-  } else if (!/^\d+(\.\d*)?$/.test(s)) {
-    return { errore: NON_VALIDO };
-  }
-  const [interi = "", decimali = ""] = s.split(".");
-  if (decimali.length > 2) return { errore: "Al massimo due decimali." };
-  const cifre = interi.replace(/^0+/, "");
-  if (cifre.length > 12) return { errore: "Massimo 999.999.999,99 €." };
-  const centesimi = Number(cifre || "0") * 100 + Number(decimali.padEnd(2, "0"));
-  if (centesimi === 0) return { errore: "L'importo deve essere maggiore di zero." };
-  if (centesimi > MAX_CENTESIMI) return { errore: "Massimo 999.999.999,99 €." };
-  return { centesimi };
-}
 
 function dataValida(data: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;

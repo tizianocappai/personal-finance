@@ -4,16 +4,14 @@ import type { TooltipContentProps } from "recharts";
 
 import type { MeseRiepilogo } from "@/bindings/MeseRiepilogo";
 import { MESI } from "@/lib/filtro";
-import { formattaEuro, formattaSaldo } from "@/lib/formato";
+import { formattaEuro, formattaEuroInteri, formattaSaldo } from "@/lib/formato";
 
-// Tick dell'asse in euro interi: `0`, `1.500`, `12.000`.
-const tick = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
-
+/** Importi in centesimi interi: la conversione in euro avviene solo nei formati. */
 type Punto = { etichetta: string; mese: MeseRiepilogo; entrate: number; uscite: number };
 
 /**
  * Barre Entrate/Uscite per mese, dai dati del Riepilogo annuale di `core`
- * (nessuna aggregazione qui: solo centesimi → euro per l'asse).
+ * (nessuna aggregazione qui; dati in centesimi, euro solo su asse e tooltip).
  * Le Uscite sono anche tratteggiate, così le serie non si distinguono solo per
  * colore (verde/rosso è debole per chi ha deficit rosso-verde).
  * La tabella `idTabella` è l'alternativa testuale.
@@ -25,8 +23,8 @@ export function GraficoMesi({ anno, mesi, idTabella }: { anno: number; mesi: Mes
   const dati: Punto[] = mesi.map((m) => ({
     etichetta: (MESI[m.mese - 1] ?? "").slice(0, 3),
     mese: m,
-    entrate: m.entrate / 100,
-    uscite: m.uscite / 100,
+    entrate: m.entrate,
+    uscite: m.uscite,
   }));
 
   return (
@@ -77,7 +75,7 @@ export function GraficoMesi({ anno, mesi, idTabella }: { anno: number; mesi: Mes
               axisLine={false}
               width="auto"
               tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-              tickFormatter={(v: number) => tick.format(v)}
+              tickFormatter={formattaEuroInteri}
             />
             <Tooltip content={ContenutoTooltip} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
             <Bar

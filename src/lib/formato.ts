@@ -1,4 +1,4 @@
-// Formato italiano di importi e date.
+// Formato italiano di importi e date, e lettura degli importi digitati.
 import type { Tipo } from "@/bindings/Tipo";
 
 // `useGrouping: "always"`: senza, it-IT non raggruppa i numeri a 4 cifre (1234,56 €).
@@ -18,10 +18,15 @@ export function formattaImportoConSegno(centesimi: number, tipo: Tipo): string {
   return `${tipo === "entrata" ? "+" : "−"}${formattaEuro(centesimi)}`;
 }
 
+/** `+` / `−` davanti al valore assoluto formattato; lo zero resta senza segno. */
+function conSegno(centesimi: number, formatta: (centesimi: number) => string): string {
+  if (centesimi === 0) return formatta(0);
+  return `${centesimi > 0 ? "+" : "−"}${formatta(Math.abs(centesimi))}`;
+}
+
 /** Saldo con segno: `+1.234,56 €`, `−45,00 €`, `0,00 €`. */
 export function formattaSaldo(centesimi: number): string {
-  if (centesimi === 0) return formattaEuro(0);
-  return `${centesimi > 0 ? "+" : "−"}${formattaEuro(Math.abs(centesimi))}`;
+  return conSegno(centesimi, formattaEuro);
 }
 
 // Riepilogo annuale: importi senza simbolo (nota «Importi in €» sotto la tabella).
@@ -38,8 +43,52 @@ export function formattaNumero(centesimi: number): string {
 
 /** Numero con segno: `+1.234,56`, `−45,00`, `0,00`. */
 export function formattaNumeroConSegno(centesimi: number): string {
-  if (centesimi === 0) return formattaNumero(0);
-  return `${centesimi > 0 ? "+" : "−"}${formattaNumero(Math.abs(centesimi))}`;
+  return conSegno(centesimi, formattaNumero);
+}
+
+// Assi dei grafici: euro interi, senza simbolo.
+const euroInteri = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
+
+/** `150000` → `1.500` (arrotondato all'euro). */
+export function formattaEuroInteri(centesimi: number): string {
+  return euroInteri.format(centesimi / 100);
+}
+
+/**
+ * Centesimi nel formato che l'utente digita (per precompilare un campo
+ * Importo): `123450` → `1234,50`. Inverso di {@link interpretaImporto}.
+ */
+export function importoDaDigitare(centesimi: number): string {
+  return `${Math.floor(centesimi / 100)},${String(centesimi % 100).padStart(2, "0")}`;
+}
+
+const MAX_CENTESIMI = 99_999_999_999;
+const NON_VALIDO = "Importo non valido: usa il formato 1.234,56";
+
+/**
+ * Testo digitato → centesimi, con le stesse regole (e gli stessi messaggi) di
+ * `Importo::da_testo` in `core`. Inverso di {@link importoDaDigitare}.
+ */
+export function interpretaImporto(testo: string): { centesimi: number } | { errore: string } {
+  let s = testo.replace(/[\s€]/g, "");
+  if (!s) return { errore: "Inserisci un importo." };
+  if (s.startsWith("-")) return { errore: "L'importo è sempre positivo: il segno lo decide il Tipo." };
+  if (s.includes(",")) {
+    if (!/^(\d{1,3}(\.\d{3})+|\d+),\d*$/.test(s)) return { errore: NON_VALIDO };
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, "");
+  } else if (!/^\d+(\.\d*)?$/.test(s)) {
+    return { errore: NON_VALIDO };
+  }
+  const [interi = "", decimali = ""] = s.split(".");
+  if (decimali.length > 2) return { errore: "Al massimo due decimali." };
+  const cifre = interi.replace(/^0+/, "");
+  if (cifre.length > 12) return { errore: "Massimo 999.999.999,99 €." };
+  const centesimi = Number(cifre || "0") * 100 + Number(decimali.padEnd(2, "0"));
+  if (centesimi === 0) return { errore: "L'importo deve essere maggiore di zero." };
+  if (centesimi > MAX_CENTESIMI) return { errore: "Massimo 999.999.999,99 €." };
+  return { centesimi };
 }
 
 /** `2026-03-02` → `02/03/2026` */

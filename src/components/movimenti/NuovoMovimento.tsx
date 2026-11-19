@@ -1,24 +1,13 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { useId, type FormEvent, type KeyboardEvent } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { Tipo } from "@/bindings/Tipo";
+import { Campo, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { ErroreComando } from "@/lib/api";
-import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
-import { formattaData, formattaImportoConSegno, oggi } from "@/lib/formato";
-import {
-  campoDiErrore,
-  validaMovimento,
-  type BozzaMovimento,
-  type CampoMovimento,
-  type ErroriMovimento,
-} from "@/lib/movimento";
+import { oggi } from "@/lib/formato";
 import { useCreaMovimento } from "@/lib/query";
-
-const ORDINE_CAMPI: CampoMovimento[] = ["data", "categoria", "importo", "descrizione"];
 const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entrata" };
 
 /**
@@ -29,72 +18,28 @@ const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entra
 export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
   const id = useId();
   const crea = useCreaMovimento();
-  const { filtro } = useFiltroRegistro(categorie);
-  const [bozza, setBozza] = useState<BozzaMovimento>(() => ({
-    data: oggi(),
-    tipo: "uscita",
-    categoriaId: null,
-    importo: "",
-    descrizione: "",
-  }));
-  const [errori, setErrori] = useState<ErroriMovimento>({});
-  const campi = useRef<Partial<Record<CampoMovimento, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const form = useFormMovimento(
+    () => ({ data: oggi(), tipo: "uscita", categoriaId: null, importo: "", descrizione: "" }),
+    categorie,
+  );
+  const { bozza, errori, rif, aggiorna } = form;
 
   const attive = categorie.filter((c) => c.tipo === bozza.tipo && !c.archiviata);
-
-  function aggiorna(campo: CampoMovimento, modifica: Partial<BozzaMovimento>) {
-    setBozza((b) => ({ ...b, ...modifica }));
-    setErrori(({ [campo]: _, ...altri }) => altri);
-  }
-
-  function cambiaTipo(tipo: Tipo) {
-    setBozza((b) => {
-      const scelta = categorie.find((c) => c.id === b.categoriaId);
-      const compatibile = scelta && scelta.tipo === tipo && !scelta.archiviata;
-      return { ...b, tipo, categoriaId: compatibile ? b.categoriaId : null };
-    });
-    setErrori(({ categoria: _, ...altri }) => altri);
-  }
-
-  function mostraErrori(nuovi: ErroriMovimento) {
-    setErrori(nuovi);
-    const primo = ORDINE_CAMPI.find((campo) => nuovi[campo]);
-    if (primo) campi.current[primo]?.focus();
-  }
 
   function aggiungi(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (crea.isPending) return;
-    const trovati = validaMovimento(bozza, categorie);
-    if (Object.keys(trovati).length > 0 || bozza.categoriaId === null) {
-      mostraErrori(trovati);
-      return;
-    }
-    const descrizione = bozza.descrizione.trim();
-    crea.mutate(
-      {
-        data: bozza.data,
-        tipo: bozza.tipo,
-        categoriaId: bozza.categoriaId,
-        importo: bozza.importo,
-        descrizione: descrizione || null,
+    const nuovo = form.valida();
+    if (!nuovo) return;
+    crea.mutate(nuovo, {
+      onSuccess: (movimento) => {
+        form.avvisaSalvato("Aggiunto", movimento);
+        form.setBozza((b) => ({ ...b, importo: "", descrizione: "" }));
+        form.setErrori({});
+        form.campi.current.importo?.focus();
       },
-      {
-        onSuccess: (movimento) => {
-          const aggiunto = `Aggiunto: ${formattaData(movimento.data)} · ${formattaImportoConSegno(movimento.importo, movimento.tipo)}`;
-          if (rispettaFiltro(movimento, filtro)) toast.success(aggiunto);
-          else toast.info(`${aggiunto}, non visibile con i filtri attuali.`);
-          setBozza((b) => ({ ...b, importo: "", descrizione: "" }));
-          setErrori({});
-          campi.current.importo?.focus();
-        },
-        onError: (errore) => {
-          const campo = errore instanceof ErroreComando ? campoDiErrore(errore.codice) : null;
-          if (campo) mostraErrori({ [campo]: errore.message });
-          else toast.error(`Movimento non salvato: ${errore.message}`);
-        },
-      },
-    );
+      onError: form.mostraErroreSalvataggio,
+    });
   }
 
   // Invio in qualsiasi campo aggiunge (anche su select e Tipo, che non lo fanno da soli).
@@ -118,9 +63,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
       >
         <Campo id={`${id}-data`} etichetta="Data" errore={errori.data}>
           <Input
-            ref={(el) => {
-              campi.current.data = el;
-            }}
+            ref={rif("data")}
             id={`${id}-data`}
             type="date"
             value={bozza.data}
@@ -142,7 +85,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
                   name={`${id}-tipo`}
                   value={tipo}
                   checked={bozza.tipo === tipo}
-                  onChange={() => cambiaTipo(tipo)}
+                  onChange={() => form.cambiaTipo(tipo)}
                   className="sr-only"
                 />
                 {ETICHETTA_TIPO[tipo]}
@@ -162,9 +105,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           }
         >
           <NativeSelect
-            ref={(el) => {
-              campi.current.categoria = el;
-            }}
+            ref={rif("categoria")}
             id={`${id}-categoria`}
             className="w-full"
             value={bozza.categoriaId ?? ""}
@@ -182,9 +123,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
 
         <Campo id={`${id}-importo`} etichetta="Importo (€)" errore={errori.importo}>
           <Input
-            ref={(el) => {
-              campi.current.importo = el;
-            }}
+            ref={rif("importo")}
             id={`${id}-importo`}
             inputMode="decimal"
             autoComplete="off"
@@ -206,9 +145,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           errore={errori.descrizione}
         >
           <Input
-            ref={(el) => {
-              campi.current.descrizione = el;
-            }}
+            ref={rif("descrizione")}
             id={`${id}-descrizione`}
             autoComplete="off"
             placeholder="es. Esselunga"
@@ -226,46 +163,5 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
         Invio per aggiungere. Data, tipo e categoria restano impostati per il movimento successivo.
       </p>
     </section>
-  );
-}
-
-function attributiErrore(id: string, errore: string | undefined, conAiuto = false) {
-  const descritto = [errore && `${id}-errore`, conAiuto && `${id}-aiuto`].filter(Boolean).join(" ");
-  return {
-    "aria-invalid": errore ? true : undefined,
-    "aria-describedby": descritto || undefined,
-  };
-}
-
-function Campo({
-  id,
-  etichetta,
-  errore,
-  aiuto,
-  children,
-}: {
-  id: string;
-  etichetta: ReactNode;
-  errore?: string;
-  aiuto?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm leading-none font-medium">
-        {etichetta}
-      </label>
-      {children}
-      {aiuto && (
-        <p id={`${id}-aiuto`} className="text-xs text-muted-foreground">
-          {aiuto}
-        </p>
-      )}
-      {errore && (
-        <p id={`${id}-errore`} className="text-xs text-destructive">
-          {errore}
-        </p>
-      )}
-    </div>
   );
 }

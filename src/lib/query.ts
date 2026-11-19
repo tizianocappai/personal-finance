@@ -1,7 +1,6 @@
 // Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
 import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
-import type { Categoria } from "@/bindings/Categoria";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
@@ -20,8 +19,12 @@ export const chiavi = {
   movimenti: ["movimenti"] as const,
 };
 
+/** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
 export function useCategorie() {
-  return useQuery({ queryKey: chiavi.categorie, queryFn: api.elencaCategorie });
+  return useQuery({
+    queryKey: chiavi.categorie,
+    queryFn: () => api.elencaCategorie({ tipo: null, soloAttive: false }),
+  });
 }
 
 export function useCreaCategoria() {
@@ -42,7 +45,7 @@ export function useRinominaCategoria() {
 export function useArchiviaCategoria() {
   return useMutation({
     mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
-      archiviata ? api.archiviaCategoria(id) : api.ripristinaCategoria(id),
+      archiviata ? api.archiviaCategoria(id) : api.riattivaCategoria(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
   });
 }
@@ -53,7 +56,8 @@ export function useArchiviaCategoria() {
 const chiaviFiltro = {
   elenco: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "filtrati", filtro] as const,
   totali: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "totali", filtro] as const,
-  anni: [...chiavi.movimenti, "anni"] as const,
+  anni: (annoCorrente: number, annoMostrato: number) =>
+    [...chiavi.movimenti, "anni", annoCorrente, annoMostrato] as const,
 };
 
 export function useMovimentiFiltrati(filtro: FiltroMovimenti) {
@@ -72,8 +76,14 @@ export function useTotaliMovimenti(filtro: FiltroMovimenti) {
   });
 }
 
-export function useAnniConMovimenti() {
-  return useQuery({ queryKey: chiaviFiltro.anni, queryFn: api.anniConMovimenti });
+/** Anni tra cui scegliere (da `core`): con Movimenti, l'anno corrente e `annoMostrato`; dal più recente. */
+export function useAnniDisponibili(annoMostrato: number) {
+  const annoCorrente = new Date().getFullYear();
+  return useQuery({
+    queryKey: chiaviFiltro.anni(annoCorrente, annoMostrato),
+    queryFn: () => api.anniDisponibili(annoCorrente, annoMostrato),
+    placeholderData: keepPreviousData,
+  });
 }
 
 // Riepilogo annuale: sotto `chiavi.movimenti`, così ogni scrittura su un
@@ -130,16 +140,10 @@ export function useEliminaCategoria() {
   });
 }
 
-/**
- * «Annulla» dopo l'eliminazione: ricrea una Categoria con stesso nome, Tipo e
- * stato di archiviazione. Era vuota, quindi nessun Movimento puntava al vecchio id.
- */
-export function useRipristinaCategoriaEliminata() {
+/** «Annulla» dopo l'eliminazione: `core` ricrea la Categoria com'era (nome, Tipo, archiviazione). */
+export function useAnnullaEliminazioneCategoria() {
   return useMutation({
-    mutationFn: async (eliminata: Categoria) => {
-      const ricreata = await api.creaCategoria(eliminata.nome, eliminata.tipo);
-      return eliminata.archiviata ? api.archiviaCategoria(ricreata.id) : ricreata;
-    },
+    mutationFn: api.annullaEliminazioneCategoria,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
   });
 }
@@ -147,7 +151,7 @@ export function useRipristinaCategoriaEliminata() {
 /** Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`. */
 export function useRiassegnaMovimenti() {
   return useMutation({
-    mutationFn: ({ da, a }: { da: number; a: number }) => api.riassegnaMovimenti(da, a),
+    mutationFn: api.riassegnaMovimenti,
     onSuccess: invalidaMovimentiECategorie,
   });
 }

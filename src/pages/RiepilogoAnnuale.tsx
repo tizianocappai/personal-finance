@@ -8,7 +8,7 @@ import { TabellaRiepilogo, chiaveMese } from "@/components/riepilogo/TabellaRiep
 import { Button, buttonVariants } from "@/components/ui/button";
 import { percorsoRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
-import { useAnniConMovimenti, useCategorie, useRiepilogoAnnuale } from "@/lib/query";
+import { useAnniDisponibili, useCategorie, useRiepilogoAnnuale } from "@/lib/query";
 import { useAnnoRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,7 @@ const ID_TABELLA = "tabella-riepilogo";
 
 export function PaginaRiepilogoAnnuale() {
   const [anno, impostaAnno] = useAnnoRiepilogo();
-  const anniConMovimenti = useAnniConMovimenti();
+  const anniDisponibili = useAnniDisponibili(anno);
   const riepilogo = useRiepilogoAnnuale(anno);
   const categorie = useCategorie();
   // Mesi aperti (e `anno` per il totale); cambiare anno chiude tutto.
@@ -27,10 +27,8 @@ export function PaginaRiepilogoAnnuale() {
   });
   const chiaviAperte = aperti.anno === anno ? aperti.chiavi : new Set<string>();
 
-  const anni = useMemo(
-    () => [...new Set([...(anniConMovimenti.data ?? []), new Date().getFullYear(), anno])].sort((a, b) => a - b),
-    [anniConMovimenti.data, anno],
-  );
+  // `core` li dà dal più recente (con il corrente e `anno`); la scelta li vuole crescenti.
+  const anni = useMemo(() => [...(anniDisponibili.data ?? [anno])].reverse(), [anniDisponibili.data, anno]);
   const perId = useMemo(() => new Map((categorie.data ?? []).map((c) => [c.id, c])), [categorie.data]);
 
   // Il dato mostrato può essere quello dell'anno precedente mentre arriva il nuovo.
