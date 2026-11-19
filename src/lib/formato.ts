@@ -18,6 +18,12 @@ export function formattaImportoConSegno(centesimi: number, tipo: Tipo): string {
   return `${tipo === "entrata" ? "+" : "−"}${formattaEuro(centesimi)}`;
 }
 
+/** Saldo con segno: `+1.234,56 €`, `−45,00 €`, `0,00 €`. */
+export function formattaSaldo(centesimi: number): string {
+  if (centesimi === 0) return formattaEuro(0);
+  return `${centesimi > 0 ? "+" : "−"}${formattaEuro(Math.abs(centesimi))}`;
+}
+
 /** `2026-03-02` → `02/03/2026` */
 export function formattaData(data: string): string {
   const [anno, mese, giorno] = data.split("-");

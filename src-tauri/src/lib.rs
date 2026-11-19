@@ -4,7 +4,9 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use pf_core::{Categoria, Errore, Finanze, Movimento, NuovoMovimento, Tipo};
+use pf_core::{
+    Categoria, Errore, FiltroMovimenti, Finanze, Movimento, NuovoMovimento, Tipo, TotaliMovimenti,
+};
 use tauri::{Manager, State};
 
 const FILE_DATI: &str = "finanze.sqlite";
@@ -46,6 +48,27 @@ fn elenca_movimenti(stato: State<'_, Stato>) -> Result<Vec<Movimento>, Errore> {
     stato.finanze().elenca_movimenti()
 }
 
+#[tauri::command]
+fn elenca_movimenti_filtrati(
+    stato: State<'_, Stato>,
+    filtro: FiltroMovimenti,
+) -> Result<Vec<Movimento>, Errore> {
+    stato.finanze().elenca_movimenti_filtrati(&filtro)
+}
+
+#[tauri::command]
+fn totali_movimenti(
+    stato: State<'_, Stato>,
+    filtro: FiltroMovimenti,
+) -> Result<TotaliMovimenti, Errore> {
+    stato.finanze().totali_movimenti(&filtro)
+}
+
+#[tauri::command]
+fn anni_con_movimenti(stato: State<'_, Stato>) -> Result<Vec<i32>, Errore> {
+    stato.finanze().anni_con_movimenti()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -62,6 +85,9 @@ pub fn run() {
             rinomina_categoria,
             crea_movimento,
             elenca_movimenti,
+            elenca_movimenti_filtrati,
+            totali_movimenti,
+            anni_con_movimenti,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");

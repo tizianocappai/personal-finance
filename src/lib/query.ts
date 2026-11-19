@@ -1,6 +1,7 @@
 // Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
-import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
+import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
 
 import { api } from "@/lib/api";
@@ -39,6 +40,33 @@ export function useRinominaCategoria() {
 
 export function useMovimenti() {
   return useQuery({ queryKey: chiavi.movimenti, queryFn: api.elencaMovimenti });
+}
+
+// Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.
+const chiaviFiltro = {
+  elenco: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "filtrati", filtro] as const,
+  totali: (filtro: FiltroMovimenti) => [...chiavi.movimenti, "totali", filtro] as const,
+  anni: [...chiavi.movimenti, "anni"] as const,
+};
+
+export function useMovimentiFiltrati(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.elenco(filtro),
+    queryFn: () => api.elencaMovimentiFiltrati(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTotaliMovimenti(filtro: FiltroMovimenti) {
+  return useQuery({
+    queryKey: chiaviFiltro.totali(filtro),
+    queryFn: () => api.totaliMovimenti(filtro),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAnniConMovimenti() {
+  return useQuery({ queryKey: chiaviFiltro.anni, queryFn: api.anniConMovimenti });
 }
 
 export function useCreaMovimento() {
