@@ -49,6 +49,22 @@ pub enum Errore {
     DescrizioneSuPiuRighe,
     #[error("Massimo 200 caratteri (ora {lunghezza}).")]
     DescrizioneTroppoLunga { lunghezza: usize },
+
+    // Eliminazione e riassegnazione di Categoria
+    #[error(
+        "«{nome}» ha {}: archiviala per non usarla più, oppure riassegna prima i movimenti.",
+        conteggio_movimenti(*movimenti)
+    )]
+    CategoriaInUso { nome: String, movimenti: u32 },
+}
+
+/// "1 movimento", "3 movimenti".
+fn conteggio_movimenti(movimenti: u32) -> String {
+    if movimenti == 1 {
+        "1 movimento".into()
+    } else {
+        format!("{movimenti} movimenti")
+    }
 }
 
 /// Codice stabile, su cui il frontend può fare `switch`.
@@ -74,6 +90,8 @@ pub enum CodiceErrore {
     ImportoTroppoGrande,
     DescrizioneSuPiuRighe,
     DescrizioneTroppoLunga,
+    // Eliminazione e riassegnazione di Categoria
+    CategoriaInUso,
 }
 
 /// Forma serializzata di [`Errore`] (quella che riceve il frontend).
@@ -105,6 +123,8 @@ impl Errore {
             Errore::ImportoTroppoGrande => CodiceErrore::ImportoTroppoGrande,
             Errore::DescrizioneSuPiuRighe => CodiceErrore::DescrizioneSuPiuRighe,
             Errore::DescrizioneTroppoLunga { .. } => CodiceErrore::DescrizioneTroppoLunga,
+            // Eliminazione e riassegnazione di Categoria
+            Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
         }
     }
 }

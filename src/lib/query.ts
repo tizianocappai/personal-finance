@@ -1,6 +1,7 @@
 // Chiavi di TanStack Query: dopo una scrittura si invalida la chiave toccata.
 import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
+import type { Categoria } from "@/bindings/Categoria";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
@@ -104,6 +105,38 @@ export function useModificaMovimento() {
 export function useEliminaMovimento() {
   return useMutation({
     mutationFn: api.eliminaMovimento,
+    onSuccess: invalidaMovimentiECategorie,
+  });
+}
+
+// Eliminazione e riassegnazione di Categoria
+
+/** Elimina una Categoria senza Movimenti; restituisce la Categoria com'era (per «Annulla»). */
+export function useEliminaCategoria() {
+  return useMutation({
+    mutationFn: api.eliminaCategoria,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+/**
+ * «Annulla» dopo l'eliminazione: ricrea una Categoria con stesso nome, Tipo e
+ * stato di archiviazione. Era vuota, quindi nessun Movimento puntava al vecchio id.
+ */
+export function useRipristinaCategoriaEliminata() {
+  return useMutation({
+    mutationFn: async (eliminata: Categoria) => {
+      const ricreata = await api.creaCategoria(eliminata.nome, eliminata.tipo);
+      return eliminata.archiviata ? api.archiviaCategoria(ricreata.id) : ricreata;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+/** Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`. */
+export function useRiassegnaMovimenti() {
+  return useMutation({
+    mutationFn: ({ da, a }: { da: number; a: number }) => api.riassegnaMovimenti(da, a),
     onSuccess: invalidaMovimentiECategorie,
   });
 }

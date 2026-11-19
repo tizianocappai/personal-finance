@@ -98,6 +98,16 @@ fn anni_con_movimenti(stato: State<'_, Stato>) -> Result<Vec<i32>, Errore> {
     stato.finanze().anni_con_movimenti()
 }
 
+#[tauri::command]
+fn elimina_categoria(stato: State<'_, Stato>, id: i64) -> Result<Categoria, Errore> {
+    stato.finanze().elimina_categoria(id)
+}
+
+#[tauri::command]
+fn riassegna_movimenti(stato: State<'_, Stato>, da: i64, a: i64) -> Result<u32, Errore> {
+    stato.finanze().riassegna_movimenti(da, a)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -122,6 +132,8 @@ pub fn run() {
             elenca_movimenti_filtrati,
             totali_movimenti,
             anni_con_movimenti,
+            elimina_categoria,
+            riassegna_movimenti,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");

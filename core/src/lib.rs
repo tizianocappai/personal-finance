@@ -74,6 +74,20 @@ impl Finanze {
         categoria::rinomina(&mut self.conn, id, nome)
     }
 
+    /// Elimina definitivamente una Categoria senza Movimenti e la restituisce
+    /// com'era. Se ha Movimenti: [`Errore::CategoriaInUso`] (archiviala o
+    /// riassegnali prima).
+    pub fn elimina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
+        categoria::elimina(&mut self.conn, id)
+    }
+
+    /// Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`, in
+    /// un'unica transazione: `a` dev'essere attiva e dello stesso Tipo (`da`
+    /// può essere archiviata). Restituisce quanti Movimenti sono stati spostati.
+    pub fn riassegna_movimenti(&mut self, da: i64, a: i64) -> Result<u32, Errore> {
+        categoria::riassegna_movimenti(&mut self.conn, da, a)
+    }
+
     /// Registra un nuovo Movimento, validandone tutti i campi.
     pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
         movimento::crea(&mut self.conn, nuovo)

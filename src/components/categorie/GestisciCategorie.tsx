@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Categoria } from "@/bindings/Categoria";
 import type { Tipo } from "@/bindings/Tipo";
 import { AggiungiCategoria } from "@/components/categorie/AggiungiCategoria";
-import { RigaCategoria } from "@/components/categorie/RigaCategoria";
+import { RigaCategoria, type AzioneRiga } from "@/components/categorie/RigaCategoria";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,46 +23,52 @@ const colonne: { tipo: Tipo; titolo: string }[] = [
 /** Bottone «Gestisci categorie…» + dialog con le Categorie divise per Tipo. */
 export function GestisciCategorie() {
   const [aperto, setAperto] = useState(false);
-  // Categoria in rinomina (una alla volta). Il ref è letto da `onOpenChange`
-  // durante lo stesso evento Esc che chiude la rinomina, prima del re-render.
-  const [inRinomina, setInRinomina] = useState<number | null>(null);
-  const rinominaAperta = useRef(false);
+  // Riga con un form aperto (rinomina o riassegnazione, una alla volta). Il ref
+  // è letto da `onOpenChange` durante lo stesso evento Esc che chiude il form,
+  // prima del re-render.
+  const [inModifica, setInModifica] = useState<InModifica>(null);
+  const formAperto = useRef(false);
   useEffect(() => {
-    rinominaAperta.current = inRinomina !== null;
-  }, [inRinomina]);
+    formAperto.current = inModifica !== null;
+  }, [inModifica]);
 
   return (
     <Dialog
       open={aperto}
       onOpenChange={(open, dettagli) => {
-        // Esc durante una rinomina annulla solo la rinomina, non chiude il dialog.
-        if (!open && dettagli.reason === "escape-key" && rinominaAperta.current) {
+        // Esc in un form di riga annulla solo quello, non chiude il dialog.
+        if (!open && dettagli.reason === "escape-key" && formAperto.current) {
           dettagli.cancel();
           return;
         }
         setAperto(open);
-        if (!open) setInRinomina(null);
+        if (!open) setInModifica(null);
       }}
     >
       <DialogTrigger render={<Button variant="outline" size="sm" />}>Gestisci categorie…</DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Categorie</DialogTitle>
-          <DialogDescription>Ogni Categoria appartiene a un solo Tipo, che non cambia dopo la creazione.</DialogDescription>
+          <DialogDescription>
+            Ogni Categoria appartiene a un solo Tipo, che non cambia dopo la creazione. Una Categoria con
+            movimenti non si elimina: archiviala, oppure riassegna prima i suoi movimenti.
+          </DialogDescription>
         </DialogHeader>
         <AggiungiCategoria />
-        <ElencoCategorie inRinomina={inRinomina} onRinomina={setInRinomina} />
+        <ElencoCategorie inModifica={inModifica} onModifica={setInModifica} />
       </DialogContent>
     </Dialog>
   );
 }
 
+type InModifica = { id: number; azione: AzioneRiga } | null;
+
 type PropsElenco = {
-  inRinomina: number | null;
-  onRinomina: (id: number | null) => void;
+  inModifica: InModifica;
+  onModifica: (inModifica: InModifica) => void;
 };
 
-function ElencoCategorie({ inRinomina, onRinomina }: PropsElenco) {
+function ElencoCategorie({ inModifica, onModifica }: PropsElenco) {
   const { data: categorie, isPending, error, refetch } = useCategorie();
 
   if (isPending) {
@@ -90,15 +96,15 @@ function ElencoCategorie({ inRinomina, onRinomina }: PropsElenco) {
           key={tipo}
           titolo={titolo}
           categorie={categorie.filter((c) => c.tipo === tipo)}
-          inRinomina={inRinomina}
-          onRinomina={onRinomina}
+          inModifica={inModifica}
+          onModifica={onModifica}
         />
       ))}
     </div>
   );
 }
 
-function ColonnaTipo({ titolo, categorie, inRinomina, onRinomina }: PropsElenco & { titolo: string; categorie: Categoria[] }) {
+function ColonnaTipo({ titolo, categorie, inModifica, onModifica }: PropsElenco & { titolo: string; categorie: Categoria[] }) {
   const idTitolo = `categorie-${titolo.toLowerCase()}`;
   return (
     <section aria-labelledby={idTitolo}>
@@ -113,9 +119,9 @@ function ColonnaTipo({ titolo, categorie, inRinomina, onRinomina }: PropsElenco 
             <RigaCategoria
               key={categoria.id}
               categoria={categoria}
-              inRinomina={inRinomina === categoria.id}
-              onRinomina={() => onRinomina(categoria.id)}
-              onFineRinomina={() => onRinomina(null)}
+              inModifica={inModifica?.id === categoria.id ? inModifica.azione : null}
+              onAzione={(azione) => onModifica({ id: categoria.id, azione })}
+              onFine={() => onModifica(null)}
             />
           ))}
         </ul>

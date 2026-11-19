@@ -177,3 +177,42 @@ pub(crate) fn imposta_archiviata(
     }
     per_id(conn, id)
 }
+
+/// Elimina una Categoria senza Movimenti e la restituisce com'era.
+pub(crate) fn elimina(conn: &mut Connection, id: i64) -> Result<Categoria, Errore> {
+    let tx = conn.transaction()?;
+    let categoria = per_id(&tx, id)?;
+    if categoria.movimenti > 0 {
+        return Err(Errore::CategoriaInUso {
+            nome: categoria.nome,
+            movimenti: categoria.movimenti,
+        });
+    }
+    tx.execute("DELETE FROM categoria WHERE id = ?1", [id])?;
+    tx.commit()?;
+    Ok(categoria)
+}
+
+/// Sposta tutti i Movimenti di `da` su `a`, in un'unica transazione.
+/// `a` dev'essere attiva e dello stesso Tipo; `da` può essere archiviata.
+/// Restituisce quanti Movimenti sono stati spostati.
+pub(crate) fn riassegna_movimenti(conn: &mut Connection, da: i64, a: i64) -> Result<u32, Errore> {
+    let tx = conn.transaction()?;
+    let origine = per_id(&tx, da)?;
+    let destinazione = per_id(&tx, a)?;
+    if destinazione.tipo != origine.tipo {
+        return Err(Errore::CategoriaDiAltroTipo {
+            nome: destinazione.nome,
+            tipo: destinazione.tipo,
+        });
+    }
+    if destinazione.archiviata {
+        return Err(Errore::CategoriaArchiviata);
+    }
+    let spostati = tx.execute(
+        "UPDATE movimento SET categoria_id = ?1 WHERE categoria_id = ?2",
+        params![a, da],
+    )?;
+    tx.commit()?;
+    Ok(spostati as u32)
+}

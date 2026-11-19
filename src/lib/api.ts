@@ -56,4 +56,8 @@ export const api = {
     comando<Movimento[]>("elenca_movimenti_filtrati", { filtro }),
   totaliMovimenti: (filtro: FiltroMovimenti) => comando<TotaliMovimenti>("totali_movimenti", { filtro }),
   anniConMovimenti: () => comando<number[]>("anni_con_movimenti"),
+  // Eliminazione e riassegnazione di Categoria
+  eliminaCategoria: (id: number) => comando<Categoria>("elimina_categoria", { id }),
+  /** Restituisce quanti Movimenti sono stati spostati da `da` ad `a`. */
+  riassegnaMovimenti: (da: number, a: number) => comando<number>("riassegna_movimenti", { da, a }),
 };
