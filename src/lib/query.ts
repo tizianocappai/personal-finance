@@ -66,6 +66,17 @@ export function useAnniConMovimenti() {
   return useQuery({ queryKey: chiaviFiltro.anni, queryFn: api.anniConMovimenti });
 }
 
+// Riepilogo annuale: sotto `chiavi.movimenti`, così ogni scrittura su un
+// Movimento lo aggiorna. Nomi e stato archiviata delle Categorie arrivano da
+// `useCategorie()` (il riepilogo porta solo `categoriaId`).
+export function useRiepilogoAnnuale(anno: number) {
+  return useQuery({
+    queryKey: [...chiavi.movimenti, "riepilogo", anno] as const,
+    queryFn: () => api.riepilogoAnnuale(anno),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useCreaMovimento() {
   return useMutation({
     mutationFn: api.creaMovimento,

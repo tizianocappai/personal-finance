@@ -8,6 +8,7 @@ mod categoria;
 mod errore;
 mod importo;
 mod movimento;
+mod riepilogo;
 mod schema;
 #[cfg(test)]
 mod test_facciata;
@@ -20,6 +21,7 @@ pub use categoria::{Categoria, Tipo};
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
+pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria};
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -102,5 +104,12 @@ impl Finanze {
     /// Gli anni in cui c'è almeno un Movimento, dal più recente (per il filtro Anno).
     pub fn anni_con_movimenti(&self) -> Result<Vec<i32>, Errore> {
         movimento::anni(&self.conn)
+    }
+
+    /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,
+    /// saldo, progressivo, conteggio e ripartizione per Categoria; lo stesso
+    /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_con_movimenti`].
+    pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
+        riepilogo::annuale(&self.conn, anno)
     }
 }

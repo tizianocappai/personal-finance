@@ -54,3 +54,38 @@ fn un_nuovo_movimento_non_puo_usare_una_categoria_archiviata() {
     assert_eq!(errore.codice(), CodiceErrore::CategoriaArchiviata);
     assert!(finanze.elenca_movimenti().unwrap().is_empty());
 }
+
+#[test]
+fn il_riepilogo_include_le_categorie_archiviate_con_movimenti_nel_periodo() {
+    let mut finanze = Finanze::in_memoria().unwrap();
+    let categorie = finanze.elenca_categorie().unwrap();
+    let id = |nome: &str| categorie.iter().find(|c| c.nome == nome).unwrap().id;
+    for (data, nome, importo) in [("2026-02-05", "Svago", "45"), ("2026-02-06", "Spesa", "15")] {
+        finanze
+            .crea_movimento(NuovoMovimento {
+                data: data.into(),
+                tipo: Tipo::Uscita,
+                categoria_id: id(nome),
+                importo: importo.into(),
+                descrizione: None,
+            })
+            .unwrap();
+    }
+    archivia(&finanze, "Svago");
+    archivia(&finanze, "Salute");
+
+    let r = finanze.riepilogo_annuale(2026).unwrap();
+
+    let febbraio: Vec<(i64, u32)> = r.mesi[1]
+        .categorie
+        .iter()
+        .map(|v| (v.categoria_id, v.quota))
+        .collect();
+    assert_eq!(febbraio, [(id("Svago"), 75), (id("Spesa"), 25)]);
+    let anno: Vec<i64> = r.totale.categorie.iter().map(|v| v.categoria_id).collect();
+    assert_eq!(
+        anno,
+        [id("Svago"), id("Spesa")],
+        "Salute archiviata senza Movimenti esclusa"
+    );
+}
