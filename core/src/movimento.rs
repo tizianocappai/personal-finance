@@ -229,15 +229,15 @@ pub struct TotaliMovimenti {
     pub saldo: i64,
 }
 
-/// Anni distinti con almeno un Movimento, più `anno_corrente`, dal più recente.
-pub(crate) fn anni(conn: &Connection, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
+/// Anni distinti con almeno un Movimento, più `corrente` e `mostrato`, dal più recente.
+pub(crate) fn anni(conn: &Connection, corrente: i32, mostrato: i32) -> Result<Vec<i32>, Errore> {
     let mut stmt = conn.prepare(
         "SELECT CAST(substr(data, 1, 4) AS INTEGER) AS anno FROM movimento
-         UNION SELECT ?1
+         UNION SELECT ?1 UNION SELECT ?2
          ORDER BY anno DESC",
     )?;
     let anni = stmt
-        .query_map([anno_corrente], |riga| riga.get(0))?
+        .query_map([corrente, mostrato], |riga| riga.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(anni)
 }

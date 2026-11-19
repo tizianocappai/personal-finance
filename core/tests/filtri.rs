@@ -250,9 +250,9 @@ fn senza_risultati_i_totali_sono_zero() {
 }
 
 #[test]
-fn gli_anni_disponibili_sono_quelli_con_movimenti_piu_l_anno_corrente() {
+fn gli_anni_disponibili_sono_quelli_con_movimenti_piu_l_anno_corrente_e_quello_mostrato() {
     let mut finanze = finanze();
-    assert_eq!(finanze.anni_disponibili(2026).expect("anni"), [2026]);
+    assert_eq!(finanze.anni_disponibili(2026, 2026).expect("anni"), [2026]);
 
     registra(&mut finanze, "2024-06-01", "Spesa", "1");
     registra(&mut finanze, "2026-01-01", "Spesa", "1");
@@ -260,12 +260,16 @@ fn gli_anni_disponibili_sono_quelli_con_movimenti_piu_l_anno_corrente() {
     registra(&mut finanze, "2025-02-03", "Casa", "1");
 
     assert_eq!(
-        finanze.anni_disponibili(2026).expect("anni"),
+        finanze.anni_disponibili(2026, 2026).expect("anni"),
         [2026, 2025, 2024]
     );
     assert_eq!(
-        finanze.anni_disponibili(2027).expect("anni"),
+        finanze.anni_disponibili(2027, 2026).expect("anni"),
         [2027, 2026, 2025, 2024]
+    );
+    assert_eq!(
+        finanze.anni_disponibili(2026, 2020).expect("anni"),
+        [2026, 2025, 2024, 2020]
     );
 }
 

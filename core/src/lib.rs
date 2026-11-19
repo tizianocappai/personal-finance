@@ -137,10 +137,15 @@ impl Finanze {
         movimento::totali(&self.conn, filtro)
     }
 
-    /// Gli anni da offrire nei filtri Anno: quelli con almeno un Movimento più
-    /// `anno_corrente` (deciso dal chiamante), distinti, dal più recente.
-    pub fn anni_disponibili(&self, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
-        movimento::anni(&self.conn, anno_corrente)
+    /// Gli anni da offrire nelle scelte Anno: quelli con almeno un Movimento,
+    /// più `anno_corrente` (deciso dal chiamante) e `anno_mostrato` (quello
+    /// scelto ora, anche se vuoto), distinti, dal più recente.
+    pub fn anni_disponibili(
+        &self,
+        anno_corrente: i32,
+        anno_mostrato: i32,
+    ) -> Result<Vec<i32>, Errore> {
+        movimento::anni(&self.conn, anno_corrente, anno_mostrato)
     }
 
     /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,

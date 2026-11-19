@@ -96,8 +96,14 @@ fn totali_movimenti(
 }
 
 #[tauri::command]
-fn anni_disponibili(stato: State<'_, Stato>, anno_corrente: i32) -> Result<Vec<i32>, Errore> {
-    stato.finanze().anni_disponibili(anno_corrente)
+fn anni_disponibili(
+    stato: State<'_, Stato>,
+    anno_corrente: i32,
+    anno_mostrato: i32,
+) -> Result<Vec<i32>, Errore> {
+    stato
+        .finanze()
+        .anni_disponibili(anno_corrente, anno_mostrato)
 }
 
 #[tauri::command]

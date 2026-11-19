@@ -286,10 +286,13 @@ fn le_categorie_archiviate_compaiono_solo_se_hanno_movimenti_nel_periodo() {
 #[test]
 fn gli_anni_disponibili_sono_quelli_con_movimenti_dal_piu_recente() {
     let mut finanze = finanze();
-    assert_eq!(finanze.anni_disponibili(2025).unwrap(), [2025]);
+    assert_eq!(finanze.anni_disponibili(2025, 2025).unwrap(), [2025]);
     registra(&mut finanze, "2024-05-01", "Spesa", "1");
     registra(&mut finanze, "2026-01-01", "Spesa", "1");
     registra(&mut finanze, "2026-12-31", "Spesa", "1");
 
-    assert_eq!(finanze.anni_disponibili(2025).unwrap(), [2026, 2025, 2024]);
+    assert_eq!(
+        finanze.anni_disponibili(2025, 2025).unwrap(),
+        [2026, 2025, 2024]
+    );
 }
