@@ -7,6 +7,8 @@
 mod categoria;
 mod errore;
 mod schema;
+#[cfg(test)]
+mod test_facciata;
 
 use std::path::Path;
 
@@ -39,5 +41,17 @@ impl Finanze {
     /// Tutte le Categorie, ordinate per Tipo (prima Entrata) e poi per nome.
     pub fn elenca_categorie(&self) -> Result<Vec<Categoria>, Errore> {
         categoria::elenca(&self.conn)
+    }
+
+    /// Crea una Categoria attiva del Tipo indicato. Il nome perde gli spazi ai
+    /// bordi; il Tipo non si potrà più cambiare (ADR 0001).
+    pub fn crea_categoria(&mut self, nome: &str, tipo: Tipo) -> Result<Categoria, Errore> {
+        categoria::crea(&mut self.conn, nome, tipo)
+    }
+
+    /// Cambia il nome di una Categoria (stesse regole della creazione). I
+    /// Movimenti che la usano mostrano subito il nuovo nome; il Tipo non cambia.
+    pub fn rinomina_categoria(&mut self, id: i64, nome: &str) -> Result<Categoria, Errore> {
+        categoria::rinomina(&mut self.conn, id, nome)
     }
 }

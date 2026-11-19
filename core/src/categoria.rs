@@ -1,5 +1,5 @@
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -20,6 +20,16 @@ impl Tipo {
             Tipo::Entrata => "entrata",
             Tipo::Uscita => "uscita",
         }
+    }
+}
+
+/// "Entrata" / "Uscita", per i messaggi all'utente.
+impl std::fmt::Display for Tipo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Tipo::Entrata => "Entrata",
+            Tipo::Uscita => "Uscita",
+        })
     }
 }
 
@@ -48,6 +58,8 @@ pub struct Categoria {
     pub nome: String,
     pub tipo: Tipo,
     pub archiviata: bool,
+    /// Quanti Movimenti usano questa Categoria.
+    pub movimenti: u32,
 }
 
 impl Categoria {
@@ -57,6 +69,7 @@ impl Categoria {
             nome: riga.get("nome")?,
             tipo: riga.get("tipo")?,
             archiviata: riga.get("archiviata")?,
+            movimenti: riga.get("movimenti")?,
         })
     }
 }
@@ -66,13 +79,79 @@ pub(crate) fn chiave_nome(nome: &str) -> String {
     nome.trim().to_lowercase()
 }
 
+/// Colonne lette da [`Categoria::da_riga`], conteggio dei Movimenti compreso.
+const SELEZIONA: &str = "SELECT c.id, c.nome, c.tipo, c.archiviata,
+        (SELECT count(*) FROM movimento m WHERE m.categoria_id = c.id) AS movimenti
+     FROM categoria c";
+
 pub(crate) fn elenca(conn: &Connection) -> Result<Vec<Categoria>, Errore> {
-    let mut stmt = conn.prepare(
-        "SELECT id, nome, tipo, archiviata FROM categoria
-         ORDER BY tipo = 'uscita', nome_chiave, id",
-    )?;
+    let mut stmt = conn.prepare(&format!(
+        "{SELEZIONA} ORDER BY c.tipo = 'uscita', c.nome_chiave, c.id"
+    ))?;
     let categorie = stmt
         .query_map([], Categoria::da_riga)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(categorie)
+}
+
+fn per_id(conn: &Connection, id: i64) -> Result<Categoria, Errore> {
+    conn.query_row(
+        &format!("{SELEZIONA} WHERE c.id = ?1"),
+        [id],
+        Categoria::da_riga,
+    )
+    .optional()?
+    .ok_or(Errore::CategoriaNonTrovata)
+}
+
+/// Nome ripulito, se non è vuoto e non è già usato da un'altra Categoria dello
+/// stesso Tipo (`escludi`: la Categoria che si sta rinominando).
+fn valida_nome<'a>(
+    conn: &Connection,
+    nome: &'a str,
+    tipo: Tipo,
+    escludi: Option<i64>,
+) -> Result<&'a str, Errore> {
+    let nome = nome.trim();
+    if nome.is_empty() {
+        return Err(Errore::NomeVuoto);
+    }
+    let omonima: Option<(String, bool)> = conn
+        .query_row(
+            "SELECT nome, archiviata FROM categoria
+             WHERE tipo = ?1 AND nome_chiave = ?2 AND id IS NOT ?3",
+            params![tipo, chiave_nome(nome), escludi],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match omonima {
+        None => Ok(nome),
+        Some((nome, false)) => Err(Errore::NomeDuplicato { tipo, nome }),
+        Some((nome, true)) => Err(Errore::NomeDuplicatoArchiviata { tipo, nome }),
+    }
+}
+
+pub(crate) fn crea(conn: &mut Connection, nome: &str, tipo: Tipo) -> Result<Categoria, Errore> {
+    let tx = conn.transaction()?;
+    let nome = valida_nome(&tx, nome, tipo, None)?;
+    tx.execute(
+        "INSERT INTO categoria (nome, nome_chiave, tipo) VALUES (?1, ?2, ?3)",
+        params![nome, chiave_nome(nome), tipo],
+    )?;
+    let creata = per_id(&tx, tx.last_insert_rowid())?;
+    tx.commit()?;
+    Ok(creata)
+}
+
+pub(crate) fn rinomina(conn: &mut Connection, id: i64, nome: &str) -> Result<Categoria, Errore> {
+    let tx = conn.transaction()?;
+    let tipo = per_id(&tx, id)?.tipo;
+    let nome = valida_nome(&tx, nome, tipo, Some(id))?;
+    tx.execute(
+        "UPDATE categoria SET nome = ?1, nome_chiave = ?2 WHERE id = ?3",
+        params![nome, chiave_nome(nome), id],
+    )?;
+    let rinominata = per_id(&tx, id)?;
+    tx.commit()?;
+    Ok(rinominata)
 }

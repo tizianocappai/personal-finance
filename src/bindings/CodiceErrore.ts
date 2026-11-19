@@ -3,4 +3,4 @@
 /**
  * Codice stabile, su cui il frontend può fare `switch`.
  */
-export type CodiceErrore = "database";
+export type CodiceErrore = "database" | "categoria_non_trovata" | "nome_vuoto" | "nome_duplicato" | "nome_duplicato_archiviata";

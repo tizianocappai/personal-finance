@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { ErroreApp } from "@/bindings/ErroreApp";
+import type { Tipo } from "@/bindings/Tipo";
 
 /** Errore restituito da un comando: porta il codice stabile di `core`. */
 export class ErroreComando extends Error {
@@ -36,4 +37,6 @@ async function comando<T>(nome: string, argomenti?: Record<string, unknown>): Pr
 
 export const api = {
   elencaCategorie: () => comando<Categoria[]>("elenca_categorie"),
+  creaCategoria: (nome: string, tipo: Tipo) => comando<Categoria>("crea_categoria", { nome, tipo }),
+  rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
 };
