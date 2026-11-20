@@ -176,4 +176,13 @@ impl Finanze {
         };
         backup::importa(&mut self.conn, file, sorgente.as_ref())
     }
+
+    /// Annulla l'ultimo import: ripristina i dati presenti prima, con la
+    /// stessa sostituzione atomica dell'import.
+    pub fn annulla_import(&mut self) -> Result<(), Errore> {
+        let Some(file) = &self.file else {
+            return Err(Errore::ImportNonDisponibile);
+        };
+        backup::annulla_import(&mut self.conn, file)
+    }
 }

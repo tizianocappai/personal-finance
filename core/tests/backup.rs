@@ -303,3 +303,104 @@ fn un_backup_di_una_versione_precedente_viene_importato_e_migrato() {
     assert_eq!(dati(&altro), dati(&finanze));
     assert!(sorgente.exists(), "il Backup scelto non viene toccato");
 }
+
+// Annullamento dell'import
+
+#[test]
+fn annullare_senza_un_import_precedente_e_un_errore_dedicato() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut finanze = apri(&cartella.path().join("finanze.sqlite"));
+    registra(&mut finanze, "2026-01-12", "Spesa", "45,90");
+    let prima = dati(&finanze);
+
+    let errore = finanze.annulla_import().expect_err("nulla da annullare");
+
+    assert_eq!(errore.codice(), CodiceErrore::NessunImportDaAnnullare);
+    assert_eq!(
+        errore.to_string(),
+        "Non c'è alcun import da annullare: i dati attuali non sono cambiati."
+    );
+    assert_eq!(dati(&finanze), prima);
+}
+
+#[test]
+fn annullare_l_import_ripristina_esattamente_i_dati_di_prima() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    registra(&mut origine, "2026-01-10", "Stipendio", "1.800,00");
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let file = cartella.path().join("finanze.sqlite");
+    let mut finanze = apri(&file);
+    registra(&mut finanze, "2025-06-01", "Casa", "700");
+    registra(&mut finanze, "2025-06-02", "Spesa", "45,90");
+    let viaggi = finanze
+        .crea_categoria("Viaggi", pf_core::Tipo::Uscita)
+        .expect("creazione categoria");
+    finanze
+        .archivia_categoria(viaggi.id)
+        .expect("archiviazione");
+    let prima = dati(&finanze);
+    finanze.importa_backup(&backup).expect("import");
+
+    finanze.annulla_import().expect("annullamento");
+
+    assert_eq!(dati(&finanze), prima);
+    registra(&mut finanze, "2025-06-03", "Svago", "20");
+    assert_eq!(finanze.elenca_movimenti().expect("elenco").len(), 3);
+    drop(finanze);
+    assert_eq!(apri(&file).elenca_movimenti().expect("elenco").len(), 3);
+}
+
+/// Esporta in `cartella/nome` un Backup con un solo Movimento.
+fn backup_con(cartella: &Path, nome: &str, data: &str) -> PathBuf {
+    let mut origine = apri(&cartella.join(format!("origine-{nome}")));
+    registra(&mut origine, data, "Spesa", "10");
+    let backup = cartella.join(nome);
+    origine.esporta_backup(&backup).expect("export");
+    backup
+}
+
+#[test]
+fn annullare_dopo_due_import_ripristina_i_dati_di_prima_dell_ultimo() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let primo = backup_con(cartella.path(), "primo.sqlite", "2026-01-01");
+    let secondo = backup_con(cartella.path(), "secondo.sqlite", "2026-02-01");
+    let mut finanze = apri(&cartella.path().join("finanze.sqlite"));
+    registra(&mut finanze, "2025-06-01", "Casa", "700");
+    finanze.importa_backup(&primo).expect("primo import");
+    let dopo_il_primo = dati(&finanze);
+    finanze.importa_backup(&secondo).expect("secondo import");
+
+    finanze.annulla_import().expect("annullamento");
+
+    assert_eq!(dati(&finanze), dopo_il_primo);
+}
+
+#[test]
+fn un_import_rifiutato_non_sovrascrive_la_copia_dell_import_precedente() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let backup = backup_con(cartella.path(), "backup.sqlite", "2026-01-01");
+    let mut finanze = apri(&cartella.path().join("finanze.sqlite"));
+    registra(&mut finanze, "2025-06-01", "Casa", "700");
+    let prima = dati(&finanze);
+    finanze.importa_backup(&backup).expect("import");
+    finanze
+        .importa_backup(fixture("altra-app.sqlite"))
+        .expect_err("import rifiutato");
+
+    finanze.annulla_import().expect("annullamento");
+
+    assert_eq!(dati(&finanze), prima);
+}
+
+#[test]
+fn annullare_l_import_nel_database_in_memoria_e_un_errore_dedicato() {
+    let mut finanze = Finanze::in_memoria().expect("database in memoria");
+
+    let errore = finanze
+        .annulla_import()
+        .expect_err("annullamento rifiutato");
+
+    assert_eq!(errore.codice(), CodiceErrore::ImportNonDisponibile);
+}

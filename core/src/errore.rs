@@ -72,6 +72,8 @@ pub enum Errore {
     BackupNonImportato,
     #[error("L'import di un Backup non è disponibile per il database in memoria.")]
     ImportNonDisponibile,
+    #[error("Non c'è alcun import da annullare: i dati attuali non sono cambiati.")]
+    NessunImportDaAnnullare,
 }
 
 /// "1 movimento", "3 movimenti".
@@ -116,6 +118,7 @@ pub enum CodiceErrore {
     BackupPiuRecente,
     BackupNonImportato,
     ImportNonDisponibile,
+    NessunImportDaAnnullare,
 }
 
 /// Forma serializzata di [`Errore`] (quella che riceve il frontend).
@@ -157,6 +160,7 @@ impl Errore {
             Errore::BackupPiuRecente => CodiceErrore::BackupPiuRecente,
             Errore::BackupNonImportato => CodiceErrore::BackupNonImportato,
             Errore::ImportNonDisponibile => CodiceErrore::ImportNonDisponibile,
+            Errore::NessunImportDaAnnullare => CodiceErrore::NessunImportDaAnnullare,
         }
     }
 }

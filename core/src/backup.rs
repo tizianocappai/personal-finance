@@ -32,13 +32,45 @@ pub(crate) fn esporta(conn: &Connection, destinazione: &Path) -> Result<(), Erro
 /// Backup `sorgente`.
 ///
 /// Il Backup viene copiato e migrato in un file accanto a `file`; solo se
-/// tutto riesce si chiude `conn`, si rinomina la copia su `file` (operazione
-/// atomica) e si riapre `conn`. Se qualcosa fallisce prima del rename, `file`
-/// resta com'era.
+/// tutto riesce si salva la copia pre-import (vedi [`annulla_import`]), si
+/// chiude `conn`, si rinomina la copia su `file` (operazione atomica) e si
+/// riapre `conn`. Se qualcosa fallisce prima del rename, `file` resta com'era.
 pub(crate) fn importa(conn: &mut Connection, file: &Path, sorgente: &Path) -> Result<(), Errore> {
+    sostituisci_con(conn, file, sorgente, |conn| {
+        esporta(conn, &copia_pre_import(file)).map_err(|_| Errore::BackupNonImportato)
+    })
+}
+
+/// Rimette in `file` i dati presenti prima dell'ultimo import, con la stessa
+/// sostituzione atomica dell'import. La copia pre-import resta al suo posto.
+pub(crate) fn annulla_import(conn: &mut Connection, file: &Path) -> Result<(), Errore> {
+    let copia = copia_pre_import(file);
+    if !copia.exists() {
+        return Err(Errore::NessunImportDaAnnullare);
+    }
+    sostituisci_con(conn, file, &copia, |_| Ok(()))
+}
+
+/// Copia dei dati presenti prima dell'ultimo import, accanto a `file`
+/// (`finanze.sqlite` diventa `finanze.prima-import.sqlite`). Si tiene solo
+/// l'ultima.
+fn copia_pre_import(file: &Path) -> PathBuf {
+    file.with_extension("prima-import.sqlite")
+}
+
+/// Prepara `sorgente` come candidato, esegue `prima_di_sostituire` sui dati
+/// attuali e mette il candidato al posto di `file`. Su errore `file` resta
+/// com'era e il candidato viene rimosso.
+fn sostituisci_con(
+    conn: &mut Connection,
+    file: &Path,
+    sorgente: &Path,
+    prima_di_sostituire: impl FnOnce(&Connection) -> Result<(), Errore>,
+) -> Result<(), Errore> {
     let candidato = con_suffisso(file, ".import");
-    let esito =
-        prepara_candidato(sorgente, &candidato).and_then(|()| sostituisci(conn, file, &candidato));
+    let esito = prepara_candidato(sorgente, &candidato)
+        .and_then(|()| prima_di_sostituire(conn))
+        .and_then(|()| sostituisci(conn, file, &candidato));
     if esito.is_err() {
         let _ = fs::remove_file(&candidato);
     }
