@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import { toast } from "sonner";
 
 import type { Conto } from "@/bindings/Conto";
-import { erroreDelNomeConto } from "@/components/conti/errori";
+import { CODICI_NOME_CONTO, erroreDelNome } from "@/components/impostazioni/errori";
 import { conteggio, RiassegnaConto } from "@/components/conti/RiassegnaConto";
 import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
@@ -98,7 +98,7 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
         return null;
       },
       (e: Error) => {
-        const messaggio = erroreDelNomeConto(e);
+        const messaggio = erroreDelNome(e, CODICI_NOME_CONTO);
         if (!messaggio) toast.error(`Impossibile rinominare il conto: ${e.message}`);
         return messaggio;
       },

@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "rea
 import { toast } from "sonner";
 
 import type { Categoria } from "@/bindings/Categoria";
-import { erroreDelNome } from "@/components/categorie/errori";
+import { CODICI_NOME_CATEGORIA, erroreDelNome } from "@/components/impostazioni/errori";
 import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -291,7 +291,7 @@ function RinominaCategoria({ categoria, onChiudi }: { categoria: Categoria; onCh
         return null;
       },
       (e: Error) => {
-        const messaggio = erroreDelNome(e);
+        const messaggio = erroreDelNome(e, CODICI_NOME_CATEGORIA);
         if (!messaggio) toast.error(`Impossibile rinominare la categoria: ${e.message}`);
         return messaggio;
       },

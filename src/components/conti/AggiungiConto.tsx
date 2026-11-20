@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { erroreDelNomeConto } from "@/components/conti/errori";
+import { CODICI_NOME_CONTO, erroreDelNome } from "@/components/impostazioni/errori";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCreaConto } from "@/lib/query";
@@ -23,7 +23,7 @@ export function AggiungiConto() {
         setErrore(null);
       },
       onError: (e) => {
-        const messaggio = erroreDelNomeConto(e);
+        const messaggio = erroreDelNome(e, CODICI_NOME_CONTO);
         if (messaggio) setErrore(messaggio);
         else toast.error(`Impossibile aggiungere il conto: ${e.message}`);
       },

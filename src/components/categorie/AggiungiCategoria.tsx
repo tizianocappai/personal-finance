@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import type { Tipo } from "@/bindings/Tipo";
-import { erroreDelNome } from "@/components/categorie/errori";
+import { CODICI_NOME_CATEGORIA, erroreDelNome } from "@/components/impostazioni/errori";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -30,7 +30,7 @@ export function AggiungiCategoria() {
           setErrore(null);
         },
         onError: (e) => {
-          const messaggio = erroreDelNome(e);
+          const messaggio = erroreDelNome(e, CODICI_NOME_CATEGORIA);
           if (messaggio) setErrore(messaggio);
           else toast.error(`Impossibile aggiungere la categoria: ${e.message}`);
         },
