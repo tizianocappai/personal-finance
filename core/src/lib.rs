@@ -167,6 +167,14 @@ impl Finanze {
         conto::annulla_eliminazione(self.conn_mut()?, eliminato)
     }
 
+    /// Sposta tutti i Movimenti del Conto `da` sul Conto `a`, o su «Nessun
+    /// conto» se `a` è `None`, in un'unica transazione: `a` dev'essere attivo e
+    /// diverso da `da` (`da` può essere archiviato). Restituisce quanti
+    /// Movimenti sono stati spostati.
+    pub fn riassegna_movimenti_conto(&mut self, da: i64, a: Option<i64>) -> Result<u32, Errore> {
+        conto::riassegna_movimenti(self.conn_mut()?, da, a)
+    }
+
     /// Registra un nuovo Movimento, validandone tutti i campi.
     pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
         movimento::crea(self.conn_mut()?, nuovo)

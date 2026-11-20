@@ -204,6 +204,15 @@ fn annulla_eliminazione_conto(stato: State<'_, Stato>, eliminato: Conto) -> Resu
 }
 
 #[tauri::command]
+fn riassegna_movimenti_conto(
+    stato: State<'_, Stato>,
+    da: i64,
+    a: Option<i64>,
+) -> Result<u32, Errore> {
+    stato.finanze().riassegna_movimenti_conto(da, a)
+}
+
+#[tauri::command]
 fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     stato.finanze().crea_movimento(nuovo)
 }
@@ -306,6 +315,7 @@ pub fn run() {
             riattiva_conto,
             elimina_conto,
             annulla_eliminazione_conto,
+            riassegna_movimenti_conto,
             crea_movimento,
             modifica_movimento,
             elimina_movimento,

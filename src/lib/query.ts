@@ -97,6 +97,14 @@ export function useAnnullaEliminazioneConto() {
   });
 }
 
+/** Sposta tutti i Movimenti del Conto `da` sul Conto `a` (`null`: «Nessun conto»). */
+export function useRiassegnaMovimentiConto() {
+  return useMutation({
+    mutationFn: api.riassegnaMovimentiConto,
+    onSuccess: invalidaDopoScritturaMovimenti,
+  });
+}
+
 // Movimenti
 
 // Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.

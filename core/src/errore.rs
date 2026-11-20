@@ -78,6 +78,10 @@ pub enum Errore {
     )]
     ContoInUso { nome: String, movimenti: u32 },
 
+    // Riassegnazione di Conto
+    #[error("Scegli un conto diverso da quello di partenza.")]
+    RiassegnazioneVersoStessoConto,
+
     // Backup
     #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
     BackupNonSalvato,
@@ -140,6 +144,8 @@ pub enum CodiceErrore {
     CategoriaInUso,
     // Eliminazione di Conto
     ContoInUso,
+    // Riassegnazione di Conto
+    RiassegnazioneVersoStessoConto,
     // Backup
     BackupNonSalvato,
     BackupSuiDatiDellApp,
@@ -193,6 +199,8 @@ impl Errore {
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
             // Eliminazione di Conto
             Errore::ContoInUso { .. } => CodiceErrore::ContoInUso,
+            // Riassegnazione di Conto
+            Errore::RiassegnazioneVersoStessoConto => CodiceErrore::RiassegnazioneVersoStessoConto,
             // Backup
             Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
             Errore::BackupSuiDatiDellApp => CodiceErrore::BackupSuiDatiDellApp,

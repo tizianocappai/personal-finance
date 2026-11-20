@@ -58,6 +58,9 @@ export const api = {
   eliminaConto: (id: number) => comando<Conto>("elimina_conto", { id }),
   /** «Annulla» dopo `eliminaConto`: ricrea il Conto com'era, con lo stesso id (un'unica operazione di `core`). */
   annullaEliminazioneConto: (eliminato: Conto) => comando<Conto>("annulla_eliminazione_conto", { eliminato }),
+  /** Sposta i Movimenti dal Conto `da` al Conto `a` (`null`: «Nessun conto»); restituisce quanti. */
+  riassegnaMovimentiConto: ({ da, a }: { da: Conto["id"]; a: Conto["id"] | null }) =>
+    comando<number>("riassegna_movimenti_conto", { da, a }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

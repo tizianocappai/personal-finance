@@ -154,3 +154,28 @@ pub(crate) fn imposta_archiviato(
     }
     per_id(conn, id)
 }
+
+/// Sposta tutti i Movimenti del Conto `da` sul Conto `a` (`None`: «Nessun
+/// conto»), in un'unica transazione. Restituisce quanti ne ha spostati.
+pub(crate) fn riassegna_movimenti(
+    conn: &mut Connection,
+    da: i64,
+    a: Option<i64>,
+) -> Result<u32, Errore> {
+    let tx = conn.transaction()?;
+    per_id(&tx, da)?;
+    if let Some(a) = a {
+        if a == da {
+            return Err(Errore::RiassegnazioneVersoStessoConto);
+        }
+        if per_id(&tx, a)?.archiviato {
+            return Err(Errore::ContoArchiviato);
+        }
+    }
+    let spostati = tx.execute(
+        "UPDATE movimento SET conto_id = ?1 WHERE conto_id = ?2",
+        params![a, da],
+    )?;
+    tx.commit()?;
+    Ok(spostati as u32)
+}
