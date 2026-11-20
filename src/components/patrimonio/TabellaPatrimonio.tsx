@@ -7,6 +7,7 @@ import type { Importo } from "@/bindings/Importo";
 import type { LatoPatrimonio } from "@/bindings/LatoPatrimonio";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { CellaValore } from "@/components/patrimonio/CellaValore";
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { Button } from "@/components/ui/button";
@@ -70,8 +71,16 @@ export function TabellaPatrimonio({ patrimonio, categorie, aggiunta, onAggiunta 
               Patrimonio netto
             </th>
             {patrimonio.periodi.map((periodo) => (
-              <td key={periodo.mese} className={cn("px-3 py-2 text-right", coloreSaldo(periodo.netto ?? 0))}>
+              <td
+                key={periodo.mese}
+                className={cn("px-3 py-2 text-right align-top", coloreSaldo(periodo.netto ?? 0))}
+              >
                 {periodo.netto === null ? <Vuoto testo="nessun valore" /> : formattaNumeroConSegno(periodo.netto)}
+                {periodo.parziale && (
+                  <div className="mt-0.5">
+                    <AvvisoParziale nomePeriodo={nomePeriodo(periodo)} voci={periodo.vociMancanti} />
+                  </div>
+                )}
               </td>
             ))}
           </tr>

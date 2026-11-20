@@ -261,8 +261,15 @@ fn cancella_valore(
 }
 
 #[tauri::command]
-fn patrimonio_annuale(stato: State<'_, Stato>, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
-    stato.finanze().patrimonio_annuale(anno)
+fn patrimonio_annuale(
+    stato: State<'_, Stato>,
+    anno: i32,
+    anno_corrente: i32,
+    mese_corrente: u32,
+) -> Result<PatrimonioAnnuale, Errore> {
+    stato
+        .finanze()
+        .patrimonio_annuale(anno, anno_corrente, mese_corrente)
 }
 
 #[tauri::command]

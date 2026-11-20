@@ -91,8 +91,9 @@ export const api = {
   /** Svuota il mese di una Voce (vuoto non è zero). */
   cancellaValore: (voceId: number, anno: number, mese: number) =>
     comando<void>("cancella_valore", { voceId, anno, mese }),
-  /** Il modello della pagina Patrimonio per l'anno. */
-  patrimonioAnnuale: (anno: number) => comando<PatrimonioAnnuale>("patrimonio_annuale", { anno }),
+  /** Il modello della pagina Patrimonio per l'anno; i mesi dopo `annoCorrente`/`meseCorrente` sono futuri. */
+  patrimonioAnnuale: (anno: number, annoCorrente: number, meseCorrente: number) =>
+    comando<PatrimonioAnnuale>("patrimonio_annuale", { anno, annoCorrente, meseCorrente }),
   /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */
   anniDisponibiliPatrimonio: (annoCorrente: number, annoMostrato: number) =>
     comando<number[]>("anni_disponibili_patrimonio", { annoCorrente, annoMostrato }),

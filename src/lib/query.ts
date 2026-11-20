@@ -25,7 +25,8 @@ export const chiavi = {
 
 const chiaviPatrimonio = {
   categorie: [...chiavi.patrimonio, "categorie"] as const,
-  annuale: (anno: number) => [...chiavi.patrimonio, "annuale", anno] as const,
+  annuale: (anno: number, annoCorrente: number, meseCorrente: number) =>
+    [...chiavi.patrimonio, "annuale", anno, annoCorrente, meseCorrente] as const,
   anni: (annoCorrente: number, annoMostrato: number) =>
     [...chiavi.patrimonio, "anni", annoCorrente, annoMostrato] as const,
 };
@@ -281,11 +282,17 @@ export function useAnnullaEliminazioneCategoriaPatrimoniale() {
 
 // Patrimonio
 
-/** Il modello della pagina Patrimonio per l'anno (unica fonte della tabella). */
+/**
+ * Il modello della pagina Patrimonio per l'anno (unica fonte della tabella).
+ * Il mese corrente della data locale separa i mesi futuri (senza netto né «parziale»).
+ */
 export function usePatrimonioAnnuale(anno: number) {
+  const oggi = new Date();
+  const annoCorrente = oggi.getFullYear();
+  const meseCorrente = oggi.getMonth() + 1;
   return useQuery({
-    queryKey: chiaviPatrimonio.annuale(anno),
-    queryFn: () => api.patrimonioAnnuale(anno),
+    queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente),
+    queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente),
     placeholderData: keepPreviousData,
   });
 }
