@@ -133,6 +133,40 @@ impl Finanze {
         conto::crea(self.conn_mut()?, nome)
     }
 
+    /// Cambia il nome di un Conto (stesse regole della creazione). I Movimenti
+    /// che lo usano mostrano subito il nuovo nome.
+    pub fn rinomina_conto(&mut self, id: i64, nome: &str) -> Result<Conto, Errore> {
+        conto::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Archivia un Conto: non si può più scegliere per nuovi Movimenti, ma
+    /// resta su quelli esistenti. Archiviarlo di nuovo non fa nulla.
+    pub fn archivia_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::imposta_archiviato(self.conn()?, id, true)
+    }
+
+    /// Riattiva un Conto archiviato (lo riporta in uso). Riattivarne uno
+    /// attivo non fa nulla.
+    pub fn riattiva_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::imposta_archiviato(self.conn()?, id, false)
+    }
+
+    /// Elimina definitivamente un Conto senza Movimenti e lo restituisce
+    /// com'era. Se ha Movimenti: [`Errore::ContoInUso`] (archivialo o
+    /// riassegnali prima).
+    pub fn elimina_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_conto`]: ricrea, in un'unica
+    /// transazione, il Conto `eliminato` con nome, archiviazione e lo stesso id
+    /// (uno nuovo solo se nel frattempo un altro Conto l'ha preso). Era senza
+    /// Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo il nome
+    /// è stato preso: [`Errore::NomeContoDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_conto(&mut self, eliminato: &Conto) -> Result<Conto, Errore> {
+        conto::annulla_eliminazione(self.conn_mut()?, eliminato)
+    }
+
     /// Registra un nuovo Movimento, validandone tutti i campi.
     pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
         movimento::crea(self.conn_mut()?, nuovo)
