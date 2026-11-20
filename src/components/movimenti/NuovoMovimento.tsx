@@ -9,13 +9,17 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { oggi } from "@/lib/formato";
 import { useCreaMovimento } from "@/lib/query";
+import { cn } from "@/lib/utils";
+
 const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entrata" };
 
 /**
  * Card «Nuovo movimento» in cima al Registro, su una riga. Invio in qualsiasi
  * campo aggiunge; dopo l'aggiunta data, Tipo e Categoria restano, importo e
  * descrizione si svuotano, il Conto torna a «Nessun conto» (nessuna memoria
- * dell'ultimo usato) e il focus torna sull'importo.
+ * dell'ultimo usato) e il focus torna sull'importo. Il Tipo scelto colora
+ * l'interruttore e dà il segno davanti all'importo; la riga aggiunta viene
+ * evidenziata nella tabella.
  */
 export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; conti: Conto[] }) {
   const id = useId();
@@ -81,7 +85,10 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
             {(["uscita", "entrata"] as const).map((tipo) => (
               <label
                 key={tipo}
-                className="relative flex cursor-pointer items-center rounded-md px-3 text-sm text-muted-foreground transition-colors select-none has-checked:bg-background has-checked:font-medium has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                className={cn(
+                  "relative flex cursor-pointer items-center rounded-md px-3 text-sm text-muted-foreground transition-colors select-none hover:text-foreground has-checked:bg-background has-checked:font-medium has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                  tipo === "entrata" ? "has-checked:text-entrata" : "has-checked:text-uscita",
+                )}
               >
                 <input
                   type="radio"
@@ -139,17 +146,29 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
         />
 
         <Campo id={`${id}-importo`} etichetta="Importo (€)" errore={errori.importo}>
-          <Input
-            ref={rif("importo")}
-            id={`${id}-importo`}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0,00"
-            className="text-right tabular-nums"
-            value={bozza.importo}
-            onChange={(e) => aggiorna("importo", { importo: e.target.value })}
-            {...attributiErrore(`${id}-importo`, errori.importo)}
-          />
+          <div className="relative">
+            {/* Segno del Tipo, solo visivo: il Tipo è già letto dall'interruttore. */}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm font-medium",
+                bozza.tipo === "entrata" ? "text-entrata" : "text-uscita",
+              )}
+            >
+              {bozza.tipo === "entrata" ? "+" : "−"}
+            </span>
+            <Input
+              ref={rif("importo")}
+              id={`${id}-importo`}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0,00"
+              className="pl-6 text-right tabular-nums"
+              value={bozza.importo}
+              onChange={(e) => aggiorna("importo", { importo: e.target.value })}
+              {...attributiErrore(`${id}-importo`, errori.importo)}
+            />
+          </div>
         </Campo>
 
         <Campo
@@ -172,12 +191,16 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
           />
         </Campo>
 
-        <Button type="submit" className="sm:col-span-2 lg:col-span-1 lg:mt-5">
+        <Button type="submit" disabled={crea.isPending} className="sm:col-span-2 lg:col-span-1 lg:mt-5">
           Aggiungi
         </Button>
       </form>
       <p className="mt-3 text-xs text-muted-foreground">
-        Invio per aggiungere. Data, tipo e categoria restano impostati per il movimento successivo.
+        <kbd className="rounded border bg-muted px-1 py-px font-sans text-[0.7rem] font-medium text-foreground">
+          Invio
+        </kbd>{" "}
+        per aggiungere. Data, tipo e categoria restano impostati per il movimento successivo. Doppio clic su una cella
+        della tabella per modificarla.
       </p>
     </section>
   );

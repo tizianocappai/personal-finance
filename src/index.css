@@ -135,3 +135,14 @@
     @apply font-sans;
     }
 }
+/*
+ * Riga del Registro appena aggiunta o modificata: sfondo che resta un attimo e
+ * poi sfuma, per ritrovarla nell'elenco. Solo colore, nessun movimento: va bene
+ * anche con «riduci movimento».
+ */
+@keyframes evidenzia-riga {
+  0%,
+  30% {
+    background-color: color-mix(in oklch, var(--ring) 25%, transparent);
+  }
+}

@@ -1,5 +1,5 @@
-// Logica e pezzi comuni ai due form Movimento: la card «Nuovo movimento» e la
-// riga in modifica del Registro.
+// Logica e pezzi comuni ai form Movimento: la card «Nuovo movimento», la riga
+// in modifica del Registro e la cella in modifica (doppio clic).
 import { useRef, useState, type ReactNode, type Ref } from "react";
 import { toast } from "sonner";
 
@@ -10,8 +10,9 @@ import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErroreComando } from "@/lib/api";
+import { evidenziaMovimento } from "@/lib/evidenza";
 import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
-import { formattaData, formattaImportoConSegno } from "@/lib/formato";
+import { formattaData, formattaImportoConSegno, importoDaDigitare } from "@/lib/formato";
 import {
   campoDiErrore,
   validaMovimento,
@@ -25,6 +26,18 @@ import {
 const ORDINE_CAMPI: CampoMovimento[] = ["data", "categoria", "conto", "importo", "descrizione"];
 
 type ElementoCampo = HTMLInputElement | HTMLSelectElement | null;
+
+/** Bozza precompilata con un Movimento esistente, per modificarlo. */
+export function bozzaDaMovimento(movimento: Movimento): BozzaMovimento {
+  return {
+    data: movimento.data,
+    tipo: movimento.tipo,
+    categoriaId: movimento.categoriaId,
+    contoId: movimento.contoId,
+    importo: importoDaDigitare(movimento.importo),
+    descrizione: movimento.descrizione ?? "",
+  };
+}
 
 /**
  * Stato del form Movimento: bozza, errori sotto i campi e focus sul primo
@@ -68,20 +81,23 @@ export function useFormMovimento(
     if (primo) campi.current[primo]?.focus();
   }
 
-  /** Il Movimento da inviare a `core`, o `null` (con errori mostrati) se la bozza non è valida. */
-  function valida(): NuovoMovimento | null {
-    const trovati = validaMovimento(bozza, categorie, conti, giaAssegnati);
-    if (Object.keys(trovati).length > 0 || bozza.categoriaId === null) {
+  /**
+   * Il Movimento da inviare a `core`, o `null` (con errori mostrati) se la bozza
+   * non è valida. `b`: una bozza appena cambiata, non ancora nello stato.
+   */
+  function valida(b: BozzaMovimento = bozza): NuovoMovimento | null {
+    const trovati = validaMovimento(b, categorie, conti, giaAssegnati);
+    if (Object.keys(trovati).length > 0 || b.categoriaId === null) {
       mostraErrori(trovati);
       return null;
     }
-    const descrizione = bozza.descrizione.trim();
+    const descrizione = b.descrizione.trim();
     return {
-      data: bozza.data,
-      tipo: bozza.tipo,
-      categoriaId: bozza.categoriaId,
-      contoId: bozza.contoId,
-      importo: bozza.importo,
+      data: b.data,
+      tipo: b.tipo,
+      categoriaId: b.categoriaId,
+      contoId: b.contoId,
+      importo: b.importo,
       descrizione: descrizione || null,
     };
   }
@@ -93,11 +109,17 @@ export function useFormMovimento(
     else toast.error(`Movimento non salvato: ${errore.message}`);
   }
 
-  /** Toast «Aggiunto: …» / «Modificato: …», con «non visibile» se i filtri lo nascondono. */
-  function avvisaSalvato(azione: "Aggiunto" | "Modificato", movimento: Movimento) {
+  /**
+   * Toast «Aggiunto: …» / «Modificato: …», con «non visibile» se i filtri lo
+   * nascondono; se è visibile evidenzia anche la sua riga. `soloSeNascosto`
+   * (cella in modifica): niente toast se la riga resta sotto gli occhi.
+   */
+  function avvisaSalvato(azione: "Aggiunto" | "Modificato", movimento: Movimento, soloSeNascosto = false) {
     const testo = `${azione}: ${formattaData(movimento.data)} · ${formattaImportoConSegno(movimento.importo, movimento.tipo)}`;
-    if (rispettaFiltro(movimento, filtro)) toast.success(testo);
-    else toast.info(`${testo}, non visibile con i filtri attuali.`);
+    if (rispettaFiltro(movimento, filtro)) {
+      evidenziaMovimento(movimento.id);
+      if (!soloSeNascosto) toast.success(testo);
+    } else toast.info(`${testo}, non visibile con i filtri attuali.`);
   }
 
   return {
@@ -185,6 +207,9 @@ export function CampoConto({
   errore,
   onCambia,
   rif,
+  onBlur,
+  disabled = false,
+  size,
 }: {
   id: string;
   /** Senza (riga in modifica) il select porta `aria-label="Conto"`. */
@@ -195,6 +220,9 @@ export function CampoConto({
   errore?: string;
   onCambia: (contoId: number | null) => void;
   rif: Ref<HTMLSelectElement>;
+  onBlur?: () => void;
+  disabled?: boolean;
+  size?: "sm" | "default";
 }) {
   // Attivi e, in modifica, l'archiviato già assegnato, al suo posto per nome.
   const scelte = conti
@@ -212,10 +240,12 @@ export function CampoConto({
         ref={rif}
         id={id}
         aria-label={etichetta ? undefined : "Conto"}
+        size={size}
         className="w-full"
-        disabled={nessunaScelta}
+        disabled={disabled || nessunaScelta}
         value={valore ?? ""}
         onChange={(e) => onCambia(e.target.value ? Number(e.target.value) : null)}
+        onBlur={onBlur}
         {...attributiErrore(id, errore, nessunaScelta)}
       >
         <NativeSelectOption value="">Nessun conto</NativeSelectOption>

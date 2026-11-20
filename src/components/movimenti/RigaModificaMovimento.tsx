@@ -4,11 +4,17 @@ import type { Categoria } from "@/bindings/Categoria";
 import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import type { Tipo } from "@/bindings/Tipo";
-import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
+import {
+  Campo,
+  CampoConto,
+  attributiErrore,
+  bozzaDaMovimento,
+  useFormMovimento,
+} from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { formattaData, importoDaDigitare } from "@/lib/formato";
+import { formattaData } from "@/lib/formato";
 import { useModificaMovimento } from "@/lib/query";
 
 /**
@@ -33,14 +39,7 @@ export function RigaModificaMovimento({
   const id = useId();
   const modifica = useModificaMovimento();
   const form = useFormMovimento(
-    () => ({
-      data: movimento.data,
-      tipo: movimento.tipo,
-      categoriaId: movimento.categoriaId,
-      contoId: movimento.contoId,
-      importo: importoDaDigitare(movimento.importo),
-      descrizione: movimento.descrizione ?? "",
-    }),
+    () => bozzaDaMovimento(movimento),
     categorie,
     conti,
     { categoriaId: movimento.categoriaId, contoId: movimento.contoId },
