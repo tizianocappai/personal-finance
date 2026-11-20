@@ -21,9 +21,7 @@ export function PaginaPatrimonio() {
   // `core` li dà dal più recente (con il corrente e `anno`); la scelta li vuole crescenti.
   const anni = useMemo(() => [...(anniDisponibili.data ?? [anno])].reverse(), [anniDisponibili.data, anno]);
   // Il dato mostrato può essere quello dell'anno (o della vista) precedente mentre arriva il nuovo.
-  const periodiAttesi = vista === "trimestre" ? 4 : 12;
-  const dati =
-    patrimonio.data?.anno === anno && patrimonio.data.periodi.length === periodiAttesi ? patrimonio.data : undefined;
+  const dati = patrimonio.data?.anno === anno && patrimonio.data.vista === vista ? patrimonio.data : undefined;
   const senzaVoci = dati?.lati.every((l) => l.categorie.length === 0) ?? false;
 
   return (

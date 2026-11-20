@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import type { Vista } from "@/bindings/Vista";
 import { Button } from "@/components/ui/button";
 import { chiaveCella, evidenziaValori } from "@/lib/evidenza";
 import { MESI } from "@/lib/filtro";
@@ -11,8 +12,8 @@ type Props = {
   anno: number;
   /** Mese di destinazione (1–12): in vista Trimestre, l'ultimo mese del trimestre. */
   mese: number;
-  /** In vista Trimestre, il trimestre di destinazione (1–4); `null` in vista Mese. */
-  trimestre: number | null;
+  /** La vista della tabella: decide se si copia dal mese o dal trimestre precedente. */
+  vista: Vista;
   /** Nome del periodo di destinazione, per lo screen reader. */
   nomePeriodo: string;
 };
@@ -26,13 +27,13 @@ type Props = {
  * le celle copiate si evidenziano e un toast dice quante sono. Il bottone
  * sparisce con la copia: il focus resta sull'intestazione del periodo.
  */
-export function CopiaDalMesePrecedente({ anno, mese, trimestre, nomePeriodo }: Props) {
+export function CopiaDalMesePrecedente({ anno, mese, vista, nomePeriodo }: Props) {
   const copiaMese = useCopiaDalMesePrecedente();
   const copiaTrimestre = useCopiaDalTrimestrePrecedente();
-  const copia = trimestre === null ? copiaMese : copiaTrimestre;
+  const copia = vista === "mese" ? copiaMese : copiaTrimestre;
   const bottone = useRef<HTMLButtonElement>(null);
   const { azione, sorgente, daSorgente } =
-    trimestre === null ? descriviMese(anno, mese) : descriviTrimestre(anno, trimestre);
+    vista === "mese" ? descriviMese(anno, mese) : descriviTrimestre(anno, mese / 3);
   const etichetta = `${azione} (${sorgente}) in ${nomePeriodo.toLowerCase()}`;
 
   function copiaValori() {

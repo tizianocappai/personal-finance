@@ -18,6 +18,8 @@ use crate::{Errore, Importo, Lato, valore};
 #[ts(export)]
 pub struct PatrimonioAnnuale {
     pub anno: i32,
+    /// La vista in cui è letto: decide i `periodi`.
+    pub vista: Vista,
     /// Le colonne della tabella: 12 mesi o 4 trimestri, secondo la [`Vista`].
     pub periodi: Vec<PeriodoPatrimonio>,
     /// Sempre entrambi: prima le Attività, poi le Passività.
@@ -223,6 +225,7 @@ pub(crate) fn annuale(
     let recap = recap(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
         anno,
+        vista,
         periodi,
         lati,
         recap,

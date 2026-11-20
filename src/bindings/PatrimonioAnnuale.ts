@@ -2,12 +2,17 @@
 import type { LatoPatrimonio } from "./LatoPatrimonio";
 import type { PeriodoPatrimonio } from "./PeriodoPatrimonio";
 import type { RecapPatrimonio } from "./RecapPatrimonio";
+import type { Vista } from "./Vista";
 
 /**
  * Il Patrimonio di un anno: i periodi (colonne) e, per lato, le Categorie
  * patrimoniali con le loro Voci (righe).
  */
 export type PatrimonioAnnuale = { anno: number, 
+/**
+ * La vista in cui è letto: decide i `periodi`.
+ */
+vista: Vista, 
 /**
  * Le colonne della tabella: 12 mesi o 4 trimestri, secondo la [`Vista`].
  */

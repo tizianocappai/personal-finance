@@ -639,6 +639,18 @@ fn in_vista_trimestre_ci_sono_quattro_periodi_con_l_ultimo_mese_come_riferimento
 }
 
 #[test]
+fn il_patrimonio_annuale_dice_in_quale_vista_e_letto() {
+    let finanze = finanze();
+
+    for vista in [Vista::Mese, Vista::Trimestre] {
+        let patrimonio = finanze
+            .patrimonio_annuale(2026, 2026, 12, vista)
+            .expect("lettura");
+        assert_eq!(patrimonio.vista, vista);
+    }
+}
+
+#[test]
 fn in_vista_mese_i_periodi_non_sono_trimestri() {
     let patrimonio = finanze()
         .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
