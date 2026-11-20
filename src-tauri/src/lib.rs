@@ -19,12 +19,21 @@ const FILE_DATI: &str = "finanze.sqlite";
 // `EventoMenu` in `src/lib/menuNativo.ts`.
 const MENU_ESPORTA_BACKUP: &str = "menu-esporta-backup";
 const MENU_IMPORTA_BACKUP: &str = "menu-importa-backup";
-const VOCI_MENU: [&str; 2] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP];
+const MENU_IMPOSTAZIONI: &str = "menu-impostazioni";
+const VOCI_MENU: [&str; 3] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP, MENU_IMPOSTAZIONI];
 
 /// Menu di default di Tauri (su macOS tiene Modifica › Copia/Incolla e le
-/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File.
+/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File
+/// e «Impostazioni…» (⌘,).
 fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
+    let impostazioni = MenuItem::with_id(
+        app,
+        MENU_IMPOSTAZIONI,
+        "Impostazioni…",
+        true,
+        Some("CmdOrCtrl+,"),
+    )?;
     let esporta = MenuItem::with_id(
         app,
         MENU_ESPORTA_BACKUP,
@@ -59,10 +68,51 @@ fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &[&esporta, &importa],
         )?)?,
     }
+    aggiungi_impostazioni(app, &menu, &impostazioni)?;
     Ok(menu)
 }
 
-/// Inoltra al frontend i click sulle voci di Backup del menu nativo.
+/// macOS: «Impostazioni…» nel menu dell'app, dopo «Informazioni su…», come
+/// vuole la convenzione del sistema.
+#[cfg(target_os = "macos")]
+fn aggiungi_impostazioni(
+    app: &AppHandle,
+    menu: &Menu<Wry>,
+    impostazioni: &MenuItem<Wry>,
+) -> tauri::Result<()> {
+    match menu
+        .items()?
+        .first()
+        .and_then(|voce| voce.as_submenu().cloned())
+    {
+        // Dopo «Informazioni su…» e il suo separatore; un nuovo separatore la
+        // divide da «Servizi».
+        Some(menu_app) => {
+            menu_app.insert_items(&[impostazioni, &PredefinedMenuItem::separator(app)?], 2)
+        }
+        None => menu.prepend(impostazioni),
+    }
+}
+
+/// Altre piattaforme: «Impostazioni…» nel menu File, dopo le voci di Backup.
+#[cfg(not(target_os = "macos"))]
+fn aggiungi_impostazioni(
+    _app: &AppHandle,
+    menu: &Menu<Wry>,
+    impostazioni: &MenuItem<Wry>,
+) -> tauri::Result<()> {
+    match menu
+        .items()?
+        .into_iter()
+        .filter_map(|voce| voce.as_submenu().cloned())
+        .find(|sottomenu| sottomenu.text().is_ok_and(|testo| testo == "File"))
+    {
+        Some(file) => file.insert(impostazioni, 2),
+        None => menu.append(impostazioni),
+    }
+}
+
+/// Inoltra al frontend i click sulle voci aggiunte al menu nativo.
 fn inoltra_voce_menu(app: &AppHandle, id: &str) {
     if VOCI_MENU.contains(&id) {
         // L'emit fallisce solo se la finestra non c'è più: nulla da avviare.
