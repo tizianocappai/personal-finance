@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { CategoriaPatrimoniale } from "@/bindings/CategoriaPatrimoniale";
 import { AggiungiCategoriaPatrimoniale } from "@/components/patrimonio/AggiungiCategoriaPatrimoniale";
@@ -8,18 +8,13 @@ import { LATI, NOMI_LATO } from "@/lib/patrimonio";
 import { useCategoriePatrimoniali } from "@/lib/query";
 
 /**
- * Tab «Patrimonio» delle Impostazioni: aggiunta e Categorie patrimoniali
- * divise per lato. `onFormRiga` segnala alla modale se una riga ha la
- * rinomina aperta, così Esc chiude solo quella.
+ * Tab «Categorie patrimoniali» delle Impostazioni: aggiunta e Categorie patrimoniali
+ * divise per lato.
  */
-export function TabPatrimonio({ onFormRiga }: { onFormRiga: (aperto: boolean) => void }) {
-  // Una riga alla volta in rinomina. Lo stato vive qui: chiudere la modale o
+export function TabPatrimonio() {
+  // Una riga alla volta in rinomina. Lo stato vive qui: lasciare la pagina o
   // cambiare tab smonta il pannello e chiude il form.
   const [inRinomina, setInRinomina] = useState<number | null>(null);
-  useEffect(() => {
-    onFormRiga(inRinomina !== null);
-    return () => onFormRiga(false);
-  }, [inRinomina, onFormRiga]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -85,9 +80,9 @@ function ColonnaLato({
 }: PropsElenco & { id: string; titolo: string; categorie: CategoriaPatrimoniale[] }) {
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 id={id} className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {titolo}
-      </h3>
+      </h2>
       {categorie.length === 0 ? (
         <p className="py-2 text-muted-foreground">Nessuna categoria patrimoniale.</p>
       ) : (

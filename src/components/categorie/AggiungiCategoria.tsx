@@ -10,7 +10,7 @@ import { useCreaCategoria } from "@/lib/query";
 
 const plurale: Record<Tipo, string> = { entrata: "Entrate", uscita: "Uscite" };
 
-/** Form in cima al dialog: nome + Tipo (default Uscita) + Aggiungi. */
+/** Form in cima al tab: nome + Tipo (default Uscita) + Aggiungi. */
 export function AggiungiCategoria() {
   const id = useId();
   const campoNome = useRef<HTMLInputElement>(null);

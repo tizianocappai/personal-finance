@@ -38,7 +38,7 @@ export function RigaCategoriaPatrimoniale({ categoria, inRinomina, onRinomina, o
 
   function cambiaArchiviazione() {
     const archiviata = !categoria.archiviata;
-    // `mutateAsync`: il toast «Annulla» può scattare a modale chiusa (riga smontata).
+    // `mutateAsync`: il toast «Annulla» può scattare a pagina lasciata (riga smontata).
     archivia.mutateAsync({ id: categoria.id, archiviata }).then(
       () => {
         if (!archiviata) {

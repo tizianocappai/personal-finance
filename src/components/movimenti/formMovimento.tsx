@@ -8,6 +8,7 @@ import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
+import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErroreComando } from "@/lib/api";
 import { evidenziaMovimento } from "@/lib/evidenza";
@@ -160,7 +161,7 @@ export function Campo({
   id: string;
   etichetta?: ReactNode;
   errore?: string;
-  aiuto?: string;
+  aiuto?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -229,11 +230,12 @@ export function CampoConto({
     .filter((c) => !c.archiviato || c.id === assegnato)
     .sort((x, y) => confrontaNomi(x.nome, y.nome));
   const nessunaScelta = scelte.length === 0;
-  const aiuto = !nessunaScelta
-    ? undefined
-    : conti.length === 0
-      ? "Aggiungi un conto dalle Impostazioni."
-      : "Riattiva o aggiungi un conto dalle Impostazioni.";
+  const aiuto = nessunaScelta && (
+    <>
+      {conti.length === 0 ? "Aggiungi" : "Riattiva o aggiungi"} un conto dalle{" "}
+      <LinkImpostazioni sezione="conti">Impostazioni</LinkImpostazioni>.
+    </>
+  );
   return (
     <Campo id={id} etichetta={etichetta} errore={errore} aiuto={aiuto}>
       <NativeSelect

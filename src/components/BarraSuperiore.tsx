@@ -1,8 +1,11 @@
+import { SettingsIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 
 import { MenuAltreAzioni } from "@/components/MenuAltreAzioni";
 import { SceltaTema } from "@/components/SceltaTema";
+import { buttonVariants } from "@/components/ui/button";
 import { percorsoRegistro } from "@/lib/filtro";
+import { percorsoImpostazioni } from "@/lib/impostazioni";
 import { annoDelRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +15,7 @@ const voci = [
   { a: "/patrimonio", etichetta: "Patrimonio" },
 ] as const;
 
-/** Barra sempre visibile: nome dell'app e le tre pagine. */
+/** Barra sempre visibile: nome dell'app, le tre pagine e, a destra, tema, Impostazioni e altre azioni. */
 export function BarraSuperiore() {
   // Dal Riepilogo, il tab Registro apre l'anno del Riepilogo con gli altri filtri azzerati.
   const { pathname, search } = useLocation();
@@ -47,6 +50,16 @@ export function BarraSuperiore() {
         </nav>
         <div className="ml-auto flex items-center gap-1">
           <SceltaTema />
+          <NavLink
+            to={percorsoImpostazioni()}
+            aria-label="Impostazioni"
+            title="Impostazioni (⌘,)"
+            className={({ isActive }) =>
+              cn(buttonVariants({ variant: "ghost", size: "icon" }), isActive && "bg-muted text-foreground")
+            }
+          >
+            <SettingsIcon aria-hidden />
+          </NavLink>
           <MenuAltreAzioni />
         </div>
       </div>

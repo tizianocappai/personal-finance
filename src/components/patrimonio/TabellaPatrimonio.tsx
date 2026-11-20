@@ -8,6 +8,7 @@ import type { LatoPatrimonio } from "@/bindings/LatoPatrimonio";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import type { Vista } from "@/bindings/Vista";
+import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { CellaValore } from "@/components/patrimonio/CellaValore";
 import { CopiaDalPeriodoPrecedente } from "@/components/patrimonio/CopiaDalPeriodoPrecedente";
@@ -16,7 +17,6 @@ import { IntestazioneVoce } from "@/components/patrimonio/IntestazioneVoce";
 import { Button } from "@/components/ui/button";
 import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
 import { ContestoGriglia, useStatoGriglia } from "@/lib/griglia";
-import { apriImpostazioni } from "@/lib/impostazioni";
 import { NOMI_LATO, nomeMese, nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
@@ -201,14 +201,8 @@ function GruppoLato({
             {attive.length === 0 ? (
               <span className="text-xs font-normal text-muted-foreground">
                 Nessuna categoria patrimoniale attiva tra le {nome}.{" "}
-                <button
-                  type="button"
-                  className="underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  onClick={apriImpostazioni}
-                >
-                  Aggiungine una nelle Impostazioni
-                </button>
-                , tab «Patrimonio».
+                <LinkImpostazioni sezione="categorie-patrimoniali">Aggiungine una nelle Impostazioni</LinkImpostazioni>
+                .
               </span>
             ) : (
               <AggiungiVoce

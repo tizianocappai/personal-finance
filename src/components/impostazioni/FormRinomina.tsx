@@ -17,8 +17,7 @@ type Props = {
 
 /**
  * Rinomina inline di una riga delle Impostazioni (Categoria o Conto): campo,
- * Salva, Annulla. Esc annulla solo la rinomina; la modale resta aperta (vedi
- * Impostazioni).
+ * Salva, Annulla. Esc annulla la rinomina.
  */
 export function FormRinomina({ nome: nomeAttuale, onSalva, onChiudi }: Props) {
   const id = useId();

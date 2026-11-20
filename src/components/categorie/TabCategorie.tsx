@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { Tipo } from "@/bindings/Tipo";
@@ -14,17 +14,11 @@ const colonne: { tipo: Tipo; titolo: string }[] = [
 
 /**
  * Tab «Categorie» delle Impostazioni: aggiunta e Categorie divise per Tipo.
- * `onFormRiga` segnala alla modale se una riga ha un form aperto (rinomina o
- * riassegnazione), così Esc chiude solo quello.
  */
-export function TabCategorie({ onFormRiga }: { onFormRiga: (aperto: boolean) => void }) {
-  // Una riga alla volta ha un form aperto. Lo stato vive qui: chiudere la
-  // modale o cambiare tab smonta il pannello e chiude il form.
+export function TabCategorie() {
+  // Una riga alla volta ha un form aperto. Lo stato vive qui: lasciare la
+  // pagina o cambiare tab smonta il pannello e chiude il form.
   const [inModifica, setInModifica] = useState<InModifica>(null);
-  useEffect(() => {
-    onFormRiga(inModifica !== null);
-    return () => onFormRiga(false);
-  }, [inModifica, onFormRiga]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -85,9 +79,9 @@ function ColonnaTipo({ titolo, categorie, inModifica, onModifica }: PropsElenco 
   const idTitolo = `categorie-${titolo.toLowerCase()}`;
   return (
     <section aria-labelledby={idTitolo}>
-      <h3 id={idTitolo} className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 id={idTitolo} className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {titolo}
-      </h3>
+      </h2>
       {categorie.length === 0 ? (
         <p className="py-2 text-muted-foreground">Nessuna categoria.</p>
       ) : (

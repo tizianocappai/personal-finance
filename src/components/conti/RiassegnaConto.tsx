@@ -40,7 +40,7 @@ export function RiassegnaConto({ conto, onChiudi }: { conto: Conto; onChiudi: (r
   }
 
   function tasto(e: KeyboardEvent) {
-    // Esc annulla la riassegnazione; la modale resta aperta (vedi Impostazioni).
+    // Esc annulla la riassegnazione.
     if (e.key === "Escape") onChiudi(false);
   }
 
