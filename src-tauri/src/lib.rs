@@ -2,6 +2,7 @@
 //! chiama la facciata `pf_core::Finanze` e restituisce il risultato o l'errore
 //! (serializzato come `ErroreApp`).
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
@@ -121,9 +122,15 @@ fn riepilogo_annuale(stato: State<'_, Stato>, anno: i32) -> Result<RiepilogoAnnu
     stato.finanze().riepilogo_annuale(anno)
 }
 
+#[tauri::command]
+fn esporta_backup(stato: State<'_, Stato>, destinazione: PathBuf) -> Result<(), Errore> {
+    stato.finanze().esporta_backup(destinazione)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let cartella = app.path().app_data_dir()?;
             std::fs::create_dir_all(&cartella)?;
@@ -147,6 +154,7 @@ pub fn run() {
             elimina_categoria,
             riassegna_movimenti,
             riepilogo_annuale,
+            esporta_backup,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");
