@@ -4,6 +4,7 @@
 //! SQLite. Nessuna dipendenza da Tauri: la UI chiama questa facciata tramite
 //! comandi sottili.
 
+mod backup;
 mod categoria;
 mod errore;
 mod importo;
@@ -11,7 +12,7 @@ mod movimento;
 mod riepilogo;
 mod schema;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
@@ -24,22 +25,26 @@ pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCatego
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
     conn: Connection,
+    /// File da cui è stata aperta; `None` per il database in memoria.
+    #[expect(dead_code, reason = "serve all'import del Backup (#21)")]
+    file: Option<PathBuf>,
 }
 
 impl Finanze {
     /// Apre (o crea) il database nel file indicato, applicando le migrazioni.
     pub fn apri(path: impl AsRef<Path>) -> Result<Self, Errore> {
-        Self::da_connessione(Connection::open(path)?)
+        let file = path.as_ref().to_path_buf();
+        Self::da_connessione(Connection::open(&file)?, Some(file))
     }
 
     /// Apre un database nuovo in memoria (usato nei test).
     pub fn in_memoria() -> Result<Self, Errore> {
-        Self::da_connessione(Connection::open_in_memory()?)
+        Self::da_connessione(Connection::open_in_memory()?, None)
     }
 
-    fn da_connessione(mut conn: Connection) -> Result<Self, Errore> {
+    fn da_connessione(mut conn: Connection, file: Option<PathBuf>) -> Result<Self, Errore> {
         schema::prepara(&mut conn)?;
-        Ok(Self { conn })
+        Ok(Self { conn, file })
     }
 
     /// Le Categorie che rispettano il filtro (vedi [`FiltroCategorie`]; il
@@ -153,5 +158,12 @@ impl Finanze {
     /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_disponibili`].
     pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
         riepilogo::annuale(&self.conn, anno)
+    }
+
+    /// Esporta un Backup: scrive in `destinazione` una copia consistente di
+    /// tutti i dati (Movimenti e Categorie, comprese le archiviate, con i loro
+    /// id).
+    pub fn esporta_backup(&self, destinazione: impl AsRef<Path>) -> Result<(), Errore> {
+        backup::esporta(&self.conn, destinazione.as_ref())
     }
 }

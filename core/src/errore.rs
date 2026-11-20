@@ -60,6 +60,10 @@ pub enum Errore {
         conteggio_movimenti(*movimenti)
     )]
     CategoriaInUso { nome: String, movimenti: u32 },
+
+    // Backup
+    #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
+    BackupNonSalvato,
 }
 
 /// "1 movimento", "3 movimenti".
@@ -98,6 +102,8 @@ pub enum CodiceErrore {
     MeseNonValido,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
+    // Backup
+    BackupNonSalvato,
 }
 
 /// Forma serializzata di [`Errore`] (quella che riceve il frontend).
@@ -133,6 +139,8 @@ impl Errore {
             Errore::MeseNonValido => CodiceErrore::MeseNonValido,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
+            // Backup
+            Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
         }
     }
 }
