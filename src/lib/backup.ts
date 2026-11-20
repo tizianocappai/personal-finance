@@ -98,11 +98,25 @@ export async function importaBackup(): Promise<void> {
     if (sorgente === null) return;
     await api.importaBackup(sorgente);
     datiSostituiti();
-    toast.success("Backup importato", { description: nomeFile(sorgente) });
+    toast.success("Backup importato", {
+      description: nomeFile(sorgente),
+      action: { label: "Annulla", onClick: () => void annullaImport() },
+    });
   } catch (errore) {
     toast.error(messaggioErrore(errore, "Backup non importato: impossibile aprire il dialog di apertura."));
   } finally {
     importInCorso = false;
+  }
+}
+
+/** «Annulla» sul toast dell'import: `core` ripristina i dati di prima dell'import. */
+async function annullaImport(): Promise<void> {
+  try {
+    await api.annullaImport();
+    datiSostituiti();
+    toast.success("Import annullato", { description: "Ripristinati i dati di prima dell'import." });
+  } catch (errore) {
+    toast.error(messaggioErrore(errore, "Import non annullato: i dati attuali non sono cambiati."));
   }
 }
 

@@ -132,6 +132,11 @@ fn importa_backup(stato: State<'_, Stato>, sorgente: PathBuf) -> Result<(), Erro
     stato.finanze().importa_backup(sorgente)
 }
 
+#[tauri::command]
+fn annulla_import(stato: State<'_, Stato>) -> Result<(), Errore> {
+    stato.finanze().annulla_import()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -161,6 +166,7 @@ pub fn run() {
             riepilogo_annuale,
             esporta_backup,
             importa_backup,
+            annulla_import,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");
