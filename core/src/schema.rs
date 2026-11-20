@@ -21,12 +21,16 @@ pub(crate) fn versione_corrente() -> i64 {
 }
 
 /// Il database è dell'app: ha il suo `application_id` oppure, se è di una
-/// versione precedente alla migrazione 2 (`application_id` ancora 0), le sue
-/// tabelle.
+/// versione precedente alla migrazione 2 (`application_id` ancora 0), la
+/// versione 1 dello schema e le sue tabelle. Con `user_version` 0 le tabelle
+/// non bastano: le migrazioni proverebbero a ricrearle.
 pub(crate) fn e_dell_app(conn: &Connection) -> rusqlite::Result<bool> {
     let application_id: i32 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
     if application_id != 0 {
         return Ok(application_id == APPLICATION_ID);
+    }
+    if versione(conn)? < 1 {
+        return Ok(false);
     }
     let tabelle: i64 = conn.query_row(
         "SELECT count(*) FROM sqlite_schema

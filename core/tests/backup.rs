@@ -115,6 +115,66 @@ fn esportare_in_una_cartella_inesistente_e_un_errore_di_backup_non_salvato() {
     );
 }
 
+#[test]
+fn esportare_sul_file_dei_dati_dell_app_viene_rifiutato_e_i_dati_restano_intatti() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let file = cartella.path().join("finanze.sqlite");
+    let mut finanze = apri(&file);
+    registra(&mut finanze, "2026-01-12", "Spesa", "45,90");
+    let prima = finanze.elenca_movimenti().expect("elenco");
+
+    let errore = finanze.esporta_backup(&file).expect_err("export rifiutato");
+
+    assert_eq!(errore.codice(), CodiceErrore::BackupSuiDatiDellApp);
+    assert_eq!(
+        errore.to_string(),
+        "Scegli un altro file: questo contiene i dati dell'app."
+    );
+    registra(&mut finanze, "2026-01-13", "Casa", "700");
+    assert_eq!(finanze.elenca_movimenti().expect("elenco").len(), 2);
+    drop(finanze);
+    let riaperto = apri(&file).elenca_movimenti().expect("elenco");
+    assert_eq!(riaperto.len(), 2);
+    assert!(prima.iter().all(|m| riaperto.contains(m)));
+}
+
+#[test]
+fn esportare_sulla_copia_di_prima_dell_import_viene_rifiutato() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let file = cartella.path().join("finanze.sqlite");
+    let finanze = apri(&file);
+
+    let errore = finanze
+        .esporta_backup(cartella.path().join("finanze.prima-import.sqlite"))
+        .expect_err("export rifiutato");
+
+    assert_eq!(errore.codice(), CodiceErrore::BackupSuiDatiDellApp);
+}
+
+#[cfg(unix)]
+#[test]
+fn esportare_su_un_nome_non_utf8_e_un_errore_e_non_lascia_file() {
+    use std::os::unix::ffi::OsStrExt;
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let finanze = apri(&cartella.path().join("finanze.sqlite"));
+    let backup = cartella
+        .path()
+        .join(std::ffi::OsStr::from_bytes(b"backup-\xff.sqlite"));
+
+    let errore = finanze
+        .esporta_backup(&backup)
+        .expect_err("export rifiutato");
+
+    assert_eq!(errore.codice(), CodiceErrore::BackupNonSalvato);
+    assert_eq!(
+        std::fs::read_dir(cartella.path())
+            .expect("cartella")
+            .count(),
+        1,
+        "nessun file lasciato accanto al database"
+    );
+}
+
 // Import
 
 /// Un Backup salvato da una versione dell'app con una sola migrazione.
@@ -247,6 +307,15 @@ fn un_file_vuoto_viene_rifiutato_e_i_dati_restano_intatti() {
 fn un_database_sqlite_di_un_altra_app_viene_rifiutato_e_i_dati_restano_intatti() {
     assert_import_rifiutato(
         &fixture("altra-app.sqlite"),
+        CodiceErrore::BackupNonValido,
+        NON_VALIDO,
+    );
+}
+
+#[test]
+fn un_database_con_le_tabelle_dell_app_ma_senza_versione_viene_rifiutato() {
+    assert_import_rifiutato(
+        &fixture("senza-versione.sqlite"),
         CodiceErrore::BackupNonValido,
         NON_VALIDO,
     );
