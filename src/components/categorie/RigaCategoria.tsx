@@ -7,6 +7,7 @@ import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { conteggioMovimenti, movimentiSpostati } from "@/lib/formato";
 import {
   useArchiviaCategoria,
   useCategorie,
@@ -15,10 +16,6 @@ import {
   useRinominaCategoria,
   useAnnullaEliminazioneCategoria,
 } from "@/lib/query";
-
-function conteggio(movimenti: number) {
-  return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
-}
 
 /** Form aperto nella riga al posto delle azioni (uno alla volta nel dialog). */
 export type AzioneRiga = "rinomina" | "riassegna";
@@ -126,7 +123,7 @@ export function RigaCategoria({ categoria, inModifica, onAzione, onFine }: Props
           <span className={`truncate ${categoria.archiviata ? "text-muted-foreground" : ""}`}>{categoria.nome}</span>
           {categoria.archiviata && <Badge variant="secondary">Archiviata</Badge>}
         </div>
-        <p className="text-xs text-muted-foreground tabular-nums">{conteggio(categoria.movimenti)}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">{conteggioMovimenti(categoria.movimenti)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-0.5">
         <Button
@@ -184,7 +181,7 @@ export function RigaCategoria({ categoria, inModifica, onAzione, onFine }: Props
 }
 
 function spiegazioneInUso(categoria: Categoria) {
-  return `Ha ${conteggio(categoria.movimenti)}: archiviala invece di eliminarla, oppure riassegna prima i movimenti.`;
+  return `Ha ${conteggioMovimenti(categoria.movimenti)}: archiviala invece di eliminarla, oppure riassegna prima i movimenti.`;
 }
 
 /** Sposta tutti i Movimenti su un'altra Categoria attiva dello stesso Tipo. */
@@ -212,7 +209,7 @@ function FormRiassegna({
     riassegna.mutateAsync({ da: categoria.id, a: destinazione.id }).then(
       (spostati) => {
         toast.success(
-          `${spostati === 1 ? "1 movimento spostato" : `${spostati} movimenti spostati`} da «${categoria.nome}» a «${destinazione.nome}».`,
+          `${movimentiSpostati(spostati)} da «${categoria.nome}» a «${destinazione.nome}».`,
         );
         onChiudi(true);
       },
@@ -240,7 +237,7 @@ function FormRiassegna({
       ) : (
         <>
           <label htmlFor={`${id}-destinazione`} className="text-xs text-muted-foreground">
-            Sposta {conteggio(categoria.movimenti)} di «{categoria.nome}» su:
+            Sposta {conteggioMovimenti(categoria.movimenti)} di «{categoria.nome}» su:
           </label>
           <div className="flex gap-1.5">
             <NativeSelect

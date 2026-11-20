@@ -1,8 +1,7 @@
 import type { FiltroConto } from "@/bindings/FiltroConto";
 import type { VoceConto } from "@/bindings/VoceConto";
 import { ImportoCliccabile } from "@/components/riepilogo/ImportoCliccabile";
-import { coloreSaldo } from "@/components/riepilogo/TabellaRiepilogo";
-import { formattaNumeroConSegno } from "@/lib/formato";
+import { coloreSaldo, formattaNumeroConSegno } from "@/lib/formato";
 import type { NomiRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 

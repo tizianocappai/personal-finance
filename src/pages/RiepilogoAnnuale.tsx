@@ -8,7 +8,7 @@ import { TabellaConti } from "@/components/riepilogo/TabellaConti";
 import { TabellaRiepilogo, chiaveMese } from "@/components/riepilogo/TabellaRiepilogo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { percorsoRegistro } from "@/lib/filtro";
-import { formattaEuro, formattaSaldo } from "@/lib/formato";
+import { coloreSaldo, formattaEuro, formattaSaldo } from "@/lib/formato";
 import { useAnniDisponibili, useCategorie, useConti, useRiepilogoAnnuale } from "@/lib/query";
 import { type NomiRiepilogo, useAnnoRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
@@ -117,11 +117,10 @@ export function PaginaRiepilogoAnnuale() {
 /** Le tre card Entrate · Uscite · Saldo dell'anno. */
 function TotaliAnno({ riepilogo }: { riepilogo: RiepilogoAnnuale }) {
   const { anno, totale } = riepilogo;
-  const coloreSaldo = totale.saldo > 0 ? "text-entrata" : totale.saldo < 0 ? "text-uscita" : "";
   const voci = [
     { nome: `Entrate ${anno}`, valore: formattaEuro(totale.entrate), colore: "text-entrata" },
     { nome: `Uscite ${anno}`, valore: formattaEuro(totale.uscite), colore: "text-uscita" },
-    { nome: `Saldo ${anno}`, valore: formattaSaldo(totale.saldo), colore: coloreSaldo },
+    { nome: `Saldo ${anno}`, valore: formattaSaldo(totale.saldo), colore: coloreSaldo(totale.saldo) },
   ];
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">

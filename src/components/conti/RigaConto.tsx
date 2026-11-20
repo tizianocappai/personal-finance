@@ -2,11 +2,12 @@ import { useId, useRef } from "react";
 import { toast } from "sonner";
 
 import type { Conto } from "@/bindings/Conto";
+import { RiassegnaConto } from "@/components/conti/RiassegnaConto";
 import { CODICI_NOME_CONTO, erroreDelNome } from "@/components/impostazioni/errori";
-import { conteggio, RiassegnaConto } from "@/components/conti/RiassegnaConto";
 import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { conteggioMovimenti } from "@/lib/formato";
 import { useAnnullaEliminazioneConto, useArchiviaConto, useEliminaConto, useRinominaConto } from "@/lib/query";
 
 /** Form aperto nella riga al posto delle azioni (uno alla volta nel tab). */
@@ -136,7 +137,7 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
           <span className={`truncate ${conto.archiviato ? "text-muted-foreground" : ""}`}>{conto.nome}</span>
           {conto.archiviato && <Badge variant="secondary">Archiviato</Badge>}
         </div>
-        <p className="text-xs text-muted-foreground tabular-nums">{conteggio(conto.movimenti)}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">{conteggioMovimenti(conto.movimenti)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-0.5">
         <Button
@@ -195,6 +196,6 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
 }
 
 function spiegazioneInUso(conto: Conto) {
-  return `Ha ${conteggio(conto.movimenti)}: archivialo invece di eliminarlo, oppure riassegna prima i movimenti.`;
+  return `Ha ${conteggioMovimenti(conto.movimenti)}: archivialo invece di eliminarlo, oppure riassegna prima i movimenti.`;
 }
 

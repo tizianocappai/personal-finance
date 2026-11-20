@@ -4,15 +4,11 @@ import { toast } from "sonner";
 import type { Conto } from "@/bindings/Conto";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { conteggioMovimenti, movimentiSpostati } from "@/lib/formato";
 import { useConti, useRiassegnaMovimentiConto } from "@/lib/query";
 
 /** Valore del select per «Nessun conto» ("" è il segnaposto «Scegli…»). */
 const NESSUN_CONTO = "nessuno";
-
-/** "1 movimento", "3 movimenti". */
-export function conteggio(movimenti: number) {
-  return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
-}
 
 /**
  * Form inline della riga: sposta tutti i Movimenti del Conto su un altro Conto
@@ -36,9 +32,7 @@ export function RiassegnaConto({ conto, onChiudi }: { conto: Conto; onChiudi: (r
     riassegna.mutateAsync({ da: conto.id, a: destinazione?.id ?? null }).then(
       (spostati) => {
         const verso = destinazione ? `su «${destinazione.nome}»` : "su «Nessun conto»";
-        toast.success(
-          `${spostati === 1 ? "1 movimento spostato" : `${spostati} movimenti spostati`} da «${conto.nome}» ${verso}.`,
-        );
+        toast.success(`${movimentiSpostati(spostati)} da «${conto.nome}» ${verso}.`);
         onChiudi(true);
       },
       (e: Error) => toast.error(`Impossibile riassegnare i movimenti: ${e.message}`),
@@ -53,7 +47,7 @@ export function RiassegnaConto({ conto, onChiudi }: { conto: Conto; onChiudi: (r
   return (
     <form onSubmit={invia} onKeyDown={tasto} className="flex flex-col gap-1" noValidate>
       <label htmlFor={`${id}-destinazione`} className="text-xs text-muted-foreground">
-        Sposta {conteggio(conto.movimenti)} di «{conto.nome}» su:
+        Sposta {conteggioMovimenti(conto.movimenti)} di «{conto.nome}» su:
       </label>
       <div className="flex gap-1.5">
         <NativeSelect

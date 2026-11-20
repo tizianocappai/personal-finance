@@ -6,7 +6,7 @@ import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import { ImportoCliccabile, Trattino } from "@/components/riepilogo/ImportoCliccabile";
 import { RigheCategorie } from "@/components/riepilogo/RigheCategorie";
 import { MESI } from "@/lib/filtro";
-import { formattaNumeroConSegno } from "@/lib/formato";
+import { coloreSaldo, formattaNumeroConSegno } from "@/lib/formato";
 import { type NomiRiepilogo, statoMese } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
@@ -232,8 +232,4 @@ function Disclosure({
       {children}
     </button>
   );
-}
-
-export function coloreSaldo(centesimi: number): string {
-  return centesimi > 0 ? "text-entrata" : centesimi < 0 ? "text-uscita" : "";
 }
