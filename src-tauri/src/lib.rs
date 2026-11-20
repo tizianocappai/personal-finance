@@ -9,9 +9,61 @@ use pf_core::{
     Categoria, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
     RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
-use tauri::{Manager, State};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Emitter, Manager, State, Wry};
 
 const FILE_DATI: &str = "finanze.sqlite";
+
+// Voci del menu nativo: ognuna emette verso il frontend l'evento con lo stesso
+// nome, che avvia lo stesso flusso del menu «⋯» (`src/lib/menuNativo.ts`).
+const MENU_ESPORTA_BACKUP: &str = "menu-esporta-backup";
+const MENU_IMPORTA_BACKUP: &str = "menu-importa-backup";
+
+/// Menu di default di Tauri (su macOS tiene Modifica › Copia/Incolla e le
+/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File.
+fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    let esporta = MenuItem::with_id(
+        app,
+        MENU_ESPORTA_BACKUP,
+        "Esporta backup…",
+        true,
+        None::<&str>,
+    )?;
+    let importa = MenuItem::with_id(
+        app,
+        MENU_IMPORTA_BACKUP,
+        "Importa backup…",
+        true,
+        None::<&str>,
+    )?;
+    let separatore = PredefinedMenuItem::separator(app)?;
+
+    let file = menu
+        .items()?
+        .into_iter()
+        .filter_map(|voce| voce.as_submenu().cloned())
+        .find(|sottomenu| sottomenu.text().is_ok_and(|testo| testo == "File"));
+    match file {
+        Some(file) => file.prepend_items(&[&esporta, &importa, &separatore])?,
+        // Linux: il menu di default non ha File.
+        None => menu.prepend(&Submenu::with_items(
+            app,
+            "File",
+            true,
+            &[&esporta, &importa],
+        )?)?,
+    }
+    Ok(menu)
+}
+
+/// Inoltra al frontend i click sulle voci di Backup del menu nativo.
+fn inoltra_voce_menu(app: &AppHandle, id: &str) {
+    if [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP].contains(&id) {
+        // L'emit fallisce solo se la finestra non c'è più: nulla da avviare.
+        let _ = app.emit(id, ());
+    }
+}
 
 struct Stato(Mutex<Finanze>);
 
@@ -141,6 +193,8 @@ fn annulla_import(stato: State<'_, Stato>) -> Result<(), Errore> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .menu(menu_nativo)
+        .on_menu_event(|app, evento| inoltra_voce_menu(app, evento.id().as_ref()))
         .setup(|app| {
             let cartella = app.path().app_data_dir()?;
             std::fs::create_dir_all(&cartella)?;
