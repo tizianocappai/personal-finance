@@ -10,15 +10,14 @@ import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import type { Vista } from "@/bindings/Vista";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { CellaValore } from "@/components/patrimonio/CellaValore";
-import { CopiaDalMesePrecedente } from "@/components/patrimonio/CopiaDalMesePrecedente";
+import { CopiaDalPeriodoPrecedente } from "@/components/patrimonio/CopiaDalPeriodoPrecedente";
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { IntestazioneVoce } from "@/components/patrimonio/IntestazioneVoce";
 import { Button } from "@/components/ui/button";
-import { MESI } from "@/lib/filtro";
 import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
 import { ContestoGriglia, useStatoGriglia } from "@/lib/griglia";
 import { apriImpostazioni } from "@/lib/impostazioni";
-import { NOMI_LATO } from "@/lib/patrimonio";
+import { NOMI_LATO, nomeMese, nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
 /** Quale «+ Aggiungi voce» è aperto: quello di un lato o quello in fondo a una Categoria. */
@@ -108,16 +107,6 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   );
 }
 
-/** Nome completo del periodo, per intestazioni e screen reader: il mese, oppure «1° trimestre». */
-export function nomePeriodo(periodo: PeriodoPatrimonio): string {
-  if (periodo.trimestre !== null) return `${periodo.trimestre}° trimestre`;
-  return nomeMese(periodo.mese);
-}
-
-function nomeMese(mese: number): string {
-  return MESI[mese - 1] ?? String(mese);
-}
-
 /** Cella senza importo: trattino tenue a schermo, `testo` per lo screen reader. */
 function Vuoto({ testo = "vuoto" }: { testo?: string }) {
   return (
@@ -164,7 +153,7 @@ function IntestazionePeriodo({ periodo, anno, vista }: { periodo: PeriodoPatrimo
     <th scope="col" tabIndex={-1} className="min-w-24 px-3 py-2 text-right font-medium outline-none">
       <div className="flex items-center justify-end gap-1">
         {periodo.copiaDisponibile && (
-          <CopiaDalMesePrecedente anno={anno} mese={periodo.mese} vista={vista} nomePeriodo={nome} />
+          <CopiaDalPeriodoPrecedente anno={anno} mese={periodo.mese} vista={vista} nomePeriodo={nome} />
         )}
         {periodo.trimestre === null ? (
           <span aria-hidden="true">{nome.slice(0, 3)}</span>

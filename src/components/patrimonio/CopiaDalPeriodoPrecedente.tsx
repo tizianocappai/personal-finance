@@ -27,7 +27,7 @@ type Props = {
  * le celle copiate si evidenziano e un toast dice quante sono. Il bottone
  * sparisce con la copia: il focus resta sull'intestazione del periodo.
  */
-export function CopiaDalMesePrecedente({ anno, mese, vista, nomePeriodo }: Props) {
+export function CopiaDalPeriodoPrecedente({ anno, mese, vista, nomePeriodo }: Props) {
   const copiaMese = useCopiaDalMesePrecedente();
   const copiaTrimestre = useCopiaDalTrimestrePrecedente();
   const copia = vista === "mese" ? copiaMese : copiaTrimestre;

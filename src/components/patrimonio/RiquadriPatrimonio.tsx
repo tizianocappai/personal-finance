@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { SparklineNetto } from "@/components/patrimonio/SparklineNetto";
-import { nomePeriodo } from "@/components/patrimonio/TabellaPatrimonio";
 import { coloreSaldo, formattaEuro, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
+import { nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
 /**
