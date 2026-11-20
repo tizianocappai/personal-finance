@@ -5,6 +5,7 @@ import { BarraSuperiore } from "@/components/BarraSuperiore";
 import { ConfermaImportBackup } from "@/components/ConfermaImportBackup";
 import { Toaster } from "@/components/ui/sonner";
 import { useGenerazioneDati } from "@/lib/backup";
+import { useMenuNativo } from "@/lib/menuNativo";
 import { queryClient } from "@/lib/query";
 import { PaginaRegistro } from "@/pages/Registro";
 import { PaginaRiepilogoAnnuale } from "@/pages/RiepilogoAnnuale";
@@ -13,6 +14,7 @@ import { PaginaRiepilogoAnnuale } from "@/pages/RiepilogoAnnuale";
 export function App() {
   // Dopo un import le pagine si rimontano: niente dialog o form su dati che non esistono più.
   const generazioneDati = useGenerazioneDati();
+  useMenuNativo();
   return (
     <QueryClientProvider client={queryClient}>
       <HashRouter>

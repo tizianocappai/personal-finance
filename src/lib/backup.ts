@@ -1,5 +1,5 @@
-// Flussi UI del Backup, condivisi da tutti gli ingressi (menu «⋯» e, in
-// futuro, menu nativo). Le regole stanno in `core`: qui solo dialog e toast.
+// Flussi UI del Backup, condivisi da tutti gli ingressi (menu «⋯» e menu
+// nativo, `src/lib/menuNativo.ts`). Le regole stanno in `core`: qui solo dialog e toast.
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
