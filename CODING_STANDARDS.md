@@ -12,6 +12,7 @@ Regole di giudizio che il revisore applica al diff. Le regole meccaniche stanno 
 ## Test
 
 - Un test descrive un comportamento con le parole del glossario e passa solo dalla facciata pubblica di `pf_core` su `Finanze::in_memoria()`. Niente SQL nei test, niente funzioni private.
+- Eccezione: l'area Backup (`core/tests/backup.rs`) lavora su file, quindi usa `Finanze::apri` su una cartella temporanea (`tempfile`) e Backup di prova in `core/tests/fixtures/`. Le fixture sono file `.sqlite` committati, mai generati con SQL nei test.
 
 ## Frontend
 

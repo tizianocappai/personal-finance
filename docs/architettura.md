@@ -21,7 +21,7 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 
 ## Aggiungere un'operazione
 
-1. Test in `core/tests/<area>.rs` su `Finanze::in_memoria()`, solo API pubblica.
+1. Test in `core/tests/<area>.rs` su `Finanze::in_memoria()`, solo API pubblica. Eccezione: il Backup si testa su file temporanei (`Finanze::apri` in una cartella `tempfile`) e fixture in `core/tests/fixtures/`.
 2. `pub fn` su `Finanze`; i tipi pubblici nuovi con `#[derive(Serialize, Deserialize, TS)] #[ts(export)]`, riesportati da `lib.rs`.
 3. Comando in `src-tauri/src/lib.rs` e voce in `generate_handler![...]`. Gli argomenti arrivano in camelCase.
 4. `cargo test`, poi commit dei nuovi `src/bindings/*.ts`.
