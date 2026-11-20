@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 
-import type { Categoria } from "@/bindings/Categoria";
 import type { MeseRiepilogo } from "@/bindings/MeseRiepilogo";
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import { ImportoCliccabile, Trattino } from "@/components/riepilogo/ImportoCliccabile";
 import { RigheCategorie } from "@/components/riepilogo/RigheCategorie";
 import { MESI } from "@/lib/filtro";
 import { formattaNumeroConSegno } from "@/lib/formato";
-import { statoMese } from "@/lib/riepilogo";
+import { type NomiRiepilogo, statoMese } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
 /** Chiave di espansione: `m1`…`m12` per i mesi, `anno` per la riga del totale. */
@@ -23,13 +22,13 @@ export const CHIAVE_ANNO = "anno";
 export function TabellaRiepilogo({
   id,
   riepilogo,
-  categorie,
+  nomi,
   aperti,
   onCambiaAperto,
 }: {
   id?: string;
   riepilogo: RiepilogoAnnuale;
-  categorie: Map<number, Categoria>;
+  nomi: NomiRiepilogo;
   aperti: ReadonlySet<string>;
   onCambiaAperto: (chiave: string) => void;
 }) {
@@ -59,7 +58,7 @@ export function TabellaRiepilogo({
               key={mese.mese}
               anno={anno}
               mese={mese}
-              categorie={categorie}
+              nomi={nomi}
               aperto={aperti.has(chiaveMese(mese.mese))}
               onCambiaAperto={() => onCambiaAperto(chiaveMese(mese.mese))}
             />
@@ -76,7 +75,7 @@ export function TabellaRiepilogo({
               <ImportoCliccabile
                 centesimi={totale.entrate}
                 destinazione={{ anno, tipo: "entrata" }}
-                categorie={categorie}
+                nomi={nomi}
                 className="text-entrata"
               />
             </td>
@@ -84,7 +83,7 @@ export function TabellaRiepilogo({
               <ImportoCliccabile
                 centesimi={totale.uscite}
                 destinazione={{ anno, tipo: "uscita" }}
-                categorie={categorie}
+                nomi={nomi}
                 className="text-uscita"
               />
             </td>
@@ -98,7 +97,7 @@ export function TabellaRiepilogo({
               voci={totale.categorie}
               anno={anno}
               mese={null}
-              categorie={categorie}
+              nomi={nomi}
             />
           )}
         </tfoot>
@@ -110,13 +109,13 @@ export function TabellaRiepilogo({
 function RigaMese({
   anno,
   mese,
-  categorie,
+  nomi,
   aperto,
   onCambiaAperto,
 }: {
   anno: number;
   mese: MeseRiepilogo;
-  categorie: Map<number, Categoria>;
+  nomi: NomiRiepilogo;
   aperto: boolean;
   onCambiaAperto: () => void;
 }) {
@@ -153,7 +152,7 @@ function RigaMese({
               <ImportoCliccabile
                 centesimi={mese.entrate}
                 destinazione={{ anno, mese: mese.mese, tipo: "entrata" }}
-                categorie={categorie}
+                nomi={nomi}
                 className="text-entrata"
               />
             </td>
@@ -161,7 +160,7 @@ function RigaMese({
               <ImportoCliccabile
                 centesimi={mese.uscite}
                 destinazione={{ anno, mese: mese.mese, tipo: "uscita" }}
-                categorie={categorie}
+                nomi={nomi}
                 className="text-uscita"
               />
             </td>
@@ -200,7 +199,7 @@ function RigaMese({
           voci={mese.categorie}
           anno={anno}
           mese={mese.mese}
-          categorie={categorie}
+          nomi={nomi}
         />
       )}
     </>
@@ -235,6 +234,6 @@ function Disclosure({
   );
 }
 
-function coloreSaldo(centesimi: number): string {
+export function coloreSaldo(centesimi: number): string {
   return centesimi > 0 ? "text-entrata" : centesimi < 0 ? "text-uscita" : "";
 }

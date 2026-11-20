@@ -1,6 +1,5 @@
-import type { Categoria } from "@/bindings/Categoria";
 import { formattaNumero } from "@/lib/formato";
-import { type Destinazione, etichettaDestinazione, useApriNelRegistro } from "@/lib/riepilogo";
+import { type Destinazione, type NomiRiepilogo, etichettaDestinazione, useApriNelRegistro } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,18 +9,18 @@ import { cn } from "@/lib/utils";
 export function ImportoCliccabile({
   centesimi,
   destinazione,
-  categorie,
+  nomi,
   className,
 }: {
   centesimi: number;
   destinazione: Destinazione;
-  categorie: Map<number, Categoria>;
+  nomi: NomiRiepilogo;
   className?: string;
 }) {
   const apri = useApriNelRegistro();
   if (centesimi === 0) return <Trattino />;
 
-  const etichetta = etichettaDestinazione(destinazione, categorie);
+  const etichetta = etichettaDestinazione(destinazione, nomi);
   const testo = formattaNumero(centesimi);
   return (
     <button

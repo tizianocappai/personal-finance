@@ -1,4 +1,4 @@
-//! Riepilogo annuale: totali per mese e per Categoria di un anno solare.
+//! Riepilogo annuale: totali per mese, per Categoria e per Conto di un anno solare.
 //! Tutte le somme sono `GROUP BY` in SQL su centesimi interi; il frontend
 //! non aggrega nulla (lo stesso dato alimenta tabella e grafico).
 
@@ -16,6 +16,8 @@ pub struct RiepilogoAnnuale {
     /// Sempre 12, da gennaio (`mese` 1) a dicembre (`mese` 12), anche vuoti.
     pub mesi: Vec<MeseRiepilogo>,
     pub totale: TotaleRiepilogo,
+    /// Ripartizione dell'anno per Conto (vedi [`VoceConto`]).
+    pub conti: Vec<VoceConto>,
 }
 
 /// Totali di un mese. Un mese senza Movimenti ha tutto a zero.
@@ -60,6 +62,21 @@ pub struct VoceCategoria {
     pub importo: Importo,
     /// Percentuale (0–100, arrotondata) sul totale del suo Tipo nel periodo.
     pub quota: u32,
+}
+
+/// Quanto è passato da un Conto nell'anno. Nella ripartizione compaiono solo i
+/// Conti con Movimenti nell'anno (archiviati compresi), per Uscite decrescenti
+/// e poi per nome; la voce senza Conto, se c'è, è l'ultima.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VoceConto {
+    /// `None` per i Movimenti senza Conto.
+    pub conto_id: Option<i64>,
+    pub entrate: Importo,
+    pub uscite: Importo,
+    /// Entrate − Uscite, in centesimi.
+    pub saldo: i64,
 }
 
 /// Riga di un `GROUP BY` per Categoria; `mese` è 0 per l'anno intero.
@@ -126,7 +143,34 @@ pub(crate) fn annuale(conn: &Connection, anno: i32) -> Result<RiepilogoAnnuale, 
             saldo: periodo.saldo(),
             categorie: periodo.voci(&righe),
         },
+        conti: conti(conn, &dal, &al)?,
     })
+}
+
+/// Ripartizione per Conto dei Movimenti in `[dal, al)`, già ordinata.
+fn conti(conn: &Connection, dal: &str, al: &str) -> Result<Vec<VoceConto>, Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT m.conto_id,
+                COALESCE(SUM(CASE WHEN m.tipo = 'entrata' THEN m.importo_centesimi END), 0) AS entrate,
+                COALESCE(SUM(CASE WHEN m.tipo = 'uscita' THEN m.importo_centesimi END), 0) AS uscite
+         FROM movimento m LEFT JOIN conto c ON c.id = m.conto_id
+         WHERE m.data >= ?1 AND m.data < ?2
+         GROUP BY m.conto_id
+         ORDER BY m.conto_id IS NULL, uscite DESC, c.nome_chiave, c.id",
+    )?;
+    let voci = stmt
+        .query_map(params![dal, al], |riga| {
+            let entrate: i64 = riga.get("entrate")?;
+            let uscite: i64 = riga.get("uscite")?;
+            Ok(VoceConto {
+                conto_id: riga.get("conto_id")?,
+                entrate: Importo::da_centesimi(entrate),
+                uscite: Importo::da_centesimi(uscite),
+                saldo: entrate - uscite,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(voci)
 }
 
 /// Somme per (periodo, Categoria) nell'intervallo `[dal, al)`, già nell'ordine
