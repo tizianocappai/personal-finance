@@ -48,8 +48,42 @@ La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.
 
 La pagina che, per un anno scelto, mostra mese per mese i totali di **Entrate** e **Uscite**, suddivisi per **Categoria**, e i totali dell'anno suddivisi per **Conto** (con i Movimenti senza Conto a parte).
 
+## Patrimonio
+
+La pagina (titolo «Patrimonio personale») in cui si registra, periodo per periodo, quanto vale ciò che si possiede e quanto si deve. È separata dai **Movimenti**: il Patrimonio fotografa uno stato, i Movimenti registrano denaro che passa.
+
+## Voce patrimoniale
+
+Una singola cosa posseduta o dovuta (es. "Conto Fineco", "ETF World", "Casa", "Mutuo casa"), che appartiene a una **Categoria patrimoniale**. Non è un **Conto**: una Voce patrimoniale non è collegata ai Movimenti e il suo **Valore** non si calcola da essi.
+_Da evitare_: asset (in finanza vuol dire attivo, non vale per i debiti); conto.
+
+## Voce chiusa
+
+Una **Voce patrimoniale** che non esiste più (es. un mutuo estinto, un'auto venduta): sparisce dagli anni successivi al suo ultimo **Valore**, ma resta negli anni in cui ha Valori. **Riaprire** una Voce chiusa = riportarla in uso. L'eliminazione è possibile solo per una Voce senza Valori.
+_Da evitare_: Voce archiviata (si archiviano Categorie e Conti, una Voce si chiude).
+
+## Categoria patrimoniale
+
+Etichetta che raggruppa le **Voci patrimoniali** per natura (es. "Liquidità", "Immobili", "Mutui"). Ogni Categoria patrimoniale appartiene alle **Attività** oppure alle **Passività**, e non cambia lato. Una Voce si sposta solo tra Categorie patrimoniali dello stesso lato. È un insieme distinto dalle **Categorie** dei Movimenti.
+Si archivia solo quando tutte le sue Voci sono **chiuse**.
+
+## Attività / Passività
+
+Le due parti del **Patrimonio**: le Attività sono ciò che si possiede, le Passività ciò che si deve. Una **Voce patrimoniale** è un'Attività o una Passività in base alla sua **Categoria patrimoniale**, mai in base al segno del Valore.
+_Da evitare_: attivi/passivi come sostantivi, asset/liability.
+
+## Valore
+
+Quanto vale una **Voce patrimoniale** alla fine di un mese, in euro e sempre positivo, anche per una Passività. Un mese senza Valore resta vuoto: non vale zero e non eredita il Valore del mese prima. Zero è invece un Valore a tutti gli effetti (es. un conto svuotato ma ancora aperto).
+_Da evitare_: saldo (fa pensare al **Conto**, che non ha saldo); importo (è del **Movimento**).
+
+## Patrimonio netto
+
+Per un periodo, la somma dei **Valori** delle **Attività** meno la somma dei Valori delle **Passività**. Il periodo è un mese o un trimestre; il Valore di un trimestre è quello del suo ultimo mese.
+Il Patrimonio netto è **parziale** quando manca il Valore di una Voce che in quel periodo esiste: cioè dal suo primo Valore in poi e, se è una **Voce chiusa**, fino al suo ultimo Valore.
+
 ## Backup
 
-Un file che contiene tutti i dati dell'app (**Movimenti**, **Categorie** e **Conti**, compresi quelli archiviati), usato per portarli su un altro device o per conservarli al sicuro.
+Un file che contiene tutti i dati dell'app (**Movimenti**, **Categorie** e **Conti**, compresi quelli archiviati, e il **Patrimonio**: **Voci patrimoniali**, anche chiuse, **Categorie patrimoniali** e **Valori**), usato per portarli su un altro device o per conservarli al sicuro.
 **Esportare** un Backup = salvarne una copia dei dati attuali. **Importare** un Backup = sostituire tutti i dati del device con quelli del Backup: i dati presenti prima non vengono uniti, ma rimpiazzati.
 _Da evitare_: archivio (si confonde con la **Categoria archiviata**); sincronizzazione (i dati non restano allineati tra device: si passa da uno all'altro).
