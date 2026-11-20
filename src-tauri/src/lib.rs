@@ -15,9 +15,11 @@ use tauri::{AppHandle, Emitter, Manager, State, Wry};
 const FILE_DATI: &str = "finanze.sqlite";
 
 // Voci del menu nativo: ognuna emette verso il frontend l'evento con lo stesso
-// nome, che avvia lo stesso flusso del menu «⋯» (`src/lib/menuNativo.ts`).
+// nome, che avvia lo stesso flusso del menu «⋯». Stessi nomi del tipo
+// `EventoMenu` in `src/lib/menuNativo.ts`.
 const MENU_ESPORTA_BACKUP: &str = "menu-esporta-backup";
 const MENU_IMPORTA_BACKUP: &str = "menu-importa-backup";
+const VOCI_MENU: [&str; 2] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP];
 
 /// Menu di default di Tauri (su macOS tiene Modifica › Copia/Incolla e le
 /// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File.
@@ -37,7 +39,6 @@ fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         None::<&str>,
     )?;
-    let separatore = PredefinedMenuItem::separator(app)?;
 
     let file = menu
         .items()?
@@ -45,8 +46,12 @@ fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .filter_map(|voce| voce.as_submenu().cloned())
         .find(|sottomenu| sottomenu.text().is_ok_and(|testo| testo == "File"));
     match file {
-        Some(file) => file.prepend_items(&[&esporta, &importa, &separatore])?,
-        // Linux: il menu di default non ha File.
+        // Un separatore divide le voci di Backup da quelle già presenti.
+        Some(file) => {
+            file.prepend_items(&[&esporta, &importa, &PredefinedMenuItem::separator(app)?])?
+        }
+        // Linux: il menu di default non ha File; lo si crea con le sole voci
+        // di Backup, quindi senza separatore.
         None => menu.prepend(&Submenu::with_items(
             app,
             "File",
@@ -59,7 +64,7 @@ fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 /// Inoltra al frontend i click sulle voci di Backup del menu nativo.
 fn inoltra_voce_menu(app: &AppHandle, id: &str) {
-    if [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP].contains(&id) {
+    if VOCI_MENU.contains(&id) {
         // L'emit fallisce solo se la finestra non c'è più: nulla da avviare.
         let _ = app.emit(id, ());
     }
