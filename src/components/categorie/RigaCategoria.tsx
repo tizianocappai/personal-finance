@@ -221,7 +221,7 @@ function FormRiassegna({
   }
 
   function tasto(e: KeyboardEvent) {
-    // Esc annulla la riassegnazione; il dialog resta aperto (vedi GestisciCategorie).
+    // Esc annulla la riassegnazione; la modale resta aperta (vedi Impostazioni).
     if (e.key === "Escape") onChiudi(false);
   }
 
@@ -323,7 +323,7 @@ function FormRinomina({ categoria, onChiudi }: { categoria: Categoria; onChiudi:
             setErrore(null);
           }}
           onKeyDown={(e) => {
-            // Esc annulla la rinomina; il dialog resta aperto (vedi GestisciCategorie).
+            // Esc annulla la rinomina; la modale resta aperta (vedi Impostazioni).
             if (e.key === "Escape") onChiudi();
           }}
         />

@@ -100,7 +100,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           errore={errori.categoria}
           aiuto={
             attive.length === 0
-              ? `Nessuna categoria di ${ETICHETTA_TIPO[bozza.tipo]} attiva: creane una con «Gestisci categorie…».`
+              ? `Nessuna categoria di ${ETICHETTA_TIPO[bozza.tipo]} attiva: creane una dalle Impostazioni.`
               : undefined
           }
         >
