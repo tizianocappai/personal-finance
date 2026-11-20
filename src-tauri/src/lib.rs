@@ -127,6 +127,11 @@ fn esporta_backup(stato: State<'_, Stato>, destinazione: PathBuf) -> Result<(), 
     stato.finanze().esporta_backup(destinazione)
 }
 
+#[tauri::command]
+fn importa_backup(stato: State<'_, Stato>, sorgente: PathBuf) -> Result<(), Errore> {
+    stato.finanze().importa_backup(sorgente)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -155,6 +160,7 @@ pub fn run() {
             riassegna_movimenti,
             riepilogo_annuale,
             esporta_backup,
+            importa_backup,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");

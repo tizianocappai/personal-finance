@@ -71,4 +71,6 @@ export const api = {
   // Backup
   /** Scrive un Backup di tutti i dati nel file `destinazione` (sostituendolo se esiste). */
   esportaBackup: (destinazione: string) => comando<void>("esporta_backup", { destinazione }),
+  /** Sostituisce tutti i dati con quelli del Backup `sorgente` (validato da `core`; se fallisce, nulla cambia). */
+  importaBackup: (sorgente: string) => comando<void>("importa_backup", { sorgente }),
 };
