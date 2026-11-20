@@ -289,6 +289,7 @@ pub(crate) fn totali(
     filtro: &FiltroMovimenti,
 ) -> Result<TotaliMovimenti, Errore> {
     let (dal, al) = filtro.intervallo()?;
+    let (senza_conto, conto_id) = filtro.parametri_conto();
     let totali = conn.query_row(
         &format!(
             "SELECT COUNT(*) AS movimenti,
@@ -298,7 +299,7 @@ pub(crate) fn totali(
                                       ELSE -importo_centesimi END), 0) AS saldo
              FROM movimento WHERE {DOVE_FILTRO}"
         ),
-        params![dal, al, filtro.tipo, filtro.categoria_id],
+        params![dal, al, filtro.tipo, filtro.categoria_id, senza_conto, conto_id],
         |riga| {
             Ok(TotaliMovimenti {
                 movimenti: riga.get("movimenti")?,
@@ -312,7 +313,8 @@ pub(crate) fn totali(
 }
 
 /// Quali Movimenti mostrare nel Registro: un anno e, facoltativamente, un mese
-/// (1–12, altrimenti [`Errore::MeseNonValido`]), un Tipo e una Categoria. I campi assenti non filtrano.
+/// (1–12, altrimenti [`Errore::MeseNonValido`]), un Tipo, una Categoria e un
+/// Conto (o «Senza conto»). I campi assenti non filtrano.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -321,6 +323,18 @@ pub struct FiltroMovimenti {
     pub mese: Option<u32>,
     pub tipo: Option<Tipo>,
     pub categoria_id: Option<i64>,
+    pub conto: Option<FiltroConto>,
+}
+
+/// Filtro del Registro sul Conto: uno specifico Conto (anche archiviato) o i
+/// Movimenti senza Conto. In JSON: `{ "tipo": "conto", "id": 3 }` oppure
+/// `{ "tipo": "senzaConto" }`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(tag = "tipo", rename_all = "camelCase")]
+#[ts(export)]
+pub enum FiltroConto {
+    Conto { id: i64 },
+    SenzaConto,
 }
 
 impl FiltroMovimenti {
@@ -339,12 +353,24 @@ impl FiltroMovimenti {
             ),
         })
     }
+
+    /// Parametri `?5` (solo senza Conto) e `?6` (Conto) di [`DOVE_FILTRO`].
+    fn parametri_conto(&self) -> (bool, Option<i64>) {
+        match self.conto {
+            None => (false, None),
+            Some(FiltroConto::SenzaConto) => (true, None),
+            Some(FiltroConto::Conto { id }) => (false, Some(id)),
+        }
+    }
 }
 
-/// Condizione SQL del filtro: `?1` dal, `?2` al (escluso), `?3` Tipo, `?4` Categoria.
+/// Condizione SQL del filtro: `?1` dal, `?2` al (escluso), `?3` Tipo, `?4`
+/// Categoria, `?5` solo senza Conto, `?6` Conto.
 const DOVE_FILTRO: &str = "data >= ?1 AND data < ?2
     AND (?3 IS NULL OR tipo = ?3)
-    AND (?4 IS NULL OR categoria_id = ?4)";
+    AND (?4 IS NULL OR categoria_id = ?4)
+    AND (NOT ?5 OR conto_id IS NULL)
+    AND (?6 IS NULL OR conto_id = ?6)";
 
 /// Come [`elenca`], ristretto al filtro.
 pub(crate) fn elenca_filtrati(
@@ -352,12 +378,20 @@ pub(crate) fn elenca_filtrati(
     filtro: &FiltroMovimenti,
 ) -> Result<Vec<Movimento>, Errore> {
     let (dal, al) = filtro.intervallo()?;
+    let (senza_conto, conto_id) = filtro.parametri_conto();
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLONNE} FROM movimento WHERE {DOVE_FILTRO} ORDER BY data DESC, id DESC"
     ))?;
     let movimenti = stmt
         .query_map(
-            params![dal, al, filtro.tipo, filtro.categoria_id],
+            params![
+                dal,
+                al,
+                filtro.tipo,
+                filtro.categoria_id,
+                senza_conto,
+                conto_id
+            ],
             Movimento::da_riga,
         )?
         .collect::<Result<Vec<_>, _>>()?;

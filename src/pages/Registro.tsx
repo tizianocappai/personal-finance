@@ -84,7 +84,7 @@ function ElencoMovimenti({
     );
   }
 
-  const etichetta = etichettaFiltro(filtro, categorie.data);
+  const etichetta = etichettaFiltro(filtro, categorie.data, conti.data);
   return (
     <>
       <RigaTotali totali={totali.data} etichetta={etichetta} />
