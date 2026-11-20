@@ -44,7 +44,7 @@ export function TabellaConti({
           </thead>
           <tbody>
             {voci.map((voce) => (
-              <RigaConto key={voce.contoId ?? "senza"} anno={anno} voce={voce} nomi={nomi} />
+              <RigaVoceConto key={voce.contoId ?? "senza"} anno={anno} voce={voce} nomi={nomi} />
             ))}
           </tbody>
         </table>
@@ -53,7 +53,8 @@ export function TabellaConti({
   );
 }
 
-function RigaConto({ anno, voce, nomi }: { anno: number; voce: VoceConto; nomi: NomiRiepilogo }) {
+/** Una voce della sezione «Per conto»: nome del Conto (o «Senza conto») e importi. */
+function RigaVoceConto({ anno, voce, nomi }: { anno: number; voce: VoceConto; nomi: NomiRiepilogo }) {
   const conto: FiltroConto =
     voce.contoId === null ? { tipo: "senzaConto" } : { tipo: "conto", id: voce.contoId };
   const dati = voce.contoId === null ? null : nomi.conti.get(voce.contoId);
