@@ -288,8 +288,6 @@ pub(crate) fn totali(
     conn: &Connection,
     filtro: &FiltroMovimenti,
 ) -> Result<TotaliMovimenti, Errore> {
-    let (dal, al) = filtro.intervallo()?;
-    let (senza_conto, conto_id) = filtro.parametri_conto();
     let totali = conn.query_row(
         &format!(
             "SELECT COUNT(*) AS movimenti,
@@ -299,7 +297,7 @@ pub(crate) fn totali(
                                       ELSE -importo_centesimi END), 0) AS saldo
              FROM movimento WHERE {DOVE_FILTRO}"
         ),
-        params![dal, al, filtro.tipo, filtro.categoria_id, senza_conto, conto_id],
+        filtro.parametri()?,
         |riga| {
             Ok(TotaliMovimenti {
                 movimenti: riga.get("movimenti")?,
@@ -354,15 +352,21 @@ impl FiltroMovimenti {
         })
     }
 
-    /// Parametri `?5` (solo senza Conto) e `?6` (Conto) di [`DOVE_FILTRO`].
-    fn parametri_conto(&self) -> (bool, Option<i64>) {
-        match self.conto {
+    /// Parametri `?1`–`?6` di [`DOVE_FILTRO`], nello stesso ordine.
+    /// [`Errore::MeseNonValido`] se il mese è fuori da 1–12.
+    fn parametri(&self) -> Result<ParametriFiltro, Errore> {
+        let (dal, al) = self.intervallo()?;
+        let (senza_conto, conto_id) = match self.conto {
             None => (false, None),
             Some(FiltroConto::SenzaConto) => (true, None),
             Some(FiltroConto::Conto { id }) => (false, Some(id)),
-        }
+        };
+        Ok((dal, al, self.tipo, self.categoria_id, senza_conto, conto_id))
     }
 }
+
+/// Valori di [`DOVE_FILTRO`]: dal, al, Tipo, Categoria, solo senza Conto, Conto.
+type ParametriFiltro = (String, String, Option<Tipo>, Option<i64>, bool, Option<i64>);
 
 /// Condizione SQL del filtro: `?1` dal, `?2` al (escluso), `?3` Tipo, `?4`
 /// Categoria, `?5` solo senza Conto, `?6` Conto.
@@ -377,23 +381,11 @@ pub(crate) fn elenca_filtrati(
     conn: &Connection,
     filtro: &FiltroMovimenti,
 ) -> Result<Vec<Movimento>, Errore> {
-    let (dal, al) = filtro.intervallo()?;
-    let (senza_conto, conto_id) = filtro.parametri_conto();
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLONNE} FROM movimento WHERE {DOVE_FILTRO} ORDER BY data DESC, id DESC"
     ))?;
     let movimenti = stmt
-        .query_map(
-            params![
-                dal,
-                al,
-                filtro.tipo,
-                filtro.categoria_id,
-                senza_conto,
-                conto_id
-            ],
-            Movimento::da_riga,
-        )?
+        .query_map(filtro.parametri()?, Movimento::da_riga)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(movimenti)
 }
