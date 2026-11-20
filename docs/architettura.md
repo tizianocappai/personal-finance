@@ -10,7 +10,7 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 
 ## core
 
-- Facciata unica `Finanze` in `core/src/lib.rs`: possiede la connessione, si apre con `Finanze::apri(path)` o `Finanze::in_memoria()`. Ogni operazione è un `pub fn` che delega a una funzione del modulo di area (`categoria.rs`, `movimento.rs`, `riepilogo.rs`).
+- Facciata unica `Finanze` in `core/src/lib.rs`: possiede la connessione, si apre con `Finanze::apri(path)` o `Finanze::in_memoria()`. Ogni operazione è un `pub fn` che delega a una funzione del modulo di area (`categoria.rs`, `conto.rs`, `movimento.rs`, `riepilogo.rs`).
 - Scritture dentro `self.conn.transaction()`.
 - Migrazioni: `MIGRAZIONI` in `core/src/schema.rs`, indice + 1 = `PRAGMA user_version`. Una migrazione già rilasciata non si modifica: se ne aggiunge una in coda. Il seed delle Categorie predefinite sta nella migrazione 1.
 - Il DB garantisce la coerenza Tipo-Categoria con la FK composta `movimento(categoria_id, tipo) → categoria(id, tipo)`.
@@ -29,13 +29,15 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 
 ## Frontend
 
-- Due tab, **Registro | Riepilogo annuale** (`src/App.tsx`, HashRouter). Le Categorie si gestiscono nel dialog «Gestisci categorie…» (`src/components/categorie/GestisciCategorie.tsx`), non in una pagina.
-- I filtri del Registro vivono nell'URL: per aprirlo già filtrato usa `percorsoRegistro({ anno, mese, tipo, categoriaId })` da `src/lib/filtro.ts`. L'anno del Riepilogo è `#/riepilogo?anno=`.
-- Dati con TanStack Query. Le chiavi dei Movimenti hanno prefisso `chiavi.movimenti`: ogni scrittura di Movimento invalida `chiavi.movimenti` **e** `chiavi.categorie` (la Categoria porta il conteggio dei Movimenti).
+- Due tab, **Registro | Riepilogo annuale** (`src/App.tsx`, HashRouter). Categorie e Conti si gestiscono nella modale **Impostazioni** (`src/components/impostazioni/Impostazioni.tsx`), non in una pagina: tab «Categorie» (`src/components/categorie/TabCategorie.tsx`) e «Conti» (`src/components/conti/TabConti.tsx`), si apre sempre su «Categorie». È montata una volta in `App` e il suo stato aperto sta in `src/lib/impostazioni.ts` (`apriImpostazioni()`): la aprono il pulsante «Impostazioni» del Registro e la voce del menu nativo «Impostazioni…» (⌘,, evento `menu-impostazioni`) da qualunque pagina. Un tab con form di riga (rinomina, riassegnazione) li segnala con `onFormRiga`, così Esc chiude solo il form e non la modale. La rinomina inline di Categoria e Conto usa lo stesso `FormRinomina` (`src/components/impostazioni/FormRinomina.tsx`).
+- Menu nativo: costruito in `src-tauri/src/lib.rs` dal menu di default di Tauri; ogni voce aggiunta ha una costante `MENU_*` in `VOCI_MENU` ed emette l'evento con lo stesso nome, tipizzato in `EventoMenu` (`src/lib/menuNativo.ts`), che lo inoltra alla stessa funzione dei pulsanti dell'app.
+- I filtri del Registro vivono nell'URL: per aprirlo già filtrato usa `percorsoRegistro({ anno, mese, tipo, categoriaId, conto })` da `src/lib/filtro.ts`. L'anno del Riepilogo è `#/riepilogo?anno=`; i suoi importi cliccabili (`ImportoCliccabile`) aprono il Registro con l'etichetta di `etichettaDestinazione` (Conto compreso) per la barra «Dal Riepilogo annuale».
+- Dati con TanStack Query. Le chiavi dei Movimenti hanno prefisso `chiavi.movimenti`: ogni scrittura di Movimento invalida `chiavi.movimenti`, `chiavi.categorie` **e** `chiavi.conti` (Categoria e Conto portano il conteggio dei Movimenti).
 - Se il successo di una mutation può smontare il componente (la riga sparisce dopo il refetch), usa `mutateAsync().then(...)`: TanStack salta le callback di `mutate` dopo l'unmount.
 - Formattazione e parsing degli importi solo in `src/lib/formato.ts` (`Intl.NumberFormat('it-IT', …, useGrouping: 'always')`: senza, `it-IT` non raggruppa i numeri a 4 cifre).
 - Le validazioni in `src/lib/movimento.ts` ripetono quelle di `core` solo per il feedback immediato, con gli stessi testi.
-- Logica condivisa dei form di Movimento: `src/components/movimenti/formMovimento.tsx`.
+- Logica condivisa dei form di Movimento: `src/components/movimenti/formMovimento.tsx`, compreso il select «Conto» (`CampoConto`).
+- Nel Registro un Movimento si modifica in tre modi, tutti su `useFormMovimento`: riga intera («Modifica», `RigaModificaMovimento`), una cella col doppio clic (`CellaInModifica`: Invio o uscita dal campo salva, Esc annulla; il Tipo solo dalla riga intera) e, per il nuovo, la card `NuovoMovimento`. La riga appena salvata si evidenzia: `avvisaSalvato` chiama `evidenziaMovimento` (`src/lib/evidenza.ts`), la tabella la legge.
 - Colori degli importi: token `text-entrata` / `text-uscita` in `src/index.css`, sempre accompagnati da segno o etichetta.
 - Tema: `src/lib/tema.ts`, classe `dark` su `<html>`.
 - Backup: i flussi UI (dialog di file, comando, toast) stanno in `src/lib/backup.ts`, unico punto chiamato da ogni ingresso (menu «⋯» `src/components/MenuAltreAzioni.tsx`; menu nativo File, costruito in `src-tauri/src/lib.rs` dal menu di default di Tauri: ogni voce emette un evento che `src/lib/menuNativo.ts` inoltra alla stessa funzione). I dialog di file usano `tauri-plugin-dialog`: ogni permesso nuovo va in `src-tauri/capabilities/default.json`. «Importa backup…» si avvia con `chiediImportBackup()`, che apre la conferma `ConfermaImportBackup` (montata una volta in `App`). Dopo una sostituzione dei dati `datiSostituiti()` fa rimontare le pagine (chiave `useGenerazioneDati()` su `<Routes>`: dialog e form chiusi), torna a `#/registro` senza filtri e invalida tutte le query.

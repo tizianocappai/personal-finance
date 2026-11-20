@@ -47,7 +47,7 @@ fn il_nome_e_unico_per_tipo_ignorando_maiuscole_e_spazi() {
         .crea_categoria(" spesa  ", Tipo::Uscita)
         .unwrap_err();
 
-    assert_eq!(errore.codice(), CodiceErrore::NomeDuplicato);
+    assert_eq!(errore.codice(), CodiceErrore::NomeCategoriaDuplicato);
     assert_eq!(
         errore.to_string(),
         "Esiste già una categoria di Uscita chiamata «Spesa»."
@@ -125,7 +125,7 @@ fn rinominare_con_il_nome_di_un_altra_categoria_dello_stesso_tipo_e_rifiutato() 
 
     let errore = finanze.rinomina_categoria(casa.id, "bollette").unwrap_err();
 
-    assert_eq!(errore.codice(), CodiceErrore::NomeDuplicato);
+    assert_eq!(errore.codice(), CodiceErrore::NomeCategoriaDuplicato);
     assert_eq!(
         errore.to_string(),
         "Esiste già una categoria di Uscita chiamata «Bollette»."

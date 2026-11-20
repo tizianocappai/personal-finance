@@ -3,10 +3,11 @@
 // controllo. I testi coincidono con i messaggi di `core`.
 import type { Categoria } from "@/bindings/Categoria";
 import type { CodiceErrore } from "@/bindings/CodiceErrore";
+import type { Conto } from "@/bindings/Conto";
 import type { Tipo } from "@/bindings/Tipo";
 import { interpretaImporto } from "@/lib/formato";
 
-export type CampoMovimento = "data" | "categoria" | "importo" | "descrizione";
+export type CampoMovimento = "data" | "categoria" | "conto" | "importo" | "descrizione";
 export type ErroriMovimento = Partial<Record<CampoMovimento, string>>;
 
 export const MAX_DESCRIZIONE = 200;
@@ -23,18 +24,24 @@ export interface BozzaMovimento {
   data: string;
   tipo: Tipo;
   categoriaId: number | null;
+  /** `null`: «Nessun conto». */
+  contoId: number | null;
   importo: string;
   descrizione: string;
 }
 
-/**
- * Stesse regole di `core`. `archiviataAmmessa`: in modifica, la Categoria già
- * assegnata al Movimento, ammessa anche se archiviata.
- */
+/** In modifica: Categoria e Conto già assegnati al Movimento, ammessi anche se archiviati. */
+export interface GiaAssegnati {
+  categoriaId: number;
+  contoId: number | null;
+}
+
+/** Stesse regole di `core`; `giaAssegnati` solo in modifica. */
 export function validaMovimento(
   bozza: BozzaMovimento,
   categorie: Categoria[],
-  archiviataAmmessa: number | null = null,
+  conti: Conto[],
+  giaAssegnati: GiaAssegnati | null = null,
 ): ErroriMovimento {
   const errori: ErroriMovimento = {};
   if (!dataValida(bozza.data)) errori.data = "Inserisci una data valida.";
@@ -43,7 +50,14 @@ export function validaMovimento(
   if (!categoria) errori.categoria = "Scegli una categoria.";
   else if (categoria.tipo !== bozza.tipo)
     errori.categoria = `«${categoria.nome}» è una categoria di ${categoria.tipo === "entrata" ? "Entrata" : "Uscita"}.`;
-  else if (categoria.archiviata && categoria.id !== archiviataAmmessa) errori.categoria = "Categoria archiviata: scegline una attiva.";
+  else if (categoria.archiviata && categoria.id !== giaAssegnati?.categoriaId)
+    errori.categoria = "Categoria archiviata: scegline una attiva.";
+
+  if (bozza.contoId !== null) {
+    const conto = conti.find((c) => c.id === bozza.contoId);
+    if (!conto) errori.conto = "Conto non trovato.";
+    else if (conto.archiviato && conto.id !== giaAssegnati?.contoId) errori.conto = "Conto archiviato: scegline uno attivo.";
+  }
 
   const importo = interpretaImporto(bozza.importo);
   if ("errore" in importo) errori.importo = importo.errore;
@@ -65,6 +79,9 @@ export function campoDiErrore(codice: CodiceErrore | "sconosciuto"): CampoMovime
     case "categoria_archiviata":
     case "categoria_di_altro_tipo":
       return "categoria";
+    case "conto_non_trovato":
+    case "conto_archiviato":
+      return "conto";
     case "importo_mancante":
     case "importo_non_valido":
     case "importo_negativo":

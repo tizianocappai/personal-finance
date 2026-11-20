@@ -1,18 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
 import type { Tipo } from "@/bindings/Tipo";
 import { AggiungiCategoria } from "@/components/categorie/AggiungiCategoria";
 import { RigaCategoria, type AzioneRiga } from "@/components/categorie/RigaCategoria";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { useCategorie } from "@/lib/query";
 
 const colonne: { tipo: Tipo; titolo: string }[] = [
@@ -20,44 +12,29 @@ const colonne: { tipo: Tipo; titolo: string }[] = [
   { tipo: "uscita", titolo: "Uscite" },
 ];
 
-/** Bottone «Gestisci categorie…» + dialog con le Categorie divise per Tipo. */
-export function GestisciCategorie() {
-  const [aperto, setAperto] = useState(false);
-  // Riga con un form aperto (rinomina o riassegnazione, una alla volta). Il ref
-  // è letto da `onOpenChange` durante lo stesso evento Esc che chiude il form,
-  // prima del re-render.
+/**
+ * Tab «Categorie» delle Impostazioni: aggiunta e Categorie divise per Tipo.
+ * `onFormRiga` segnala alla modale se una riga ha un form aperto (rinomina o
+ * riassegnazione), così Esc chiude solo quello.
+ */
+export function TabCategorie({ onFormRiga }: { onFormRiga: (aperto: boolean) => void }) {
+  // Una riga alla volta ha un form aperto. Lo stato vive qui: chiudere la
+  // modale o cambiare tab smonta il pannello e chiude il form.
   const [inModifica, setInModifica] = useState<InModifica>(null);
-  const formAperto = useRef(false);
   useEffect(() => {
-    formAperto.current = inModifica !== null;
-  }, [inModifica]);
+    onFormRiga(inModifica !== null);
+    return () => onFormRiga(false);
+  }, [inModifica, onFormRiga]);
 
   return (
-    <Dialog
-      open={aperto}
-      onOpenChange={(open, dettagli) => {
-        // Esc in un form di riga annulla solo quello, non chiude il dialog.
-        if (!open && dettagli.reason === "escape-key" && formAperto.current) {
-          dettagli.cancel();
-          return;
-        }
-        setAperto(open);
-        if (!open) setInModifica(null);
-      }}
-    >
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>Gestisci categorie…</DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Categorie</DialogTitle>
-          <DialogDescription>
-            Ogni Categoria appartiene a un solo Tipo, che non cambia dopo la creazione. Una Categoria con
-            movimenti non si elimina: archiviala, oppure riassegna prima i suoi movimenti.
-          </DialogDescription>
-        </DialogHeader>
-        <AggiungiCategoria />
-        <ElencoCategorie inModifica={inModifica} onModifica={setInModifica} />
-      </DialogContent>
-    </Dialog>
+    <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground">
+        Ogni Categoria appartiene a un solo Tipo, che non cambia dopo la creazione. Una Categoria con movimenti
+        non si elimina: archiviala, oppure riassegna prima i suoi movimenti.
+      </p>
+      <AggiungiCategoria />
+      <ElencoCategorie inModifica={inModifica} onModifica={setInModifica} />
+    </div>
   );
 }
 

@@ -33,6 +33,7 @@ fn nuovo(categoria: &Categoria, importo: &str) -> NuovoMovimento {
         data: "2026-03-02".into(),
         tipo: categoria.tipo,
         categoria_id: categoria.id,
+        conto_id: None,
         importo: importo.into(),
         descrizione: None,
     }
@@ -171,7 +172,7 @@ fn annullare_l_eliminazione_con_il_nome_ormai_occupato_non_crea_nulla() {
         .annulla_eliminazione_categoria(&eliminata)
         .unwrap_err();
 
-    assert_eq!(errore.codice(), CodiceErrore::NomeDuplicato);
+    assert_eq!(errore.codice(), CodiceErrore::NomeCategoriaDuplicato);
     assert_eq!(
         finanze
             .elenca_categorie(&FiltroCategorie::default())

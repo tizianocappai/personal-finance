@@ -4,9 +4,10 @@ import { useCallback } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
-import { MESI, percorsoRegistro } from "@/lib/filtro";
+import { MESI, etichettaConto, percorsoRegistro } from "@/lib/filtro";
 
 export const ETICHETTA_TIPO: Record<Tipo, string> = { entrata: "Entrate", uscita: "Uscite" };
 
@@ -46,16 +47,21 @@ export type ProvenienzaRiepilogo = { anno: number; etichetta: string };
  */
 export type Destinazione = Pick<FiltroMovimenti, "anno"> & Partial<Omit<FiltroMovimenti, "anno">>;
 
-/** `Spesa · Marzo 2026`, `Uscite · Marzo 2026`, `Entrate · 2026` */
-export function etichettaDestinazione(d: Destinazione, categorie: Map<number, Categoria>): string {
+/** Nomi di Categorie e Conti per le etichette delle destinazioni, per id. */
+export type NomiRiepilogo = { categorie: Map<number, Categoria>; conti: Map<number, Conto> };
+
+/** `Spesa · Marzo 2026`, `Uscite · Marzo 2026`, `Contanti · Uscite · 2026`, `Senza conto · Entrate · 2026` */
+export function etichettaDestinazione(d: Destinazione, nomi: NomiRiepilogo): string {
   const cosa =
     d.categoriaId != null
-      ? (categorie.get(d.categoriaId)?.nome ?? "Categoria sconosciuta")
+      ? (nomi.categorie.get(d.categoriaId)?.nome ?? "Categoria sconosciuta")
       : d.tipo
         ? ETICHETTA_TIPO[d.tipo]
         : "Tutti i movimenti";
   const quando = d.mese ? `${MESI[d.mese - 1]} ${d.anno}` : String(d.anno);
-  return `${cosa} · ${quando}`;
+  const parti = [cosa, quando];
+  if (d.conto) parti.unshift(etichettaConto(d.conto, (id) => nomi.conti.get(id)));
+  return parti.join(" · ");
 }
 
 /** Apre il Registro filtrato sulla destinazione, con la barra di ritorno. */

@@ -1,11 +1,14 @@
 // Filtro del Registro. Vive nella query string della route `/registro`
-// (`#/registro?anno=2026&mese=3&tipo=uscita&categoria=5`), così chiunque può
+// (`#/registro?anno=2026&mese=3&tipo=uscita&categoria=5&conto=2`, oppure
+// `conto=senza` per i Movimenti senza Conto), così chiunque può
 // aprire il Registro già filtrato: dall'esterno usare `percorsoRegistro(...)`
 // con `<Link to>` o `navigate()` (es. drill-down dal Riepilogo annuale).
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
+import type { FiltroConto } from "@/bindings/FiltroConto";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { Tipo } from "@/bindings/Tipo";
@@ -31,9 +34,34 @@ function annoCorrente(): number {
   return new Date().getFullYear();
 }
 
-/** Default: anno corrente, tutti i mesi, entrambi i Tipi, tutte le Categorie. */
+/** Default: anno corrente, tutti i mesi, entrambi i Tipi, tutte le Categorie e tutti i Conti. */
 export function filtroPredefinito(): FiltroMovimenti {
-  return { anno: annoCorrente(), mese: null, tipo: null, categoriaId: null };
+  return { anno: annoCorrente(), mese: null, tipo: null, categoriaId: null, conto: null };
+}
+
+/** Valore di `conto` nella query string per i Movimenti senza Conto. */
+const SENZA_CONTO = "senza";
+
+/** `senza` → «Senza conto», un id → quel Conto, altro → nessun filtro. */
+function contoDaTesto(testo: string | null): FiltroConto | null {
+  if (testo === SENZA_CONTO) return { tipo: "senzaConto" };
+  const id = intero(testo, 1, Number.MAX_SAFE_INTEGER);
+  return id === null ? null : { tipo: "conto", id };
+}
+
+/** Inverso di `contoDaTesto`: anche il `value` del select Conto dei filtri. */
+export function testoDaConto(conto: FiltroConto): string {
+  return conto.tipo === "senzaConto" ? SENZA_CONTO : String(conto.id);
+}
+
+/** Valore del select Conto dei filtri (`""` = tutti i conti). */
+export function valoreSelectConto(conto: FiltroConto | null): string {
+  return conto ? testoDaConto(conto) : "";
+}
+
+/** Inverso di `valoreSelectConto`. */
+export function contoDaSelect(valore: string): FiltroConto | null {
+  return contoDaTesto(valore || null);
 }
 
 function intero(testo: string | null, min: number, max: number): number | null {
@@ -50,6 +78,7 @@ export function filtroDaRicerca(ricerca: URLSearchParams): FiltroMovimenti {
     mese: intero(ricerca.get("mese"), 1, 12),
     tipo: tipo === "entrata" || tipo === "uscita" ? tipo : null,
     categoriaId: intero(ricerca.get("categoria"), 1, Number.MAX_SAFE_INTEGER),
+    conto: contoDaTesto(ricerca.get("conto")),
   };
 }
 
@@ -60,10 +89,14 @@ export function ricercaDaFiltro(filtro: Partial<FiltroMovimenti>): string {
   if (filtro.mese != null) ricerca.set("mese", String(filtro.mese));
   if (filtro.tipo != null) ricerca.set("tipo", filtro.tipo);
   if (filtro.categoriaId != null) ricerca.set("categoria", String(filtro.categoriaId));
+  if (filtro.conto != null) ricerca.set("conto", testoDaConto(filtro.conto));
   return ricerca.toString();
 }
 
-/** Percorso del Registro già filtrato, es. `percorsoRegistro({ anno: 2026, mese: 3 })`. */
+/**
+ * Percorso del Registro già filtrato, es. `percorsoRegistro({ anno: 2026, mese: 3 })`
+ * o `percorsoRegistro({ anno: 2026, tipo: "uscita", conto: { tipo: "senzaConto" } })`.
+ */
 export function percorsoRegistro(filtro: Partial<FiltroMovimenti> = {}): string {
   const ricerca = ricercaDaFiltro(filtro);
   return ricerca ? `/registro?${ricerca}` : "/registro";
@@ -71,16 +104,23 @@ export function percorsoRegistro(filtro: Partial<FiltroMovimenti> = {}): string 
 
 /** Un filtro oltre all'anno è impostato (mostra «Azzera filtri»). */
 export function filtriAttivi(filtro: FiltroMovimenti): boolean {
-  return filtro.mese !== null || filtro.tipo !== null || filtro.categoriaId !== null;
+  return filtro.mese !== null || filtro.tipo !== null || filtro.categoriaId !== null || filtro.conto !== null;
 }
 
-/** `Marzo 2026 · Uscite · Spesa` */
-export function etichettaFiltro(filtro: FiltroMovimenti, categorie: Categoria[]): string {
+/** Nome del Conto filtrato: `Contanti`, `Senza conto`. `trova` cerca il Conto per id. */
+export function etichettaConto(conto: FiltroConto, trova: (id: number) => Conto | undefined): string {
+  if (conto.tipo === "senzaConto") return "Senza conto";
+  return trova(conto.id)?.nome ?? "Conto sconosciuto";
+}
+
+/** `Marzo 2026 · Uscite · Spesa · Contanti` */
+export function etichettaFiltro(filtro: FiltroMovimenti, categorie: Categoria[], conti: Conto[]): string {
   const parti = [filtro.mese ? `${MESI[filtro.mese - 1]} ${filtro.anno}` : String(filtro.anno)];
   if (filtro.tipo) parti.push(ETICHETTA_TIPO[filtro.tipo]);
   if (filtro.categoriaId !== null) {
     parti.push(categorie.find((c) => c.id === filtro.categoriaId)?.nome ?? "Categoria sconosciuta");
   }
+  if (filtro.conto !== null) parti.push(etichettaConto(filtro.conto, (id) => conti.find((c) => c.id === id)));
   return parti.join(" · ");
 }
 
@@ -91,7 +131,9 @@ export function rispettaFiltro(movimento: Movimento, filtro: FiltroMovimenti): b
     anno === filtro.anno &&
     (filtro.mese === null || mese === filtro.mese) &&
     (filtro.tipo === null || movimento.tipo === filtro.tipo) &&
-    (filtro.categoriaId === null || movimento.categoriaId === filtro.categoriaId)
+    (filtro.categoriaId === null || movimento.categoriaId === filtro.categoriaId) &&
+    (filtro.conto === null ||
+      (filtro.conto.tipo === "senzaConto" ? movimento.contoId === null : movimento.contoId === filtro.conto.id))
   );
 }
 
@@ -114,7 +156,10 @@ export function useFiltroRegistro(categorie: Categoria[]) {
     [filtro, categorie, setRicerca],
   );
 
-  const azzera = useCallback(() => imposta({ mese: null, tipo: null, categoriaId: null }), [imposta]);
+  const azzera = useCallback(
+    () => imposta({ mese: null, tipo: null, categoriaId: null, conto: null }),
+    [imposta],
+  );
 
   return { filtro, imposta, azzera };
 }

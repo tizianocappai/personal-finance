@@ -1,4 +1,4 @@
-// Formato italiano di importi e date, e lettura degli importi digitati.
+// Formato italiano di importi, date e conteggi di Movimenti, e lettura degli importi digitati.
 import type { Tipo } from "@/bindings/Tipo";
 
 // `useGrouping: "always"`: senza, it-IT non raggruppa i numeri a 4 cifre (1234,56 €).
@@ -27,6 +27,11 @@ function conSegno(centesimi: number, formatta: (centesimi: number) => string): s
 /** Saldo con segno: `+1.234,56 €`, `−45,00 €`, `0,00 €`. */
 export function formattaSaldo(centesimi: number): string {
   return conSegno(centesimi, formattaEuro);
+}
+
+/** Colore di un saldo: verde se positivo, rosso se negativo, neutro se zero. Il segno resta nel testo. */
+export function coloreSaldo(centesimi: number): string {
+  return centesimi > 0 ? "text-entrata" : centesimi < 0 ? "text-uscita" : "";
 }
 
 // Riepilogo annuale: importi senza simbolo (nota «Importi in €» sotto la tabella).
@@ -102,4 +107,14 @@ export function oggi(): string {
   const d = new Date();
   const due = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
+}
+
+/** "1 movimento", "3 movimenti". */
+export function conteggioMovimenti(movimenti: number): string {
+  return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
+}
+
+/** "1 movimento spostato", "3 movimenti spostati" (esito di una riassegnazione). */
+export function movimentiSpostati(spostati: number): string {
+  return spostati === 1 ? "1 movimento spostato" : `${spostati} movimenti spostati`;
 }

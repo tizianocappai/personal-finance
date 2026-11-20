@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router";
 
 import { BarraSuperiore } from "@/components/BarraSuperiore";
 import { ConfermaImportBackup } from "@/components/ConfermaImportBackup";
+import { Impostazioni } from "@/components/impostazioni/Impostazioni";
 import { Toaster } from "@/components/ui/sonner";
 import { useGenerazioneDati } from "@/lib/backup";
 import { useMenuNativo } from "@/lib/menuNativo";
@@ -38,6 +39,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/registro" replace />} />
           </Routes>
         </main>
+        <Impostazioni />
       </HashRouter>
       <ConfermaImportBackup />
       <Toaster />

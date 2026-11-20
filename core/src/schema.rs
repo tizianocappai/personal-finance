@@ -10,7 +10,7 @@ use crate::categoria::{Tipo, chiave_nome};
 
 type Migrazione = fn(&Transaction<'_>) -> rusqlite::Result<()>;
 
-const MIGRAZIONI: &[Migrazione] = &[schema_iniziale, riconoscimento_backup];
+const MIGRAZIONI: &[Migrazione] = &[schema_iniziale, riconoscimento_backup, conti];
 
 /// `PRAGMA application_id` dei database dell'app ("PFNZ"): riconosce un Backup.
 const APPLICATION_ID: i32 = 0x5046_4E5A;
@@ -118,4 +118,24 @@ fn schema_iniziale(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// Versione 2: `application_id` dell'app, per riconoscere un Backup.
 fn riconoscimento_backup(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.pragma_update(None, "application_id", APPLICATION_ID)
+}
+
+/// Versione 3: tabella Conto (nessun Conto predefinito) e Conto opzionale sul
+/// Movimento. I Movimenti già presenti restano senza Conto.
+fn conti(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE conto (
+            id          INTEGER PRIMARY KEY,
+            nome        TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
+            -- nome trim + minuscolo, calcolato in Rust (lower() di SQLite è solo ASCII)
+            nome_chiave TEXT    NOT NULL UNIQUE,
+            archiviato  INTEGER NOT NULL DEFAULT 0 CHECK (archiviato IN (0, 1)),
+            creato_il   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        );
+
+        ALTER TABLE movimento ADD COLUMN conto_id INTEGER
+            REFERENCES conto (id) ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+        CREATE INDEX movimento_per_conto ON movimento (conto_id);",
+    )
 }

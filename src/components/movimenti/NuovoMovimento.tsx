@@ -1,26 +1,33 @@
 import { useId, type FormEvent, type KeyboardEvent } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Tipo } from "@/bindings/Tipo";
-import { Campo, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
+import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { oggi } from "@/lib/formato";
 import { useCreaMovimento } from "@/lib/query";
+import { cn } from "@/lib/utils";
+
 const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entrata" };
 
 /**
  * Card «Nuovo movimento» in cima al Registro, su una riga. Invio in qualsiasi
  * campo aggiunge; dopo l'aggiunta data, Tipo e Categoria restano, importo e
- * descrizione si svuotano e il focus torna sull'importo.
+ * descrizione si svuotano, il Conto torna a «Nessun conto» (nessuna memoria
+ * dell'ultimo usato) e il focus torna sull'importo. Il Tipo scelto colora
+ * l'interruttore e dà il segno davanti all'importo; la riga aggiunta viene
+ * evidenziata nella tabella.
  */
-export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
+export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; conti: Conto[] }) {
   const id = useId();
   const crea = useCreaMovimento();
   const form = useFormMovimento(
-    () => ({ data: oggi(), tipo: "uscita", categoriaId: null, importo: "", descrizione: "" }),
+    () => ({ data: oggi(), tipo: "uscita", categoriaId: null, contoId: null, importo: "", descrizione: "" }),
     categorie,
+    conti,
   );
   const { bozza, errori, rif, aggiorna } = form;
 
@@ -34,7 +41,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
     crea.mutate(nuovo, {
       onSuccess: (movimento) => {
         form.avvisaSalvato("Aggiunto", movimento);
-        form.setBozza((b) => ({ ...b, importo: "", descrizione: "" }));
+        form.setBozza((b) => ({ ...b, contoId: null, importo: "", descrizione: "" }));
         form.setErrori({});
         form.campi.current.importo?.focus();
       },
@@ -59,7 +66,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
         noValidate
         onSubmit={aggiungi}
         onKeyDown={invioAggiunge}
-        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[9.5rem_auto_minmax(9rem,1fr)_8.5rem_minmax(10rem,1.4fr)_auto] lg:gap-2"
+        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[9.5rem_auto_minmax(8rem,1fr)_minmax(8rem,1fr)_8.5rem_minmax(9rem,1.4fr)_auto] lg:gap-2"
       >
         <Campo id={`${id}-data`} etichetta="Data" errore={errori.data}>
           <Input
@@ -78,7 +85,10 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
             {(["uscita", "entrata"] as const).map((tipo) => (
               <label
                 key={tipo}
-                className="relative flex cursor-pointer items-center rounded-md px-3 text-sm text-muted-foreground transition-colors select-none has-checked:bg-background has-checked:font-medium has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                className={cn(
+                  "relative flex cursor-pointer items-center rounded-md px-3 text-sm text-muted-foreground transition-colors select-none hover:text-foreground has-checked:bg-background has-checked:font-medium has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                  tipo === "entrata" ? "has-checked:text-entrata" : "has-checked:text-uscita",
+                )}
               >
                 <input
                   type="radio"
@@ -100,7 +110,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           errore={errori.categoria}
           aiuto={
             attive.length === 0
-              ? `Nessuna categoria di ${ETICHETTA_TIPO[bozza.tipo]} attiva: creane una con «Gestisci categorie…».`
+              ? `Nessuna categoria di ${ETICHETTA_TIPO[bozza.tipo]} attiva: creane una dalle Impostazioni.`
               : undefined
           }
         >
@@ -121,18 +131,44 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           </NativeSelect>
         </Campo>
 
+        <CampoConto
+          id={`${id}-conto`}
+          etichetta={
+            <>
+              Conto <span className="font-normal text-muted-foreground">(facoltativo)</span>
+            </>
+          }
+          conti={conti}
+          valore={bozza.contoId}
+          errore={errori.conto}
+          onCambia={(contoId) => aggiorna("conto", { contoId })}
+          rif={rif("conto")}
+        />
+
         <Campo id={`${id}-importo`} etichetta="Importo (€)" errore={errori.importo}>
-          <Input
-            ref={rif("importo")}
-            id={`${id}-importo`}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0,00"
-            className="text-right tabular-nums"
-            value={bozza.importo}
-            onChange={(e) => aggiorna("importo", { importo: e.target.value })}
-            {...attributiErrore(`${id}-importo`, errori.importo)}
-          />
+          <div className="relative">
+            {/* Segno del Tipo, solo visivo: il Tipo è già letto dall'interruttore. */}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm font-medium",
+                bozza.tipo === "entrata" ? "text-entrata" : "text-uscita",
+              )}
+            >
+              {bozza.tipo === "entrata" ? "+" : "−"}
+            </span>
+            <Input
+              ref={rif("importo")}
+              id={`${id}-importo`}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0,00"
+              className="pl-6 text-right tabular-nums"
+              value={bozza.importo}
+              onChange={(e) => aggiorna("importo", { importo: e.target.value })}
+              {...attributiErrore(`${id}-importo`, errori.importo)}
+            />
+          </div>
         </Campo>
 
         <Campo
@@ -155,12 +191,16 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
           />
         </Campo>
 
-        <Button type="submit" className="sm:col-span-2 lg:col-span-1 lg:mt-5">
+        <Button type="submit" disabled={crea.isPending} className="sm:col-span-2 lg:col-span-1 lg:mt-5">
           Aggiungi
         </Button>
       </form>
       <p className="mt-3 text-xs text-muted-foreground">
-        Invio per aggiungere. Data, tipo e categoria restano impostati per il movimento successivo.
+        <kbd className="rounded border bg-muted px-1 py-px font-sans text-[0.7rem] font-medium text-foreground">
+          Invio
+        </kbd>{" "}
+        per aggiungere. Data, tipo e categoria restano impostati per il movimento successivo. Doppio clic su una cella
+        della tabella per modificarla.
       </p>
     </section>
   );

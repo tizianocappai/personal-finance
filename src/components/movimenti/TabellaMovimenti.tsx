@@ -1,42 +1,64 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import { AzioniMovimento } from "@/components/movimenti/AzioniMovimento";
+import { CellaInModifica } from "@/components/movimenti/CellaInModifica";
 import { RigaModificaMovimento } from "@/components/movimenti/RigaModificaMovimento";
 import { Badge } from "@/components/ui/badge";
+import { fineEvidenza, useMovimentoEvidenziato } from "@/lib/evidenza";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
+import type { CampoMovimento } from "@/lib/movimento";
 import { cn } from "@/lib/utils";
 
-const COLONNE = 5;
+const COLONNE = 6;
 
-type Azione = "modifica" | "elimina";
+const AIUTO_CELLA = "Doppio clic per modificare";
+
+type Attiva =
+  | { id: number; azione: "modifica" | "elimina" }
+  | { id: number; azione: "cella"; campo: CampoMovimento };
 
 /**
  * Elenco dei Movimenti nell'ordine dato da `core` (dal più recente). Una sola
- * riga alla volta è in modifica o in conferma di eliminazione; alla chiusura il
- * focus torna sul pulsante che l'ha aperta.
+ * riga alla volta è in modifica (intera o una cella, col doppio clic) o in
+ * conferma di eliminazione; alla chiusura il focus torna sul pulsante che l'ha
+ * aperta, o sulla tabella. La riga appena salvata viene evidenziata.
  */
-export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Movimento[]; categorie: Categoria[] }) {
+export function TabellaMovimenti({
+  movimenti,
+  categorie,
+  conti,
+}: {
+  movimenti: Movimento[];
+  categorie: Categoria[];
+  conti: Conto[];
+}) {
   const perId = new Map(categorie.map((c) => [c.id, c]));
-  const [attiva, setAttiva] = useState<{ id: number; azione: Azione } | null>(null);
+  const contiPerId = new Map(conti.map((c) => [c.id, c]));
+  const [attiva, setAttiva] = useState<Attiva | null>(null);
+  const evidenziato = useMovimentoEvidenziato();
   const pulsanti = useRef(new Map<string, HTMLButtonElement>());
   const tabella = useRef<HTMLTableElement>(null);
-  const daFocalizzare = useRef<{ id: number; azione: Azione } | null>(null);
+  const daFocalizzare = useRef<Attiva | null>(null);
 
   useEffect(() => {
     const bersaglio = daFocalizzare.current;
     if (!bersaglio) return;
     daFocalizzare.current = null;
-    // Riga sparita (eliminata): il focus resta nella tabella invece di perdersi.
+    // Focus già altrove (es. clic su un altro campo mentre una cella salvava): resta lì.
+    const attuale = document.activeElement;
+    if (attuale && attuale !== document.body && !tabella.current?.contains(attuale)) return;
+    // Cella chiusa o riga sparita (eliminata): il focus resta nella tabella invece di perdersi.
     (pulsanti.current.get(`${bersaglio.id}-${bersaglio.azione}`) ?? tabella.current)?.focus();
   });
 
-  // Chiude solo se quella riga è ancora l'attiva (un'eliminazione può finire
-  // dopo che l'utente ha aperto un'altra riga).
-  function chiudi(id: number) {
+  // Chiude solo se `quella` è ancora l'attiva: un salvataggio o un'eliminazione
+  // può finire dopo che l'utente ha aperto un'altra riga o cella.
+  function chiudi(quella: Attiva) {
     setAttiva((corrente) => {
-      if (corrente?.id !== id) return corrente;
+      if (corrente !== quella) return corrente;
       daFocalizzare.current = corrente;
       return null;
     });
@@ -53,6 +75,9 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
           <th scope="col" className="w-48 py-2 pr-3 font-medium">
             Categoria
           </th>
+          <th scope="col" className="w-36 py-2 pr-3 font-medium">
+            Conto
+          </th>
           <th scope="col" className="py-2 pr-3 font-medium">
             Descrizione
           </th>
@@ -67,30 +92,76 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
       <tbody>
         {movimenti.map((m) => {
           const categoria = perId.get(m.categoriaId);
-          if (attiva?.id === m.id && attiva.azione === "modifica") {
+          const conto = m.contoId === null ? undefined : contiPerId.get(m.contoId);
+          const attivaQui = attiva?.id === m.id ? attiva : null;
+          if (attivaQui?.azione === "modifica") {
             return (
               <RigaModificaMovimento
                 key={m.id}
                 movimento={m}
                 categorie={categorie}
+                conti={conti}
                 colonne={COLONNE}
-                onChiudi={() => chiudi(m.id)}
+                onChiudi={() => chiudi(attivaQui)}
               />
             );
           }
+
+          /** Props di una cella che si modifica col doppio clic. */
+          const cella = (campo: CampoMovimento) => {
+            const inModifica = attivaQui?.azione === "cella" && attivaQui.campo === campo;
+            return {
+              editor: inModifica ? (
+                <CellaInModifica
+                  movimento={m}
+                  campo={campo}
+                  categorie={categorie}
+                  conti={conti}
+                  onChiudi={() => chiudi(attivaQui)}
+                />
+              ) : null,
+              onApri: () => setAttiva({ id: m.id, azione: "cella", campo }),
+            };
+          };
+
           return (
-            <tr key={m.id} className="border-b last:border-b-0">
-              <td className="py-2 pr-3 tabular-nums">{formattaData(m.data)}</td>
-              <td className="py-2 pr-3">
+            <tr
+              key={m.id}
+              data-evidenziato={evidenziato === m.id || undefined}
+              onAnimationEnd={evidenziato === m.id ? fineEvidenza : undefined}
+              className="border-b transition-colors last:border-b-0 hover:bg-muted/40 data-evidenziato:animate-[evidenzia-riga_1.6s_ease-out]"
+            >
+              <CellaModificabile {...cella("data")} className="py-2 pr-3 tabular-nums">
+                {formattaData(m.data)}
+              </CellaModificabile>
+              <CellaModificabile {...cella("categoria")} className="py-2 pr-3">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate">{categoria?.nome ?? "—"}</span>
                   {categoria?.archiviata && <Badge variant="secondary">Archiviata</Badge>}
                 </span>
-              </td>
-              <td className="truncate py-2 pr-3" title={m.descrizione ?? undefined}>
+              </CellaModificabile>
+              <CellaModificabile {...cella("conto")} className="py-2 pr-3">
+                {conto ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate" title={conto.nome}>
+                      {conto.nome}
+                    </span>
+                    {conto.archiviato && <Badge variant="secondary">Archiviato</Badge>}
+                  </span>
+                ) : (
+                  // Vuota a vista; chi usa uno screen reader sente «Nessun conto».
+                  <span className="sr-only">Nessun conto</span>
+                )}
+              </CellaModificabile>
+              <CellaModificabile
+                {...cella("descrizione")}
+                className="truncate py-2 pr-3"
+                title={m.descrizione ?? undefined}
+              >
                 {m.descrizione ?? <span className="text-muted-foreground">—</span>}
-              </td>
-              <td
+              </CellaModificabile>
+              <CellaModificabile
+                {...cella("importo")}
                 className={cn(
                   "py-2 text-right font-medium whitespace-nowrap tabular-nums",
                   m.tipo === "entrata" ? "text-entrata" : "text-uscita",
@@ -98,14 +169,14 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
               >
                 <span className="sr-only">{m.tipo === "entrata" ? "Entrata " : "Uscita "}</span>
                 {formattaImportoConSegno(m.importo, m.tipo)}
-              </td>
+              </CellaModificabile>
               <td className="py-1 pl-3">
                 <AzioniMovimento
                   movimento={m}
-                  inConferma={attiva?.id === m.id && attiva.azione === "elimina"}
+                  inConferma={attivaQui?.azione === "elimina"}
                   onModifica={() => setAttiva({ id: m.id, azione: "modifica" })}
                   onChiediConferma={() => setAttiva({ id: m.id, azione: "elimina" })}
-                  onAnnullaConferma={() => chiudi(m.id)}
+                  onAnnullaConferma={() => attivaQui && chiudi(attivaQui)}
                   refPulsante={(azione, el) => {
                     const chiave = `${m.id}-${azione}`;
                     if (el) pulsanti.current.set(chiave, el);
@@ -118,5 +189,40 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
         })}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * Cella che col doppio clic diventa un campo (`editor`). Solo puntatore: da
+ * tastiera c'è «Modifica» sulla riga. Il doppio clic non seleziona il testo.
+ */
+function CellaModificabile({
+  editor,
+  onApri,
+  className,
+  title = AIUTO_CELLA,
+  children,
+}: {
+  editor: ReactNode;
+  onApri: () => void;
+  className: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  if (editor) {
+    // `py-1` + controllo alto 28px: la riga resta alta uguale.
+    return <td className={cn(className, "overflow-visible py-1 text-foreground")}>{editor}</td>;
+  }
+  return (
+    <td
+      className={cn(className, "cursor-default")}
+      title={title}
+      onMouseDown={(e: MouseEvent) => {
+        if (e.detail > 1) e.preventDefault();
+      }}
+      onDoubleClick={onApri}
+    >
+      {children}
+    </td>
   );
 }

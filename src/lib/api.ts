@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { ErroreApp } from "@/bindings/ErroreApp";
 import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
@@ -47,6 +48,19 @@ export const api = {
   rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
   archiviaCategoria: (id: number) => comando<Categoria>("archivia_categoria", { id }),
   riattivaCategoria: (id: number) => comando<Categoria>("riattiva_categoria", { id }),
+  // Conti
+  /** Tutti i Conti: prima gli attivi, poi gli archiviati, ognuno in ordine alfabetico. */
+  elencaConti: () => comando<Conto[]>("elenca_conti"),
+  creaConto: (nome: string) => comando<Conto>("crea_conto", { nome }),
+  rinominaConto: (id: number, nome: string) => comando<Conto>("rinomina_conto", { id, nome }),
+  archiviaConto: (id: number) => comando<Conto>("archivia_conto", { id }),
+  riattivaConto: (id: number) => comando<Conto>("riattiva_conto", { id }),
+  eliminaConto: (id: number) => comando<Conto>("elimina_conto", { id }),
+  /** «Annulla» dopo `eliminaConto`: ricrea il Conto com'era, con lo stesso id (un'unica operazione di `core`). */
+  annullaEliminazioneConto: (eliminato: Conto) => comando<Conto>("annulla_eliminazione_conto", { eliminato }),
+  /** Sposta i Movimenti dal Conto `da` al Conto `a` (`null`: «Nessun conto»); restituisce quanti. */
+  riassegnaMovimentiConto: ({ da, a }: { da: Conto["id"]; a: Conto["id"] | null }) =>
+    comando<number>("riassegna_movimenti_conto", { da, a }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

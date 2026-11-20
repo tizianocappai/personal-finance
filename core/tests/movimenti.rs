@@ -21,6 +21,7 @@ fn nuovo(finanze: &Finanze, data: &str, nome_categoria: &str, importo: &str) -> 
         data: data.into(),
         tipo: categoria.tipo,
         categoria_id: categoria.id,
+        conto_id: None,
         importo: importo.into(),
         descrizione: None,
     }

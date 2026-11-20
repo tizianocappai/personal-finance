@@ -142,8 +142,8 @@ fn valida_nome<'a>(
         .optional()?;
     match omonima {
         None => Ok(nome),
-        Some((nome, false)) => Err(Errore::NomeDuplicato { tipo, nome }),
-        Some((nome, true)) => Err(Errore::NomeDuplicatoArchiviata { tipo, nome }),
+        Some((nome, false)) => Err(Errore::NomeCategoriaDuplicato { tipo, nome }),
+        Some((nome, true)) => Err(Errore::NomeCategoriaDuplicatoArchiviata { tipo, nome }),
     }
 }
 

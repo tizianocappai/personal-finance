@@ -1,6 +1,6 @@
 use pf_core::{
-    Categoria, CodiceErrore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
-    Tipo, TotaliMovimenti,
+    Categoria, CodiceErrore, FiltroCategorie, FiltroConto, FiltroMovimenti, Finanze, Movimento,
+    NuovoMovimento, Tipo, TotaliMovimenti,
 };
 
 fn finanze() -> Finanze {
@@ -16,14 +16,26 @@ fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
         .expect("categoria predefinita")
 }
 
-/// Registra un Movimento nella Categoria predefinita indicata.
+/// Registra un Movimento nella Categoria predefinita indicata, senza Conto.
 fn registra(finanze: &mut Finanze, data: &str, nome_categoria: &str, importo: &str) -> Movimento {
+    registra_su(finanze, data, nome_categoria, None, importo)
+}
+
+/// Registra un Movimento nella Categoria predefinita e nel Conto indicati.
+fn registra_su(
+    finanze: &mut Finanze,
+    data: &str,
+    nome_categoria: &str,
+    conto_id: Option<i64>,
+    importo: &str,
+) -> Movimento {
     let categoria = categoria(finanze, nome_categoria);
     finanze
         .crea_movimento(NuovoMovimento {
             data: data.into(),
             tipo: categoria.tipo,
             categoria_id: categoria.id,
+            conto_id,
             importo: importo.into(),
             descrizione: None,
         })
@@ -36,6 +48,7 @@ fn anno(anno: i32) -> FiltroMovimenti {
         mese: None,
         tipo: None,
         categoria_id: None,
+        conto: None,
     }
 }
 
@@ -159,6 +172,7 @@ fn i_filtri_si_combinano() {
         mese: Some(3),
         tipo: Some(Tipo::Uscita),
         categoria_id: Some(spesa),
+        conto: None,
     };
     assert_eq!(filtrati(&finanze, &filtro), [cercato]);
 
@@ -288,4 +302,141 @@ fn un_mese_fuori_da_1_12_e_un_errore() {
         let errore = finanze.totali_movimenti(&filtro).unwrap_err();
         assert_eq!(errore.codice(), CodiceErrore::MeseNonValido);
     }
+}
+
+fn conto(finanze: &mut Finanze, nome: &str) -> i64 {
+    finanze.crea_conto(nome).expect("creazione conto").id
+}
+
+#[test]
+fn il_filtro_per_conto_tiene_solo_i_movimenti_di_quel_conto() {
+    let mut finanze = finanze();
+    let corrente = conto(&mut finanze, "Conto corrente");
+    let contanti = conto(&mut finanze, "Contanti");
+    let stipendio = registra_su(
+        &mut finanze,
+        "2026-03-01",
+        "Stipendio",
+        Some(corrente),
+        "100",
+    );
+    registra_su(&mut finanze, "2026-03-02", "Spesa", Some(contanti), "10");
+    registra(&mut finanze, "2026-03-03", "Spesa", "20");
+    let spesa = registra_su(&mut finanze, "2026-02-01", "Spesa", Some(corrente), "30");
+
+    let filtro = FiltroMovimenti {
+        conto: Some(FiltroConto::Conto { id: corrente }),
+        ..anno(2026)
+    };
+
+    assert_eq!(filtrati(&finanze, &filtro), [stipendio, spesa]);
+}
+
+#[test]
+fn il_filtro_senza_conto_tiene_solo_i_movimenti_senza_conto() {
+    let mut finanze = finanze();
+    let corrente = conto(&mut finanze, "Conto corrente");
+    registra_su(
+        &mut finanze,
+        "2026-03-01",
+        "Stipendio",
+        Some(corrente),
+        "100",
+    );
+    let spesa = registra(&mut finanze, "2026-03-02", "Spesa", "10");
+    let rimborso = registra(&mut finanze, "2026-01-05", "Rimborsi", "5");
+
+    let filtro = FiltroMovimenti {
+        conto: Some(FiltroConto::SenzaConto),
+        ..anno(2026)
+    };
+
+    assert_eq!(filtrati(&finanze, &filtro), [spesa, rimborso]);
+}
+
+#[test]
+fn il_filtro_per_conto_si_combina_con_tipo_e_categoria() {
+    let mut finanze = finanze();
+    let corrente = conto(&mut finanze, "Conto corrente");
+    let cercato = registra_su(&mut finanze, "2026-03-02", "Spesa", Some(corrente), "10");
+    registra_su(&mut finanze, "2026-03-03", "Casa", Some(corrente), "50"); // altra Categoria
+    registra_su(
+        &mut finanze,
+        "2026-03-04",
+        "Stipendio",
+        Some(corrente),
+        "100",
+    ); // altro Tipo
+    registra(&mut finanze, "2026-03-05", "Spesa", "20"); // senza Conto
+    let senza = registra(&mut finanze, "2026-03-06", "Stipendio", "7");
+    let spesa = categoria(&finanze, "Spesa").id;
+
+    let per_conto = FiltroMovimenti {
+        tipo: Some(Tipo::Uscita),
+        categoria_id: Some(spesa),
+        conto: Some(FiltroConto::Conto { id: corrente }),
+        ..anno(2026)
+    };
+    assert_eq!(filtrati(&finanze, &per_conto), [cercato]);
+
+    let entrate_senza_conto = FiltroMovimenti {
+        tipo: Some(Tipo::Entrata),
+        conto: Some(FiltroConto::SenzaConto),
+        ..anno(2026)
+    };
+    assert_eq!(filtrati(&finanze, &entrate_senza_conto), [senza]);
+}
+
+#[test]
+fn i_totali_seguono_il_filtro_per_conto_e_senza_conto() {
+    let mut finanze = finanze();
+    let corrente = conto(&mut finanze, "Conto corrente");
+    registra_su(
+        &mut finanze,
+        "2026-03-01",
+        "Stipendio",
+        Some(corrente),
+        "2000",
+    );
+    registra_su(&mut finanze, "2026-03-02", "Spesa", Some(corrente), "30,50");
+    registra_su(&mut finanze, "2026-03-03", "Casa", Some(corrente), "700");
+    registra(&mut finanze, "2026-03-04", "Spesa", "12,34");
+    registra(&mut finanze, "2026-03-05", "Rimborsi", "5");
+
+    let del_conto = totali(
+        &finanze,
+        &FiltroMovimenti {
+            conto: Some(FiltroConto::Conto { id: corrente }),
+            ..anno(2026)
+        },
+    );
+    assert_eq!(del_conto.movimenti, 3);
+    assert_eq!(del_conto.entrate.centesimi(), 200_000);
+    assert_eq!(del_conto.uscite.centesimi(), 73_050);
+    assert_eq!(del_conto.saldo, 126_950);
+
+    let senza_conto = totali(
+        &finanze,
+        &FiltroMovimenti {
+            conto: Some(FiltroConto::SenzaConto),
+            ..anno(2026)
+        },
+    );
+    assert_eq!(senza_conto.movimenti, 2);
+    assert_eq!(senza_conto.entrate.centesimi(), 500);
+    assert_eq!(senza_conto.uscite.centesimi(), 1_234);
+    assert_eq!(senza_conto.saldo, -734);
+
+    let uscite_spesa_del_conto = totali(
+        &finanze,
+        &FiltroMovimenti {
+            tipo: Some(Tipo::Uscita),
+            categoria_id: Some(categoria(&finanze, "Spesa").id),
+            conto: Some(FiltroConto::Conto { id: corrente }),
+            ..anno(2026)
+        },
+    );
+    assert_eq!(uscite_spesa_del_conto.movimenti, 1);
+    assert_eq!(uscite_spesa_del_conto.uscite.centesimi(), 3_050);
+    assert_eq!(uscite_spesa_del_conto.saldo, -3_050);
 }

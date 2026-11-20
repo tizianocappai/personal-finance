@@ -6,6 +6,7 @@
 
 mod backup;
 mod categoria;
+mod conto;
 mod errore;
 mod importo;
 mod movimento;
@@ -17,10 +18,11 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 pub use categoria::{Categoria, FiltroCategorie, Tipo};
+pub use conto::Conto;
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
-pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
-pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria};
+pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
+pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -104,7 +106,7 @@ impl Finanze {
     /// «Annulla» dopo [`Finanze::elimina_categoria`]: ricrea, in un'unica
     /// transazione, una Categoria con nome, Tipo e archiviazione di `eliminata`.
     /// Era senza Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo
-    /// il nome è stato preso: [`Errore::NomeDuplicato`] e nulla viene creato.
+    /// il nome è stato preso: [`Errore::NomeCategoriaDuplicato`] e nulla viene creato.
     pub fn annulla_eliminazione_categoria(
         &mut self,
         eliminata: &Categoria,
@@ -117,6 +119,60 @@ impl Finanze {
     /// può essere archiviata). Restituisce quanti Movimenti sono stati spostati.
     pub fn riassegna_movimenti(&mut self, da: i64, a: i64) -> Result<u32, Errore> {
         categoria::riassegna_movimenti(self.conn_mut()?, da, a)
+    }
+
+    /// Tutti i Conti, archiviati compresi: prima gli attivi, poi gli
+    /// archiviati, ognuno in ordine alfabetico. Nessun Conto è predefinito.
+    pub fn elenca_conti(&self) -> Result<Vec<Conto>, Errore> {
+        conto::elenca(self.conn()?)
+    }
+
+    /// Crea un Conto attivo. Il nome perde gli spazi ai bordi ed è unico
+    /// senza distinguere maiuscole e spazi ([`Errore::NomeContoDuplicato`]).
+    pub fn crea_conto(&mut self, nome: &str) -> Result<Conto, Errore> {
+        conto::crea(self.conn_mut()?, nome)
+    }
+
+    /// Cambia il nome di un Conto (stesse regole della creazione). I Movimenti
+    /// che lo usano mostrano subito il nuovo nome.
+    pub fn rinomina_conto(&mut self, id: i64, nome: &str) -> Result<Conto, Errore> {
+        conto::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Archivia un Conto: non si può più scegliere per nuovi Movimenti, ma
+    /// resta su quelli esistenti. Archiviarlo di nuovo non fa nulla.
+    pub fn archivia_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::imposta_archiviato(self.conn()?, id, true)
+    }
+
+    /// Riattiva un Conto archiviato (lo riporta in uso). Riattivarne uno
+    /// attivo non fa nulla.
+    pub fn riattiva_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::imposta_archiviato(self.conn()?, id, false)
+    }
+
+    /// Elimina definitivamente un Conto senza Movimenti e lo restituisce
+    /// com'era. Se ha Movimenti: [`Errore::ContoInUso`] (archivialo o
+    /// riassegnali prima).
+    pub fn elimina_conto(&mut self, id: i64) -> Result<Conto, Errore> {
+        conto::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_conto`]: ricrea, in un'unica
+    /// transazione, il Conto `eliminato` con nome, archiviazione e lo stesso id
+    /// (uno nuovo solo se nel frattempo un altro Conto l'ha preso). Era senza
+    /// Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo il nome
+    /// è stato preso: [`Errore::NomeContoDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_conto(&mut self, eliminato: &Conto) -> Result<Conto, Errore> {
+        conto::annulla_eliminazione(self.conn_mut()?, eliminato)
+    }
+
+    /// Sposta tutti i Movimenti del Conto `da` sul Conto `a`, o su «Nessun
+    /// conto» se `a` è `None`, in un'unica transazione: `a` dev'essere attivo e
+    /// diverso da `da` (`da` può essere archiviato). Restituisce quanti
+    /// Movimenti sono stati spostati.
+    pub fn riassegna_movimenti_conto(&mut self, da: i64, a: Option<i64>) -> Result<u32, Errore> {
+        conto::riassegna_movimenti(self.conn_mut()?, da, a)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.
@@ -178,8 +234,8 @@ impl Finanze {
     }
 
     /// Esporta un Backup: scrive in `destinazione` una copia consistente di
-    /// tutti i dati (Movimenti e Categorie, comprese le archiviate, con i loro
-    /// id). Il file dei dati dell'app e la sua copia pre-import non sono una
+    /// tutti i dati (Movimenti, Categorie e Conti, archiviati compresi, con i
+    /// loro id). Il file dei dati dell'app e la sua copia pre-import non sono una
     /// destinazione valida ([`Errore::BackupSuiDatiDellApp`]).
     pub fn esporta_backup(&self, destinazione: impl AsRef<Path>) -> Result<(), Errore> {
         backup::esporta(self.conn()?, self.file.as_deref(), destinazione.as_ref())

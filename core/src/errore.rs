@@ -17,12 +17,22 @@ pub enum Errore {
     NomeVuoto,
 
     #[error("Esiste già una categoria di {tipo} chiamata «{nome}».")]
-    NomeDuplicato { tipo: Tipo, nome: String },
+    NomeCategoriaDuplicato { tipo: Tipo, nome: String },
 
     #[error(
         "Esiste già una categoria di {tipo} chiamata «{nome}», archiviata: riattivala invece di ricrearla."
     )]
-    NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
+    NomeCategoriaDuplicatoArchiviata { tipo: Tipo, nome: String },
+
+    // Conto
+    #[error("Conto non trovato.")]
+    ContoNonTrovato,
+    #[error("Esiste già un conto chiamato «{nome}».")]
+    NomeContoDuplicato { nome: String },
+    #[error("Esiste già un conto chiamato «{nome}», archiviato: riattivalo invece di ricrearlo.")]
+    NomeContoDuplicatoArchiviato { nome: String },
+    #[error("Conto archiviato: scegline uno attivo.")]
+    ContoArchiviato,
 
     // Movimento
     #[error("Movimento non trovato.")]
@@ -61,6 +71,17 @@ pub enum Errore {
     )]
     CategoriaInUso { nome: String, movimenti: u32 },
 
+    // Eliminazione di Conto
+    #[error(
+        "«{nome}» ha {}: archivialo per non usarlo più, oppure riassegna prima i movimenti.",
+        conteggio_movimenti(*movimenti)
+    )]
+    ContoInUso { nome: String, movimenti: u32 },
+
+    // Riassegnazione di Conto
+    #[error("Scegli un conto diverso da quello di partenza.")]
+    RiassegnazioneVersoStessoConto,
+
     // Backup
     #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
     BackupNonSalvato,
@@ -97,8 +118,13 @@ pub enum CodiceErrore {
     Database,
     CategoriaNonTrovata,
     NomeVuoto,
-    NomeDuplicato,
-    NomeDuplicatoArchiviata,
+    NomeCategoriaDuplicato,
+    NomeCategoriaDuplicatoArchiviata,
+    // Conto
+    ContoNonTrovato,
+    NomeContoDuplicato,
+    NomeContoDuplicatoArchiviato,
+    ContoArchiviato,
     // Movimento
     MovimentoNonTrovato,
     DataNonValida,
@@ -116,6 +142,10 @@ pub enum CodiceErrore {
     MeseNonValido,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
+    // Eliminazione di Conto
+    ContoInUso,
+    // Riassegnazione di Conto
+    RiassegnazioneVersoStessoConto,
     // Backup
     BackupNonSalvato,
     BackupSuiDatiDellApp,
@@ -141,8 +171,17 @@ impl Errore {
             Errore::Database(_) => CodiceErrore::Database,
             Errore::CategoriaNonTrovata => CodiceErrore::CategoriaNonTrovata,
             Errore::NomeVuoto => CodiceErrore::NomeVuoto,
-            Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
-            Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
+            Errore::NomeCategoriaDuplicato { .. } => CodiceErrore::NomeCategoriaDuplicato,
+            Errore::NomeCategoriaDuplicatoArchiviata { .. } => {
+                CodiceErrore::NomeCategoriaDuplicatoArchiviata
+            }
+            // Conto
+            Errore::ContoNonTrovato => CodiceErrore::ContoNonTrovato,
+            Errore::NomeContoDuplicato { .. } => CodiceErrore::NomeContoDuplicato,
+            Errore::NomeContoDuplicatoArchiviato { .. } => {
+                CodiceErrore::NomeContoDuplicatoArchiviato
+            }
+            Errore::ContoArchiviato => CodiceErrore::ContoArchiviato,
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
             Errore::DataNonValida => CodiceErrore::DataNonValida,
@@ -160,6 +199,10 @@ impl Errore {
             Errore::MeseNonValido => CodiceErrore::MeseNonValido,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
+            // Eliminazione di Conto
+            Errore::ContoInUso { .. } => CodiceErrore::ContoInUso,
+            // Riassegnazione di Conto
+            Errore::RiassegnazioneVersoStessoConto => CodiceErrore::RiassegnazioneVersoStessoConto,
             // Backup
             Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
             Errore::BackupSuiDatiDellApp => CodiceErrore::BackupSuiDatiDellApp,

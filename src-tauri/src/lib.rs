@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
+    Categoria, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
     RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -19,12 +19,21 @@ const FILE_DATI: &str = "finanze.sqlite";
 // `EventoMenu` in `src/lib/menuNativo.ts`.
 const MENU_ESPORTA_BACKUP: &str = "menu-esporta-backup";
 const MENU_IMPORTA_BACKUP: &str = "menu-importa-backup";
-const VOCI_MENU: [&str; 2] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP];
+const MENU_IMPOSTAZIONI: &str = "menu-impostazioni";
+const VOCI_MENU: [&str; 3] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP, MENU_IMPOSTAZIONI];
 
 /// Menu di default di Tauri (su macOS tiene Modifica › Copia/Incolla e le
-/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File.
+/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File
+/// e «Impostazioni…» (⌘,).
 fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
+    let impostazioni = MenuItem::with_id(
+        app,
+        MENU_IMPOSTAZIONI,
+        "Impostazioni…",
+        true,
+        Some("CmdOrCtrl+,"),
+    )?;
     let esporta = MenuItem::with_id(
         app,
         MENU_ESPORTA_BACKUP,
@@ -59,10 +68,51 @@ fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &[&esporta, &importa],
         )?)?,
     }
+    aggiungi_impostazioni(app, &menu, &impostazioni)?;
     Ok(menu)
 }
 
-/// Inoltra al frontend i click sulle voci di Backup del menu nativo.
+/// macOS: «Impostazioni…» nel menu dell'app, dopo «Informazioni su…», come
+/// vuole la convenzione del sistema.
+#[cfg(target_os = "macos")]
+fn aggiungi_impostazioni(
+    app: &AppHandle,
+    menu: &Menu<Wry>,
+    impostazioni: &MenuItem<Wry>,
+) -> tauri::Result<()> {
+    match menu
+        .items()?
+        .first()
+        .and_then(|voce| voce.as_submenu().cloned())
+    {
+        // Dopo «Informazioni su…» e il suo separatore; un nuovo separatore la
+        // divide da «Servizi».
+        Some(menu_app) => {
+            menu_app.insert_items(&[impostazioni, &PredefinedMenuItem::separator(app)?], 2)
+        }
+        None => menu.prepend(impostazioni),
+    }
+}
+
+/// Altre piattaforme: «Impostazioni…» nel menu File, dopo le voci di Backup.
+#[cfg(not(target_os = "macos"))]
+fn aggiungi_impostazioni(
+    _app: &AppHandle,
+    menu: &Menu<Wry>,
+    impostazioni: &MenuItem<Wry>,
+) -> tauri::Result<()> {
+    match menu
+        .items()?
+        .into_iter()
+        .filter_map(|voce| voce.as_submenu().cloned())
+        .find(|sottomenu| sottomenu.text().is_ok_and(|testo| testo == "File"))
+    {
+        Some(file) => file.insert(impostazioni, 2),
+        None => menu.append(impostazioni),
+    }
+}
+
+/// Inoltra al frontend i click sulle voci aggiunte al menu nativo.
 fn inoltra_voce_menu(app: &AppHandle, id: &str) {
     if VOCI_MENU.contains(&id) {
         // L'emit fallisce solo se la finestra non c'è più: nulla da avviare.
@@ -116,6 +166,50 @@ fn annulla_eliminazione_categoria(
     eliminata: Categoria,
 ) -> Result<Categoria, Errore> {
     stato.finanze().annulla_eliminazione_categoria(&eliminata)
+}
+
+#[tauri::command]
+fn elenca_conti(stato: State<'_, Stato>) -> Result<Vec<Conto>, Errore> {
+    stato.finanze().elenca_conti()
+}
+
+#[tauri::command]
+fn crea_conto(stato: State<'_, Stato>, nome: String) -> Result<Conto, Errore> {
+    stato.finanze().crea_conto(&nome)
+}
+
+#[tauri::command]
+fn rinomina_conto(stato: State<'_, Stato>, id: i64, nome: String) -> Result<Conto, Errore> {
+    stato.finanze().rinomina_conto(id, &nome)
+}
+
+#[tauri::command]
+fn archivia_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().archivia_conto(id)
+}
+
+#[tauri::command]
+fn riattiva_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().riattiva_conto(id)
+}
+
+#[tauri::command]
+fn elimina_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().elimina_conto(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_conto(stato: State<'_, Stato>, eliminato: Conto) -> Result<Conto, Errore> {
+    stato.finanze().annulla_eliminazione_conto(&eliminato)
+}
+
+#[tauri::command]
+fn riassegna_movimenti_conto(
+    stato: State<'_, Stato>,
+    da: i64,
+    a: Option<i64>,
+) -> Result<u32, Errore> {
+    stato.finanze().riassegna_movimenti_conto(da, a)
 }
 
 #[tauri::command]
@@ -214,6 +308,14 @@ pub fn run() {
             archivia_categoria,
             riattiva_categoria,
             annulla_eliminazione_categoria,
+            elenca_conti,
+            crea_conto,
+            rinomina_conto,
+            archivia_conto,
+            riattiva_conto,
+            elimina_conto,
+            annulla_eliminazione_conto,
+            riassegna_movimenti_conto,
             crea_movimento,
             modifica_movimento,
             elimina_movimento,
