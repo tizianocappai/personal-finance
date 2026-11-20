@@ -60,7 +60,7 @@ export function etichettaDestinazione(d: Destinazione, nomi: NomiRiepilogo): str
         : "Tutti i movimenti";
   const quando = d.mese ? `${MESI[d.mese - 1]} ${d.anno}` : String(d.anno);
   const parti = [cosa, quando];
-  if (d.conto) parti.unshift(etichettaConto(d.conto, [...nomi.conti.values()]));
+  if (d.conto) parti.unshift(etichettaConto(d.conto, (id) => nomi.conti.get(id)));
   return parti.join(" · ");
 }
 

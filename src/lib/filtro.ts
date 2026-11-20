@@ -107,10 +107,10 @@ export function filtriAttivi(filtro: FiltroMovimenti): boolean {
   return filtro.mese !== null || filtro.tipo !== null || filtro.categoriaId !== null || filtro.conto !== null;
 }
 
-/** Nome del Conto filtrato: `Contanti`, `Senza conto`. */
-export function etichettaConto(conto: FiltroConto, conti: Conto[]): string {
+/** Nome del Conto filtrato: `Contanti`, `Senza conto`. `trova` cerca il Conto per id. */
+export function etichettaConto(conto: FiltroConto, trova: (id: number) => Conto | undefined): string {
   if (conto.tipo === "senzaConto") return "Senza conto";
-  return conti.find((c) => c.id === conto.id)?.nome ?? "Conto sconosciuto";
+  return trova(conto.id)?.nome ?? "Conto sconosciuto";
 }
 
 /** `Marzo 2026 · Uscite · Spesa · Contanti` */
@@ -120,7 +120,7 @@ export function etichettaFiltro(filtro: FiltroMovimenti, categorie: Categoria[],
   if (filtro.categoriaId !== null) {
     parti.push(categorie.find((c) => c.id === filtro.categoriaId)?.nome ?? "Categoria sconosciuta");
   }
-  if (filtro.conto !== null) parti.push(etichettaConto(filtro.conto, conti));
+  if (filtro.conto !== null) parti.push(etichettaConto(filtro.conto, (id) => conti.find((c) => c.id === id)));
   return parti.join(" · ");
 }
 
