@@ -192,8 +192,8 @@ impl Finanze {
     }
 
     /// Esporta un Backup: scrive in `destinazione` una copia consistente di
-    /// tutti i dati (Movimenti e Categorie, comprese le archiviate, con i loro
-    /// id). Il file dei dati dell'app e la sua copia pre-import non sono una
+    /// tutti i dati (Movimenti, Categorie e Conti, archiviati compresi, con i
+    /// loro id). Il file dei dati dell'app e la sua copia pre-import non sono una
     /// destinazione valida ([`Errore::BackupSuiDatiDellApp`]).
     pub fn esporta_backup(&self, destinazione: impl AsRef<Path>) -> Result<(), Errore> {
         backup::esporta(self.conn()?, self.file.as_deref(), destinazione.as_ref())

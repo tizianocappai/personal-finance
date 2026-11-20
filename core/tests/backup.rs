@@ -219,6 +219,49 @@ fn importare_un_backup_sostituisce_tutti_i_dati_con_quelli_del_backup_con_gli_st
 }
 
 #[test]
+fn export_e_import_conservano_i_conti_e_il_conto_dei_movimenti() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    let contanti = origine.crea_conto("Contanti").expect("creazione conto");
+    origine
+        .crea_conto("Carta di credito")
+        .expect("creazione conto");
+    let spesa = categoria(&origine, "Spesa");
+    origine
+        .crea_movimento(NuovoMovimento {
+            data: "2026-01-12".into(),
+            tipo: spesa.tipo,
+            categoria_id: spesa.id,
+            conto_id: Some(contanti.id),
+            importo: "45,90".into(),
+            descrizione: None,
+        })
+        .expect("creazione movimento");
+    registra(&mut origine, "2026-01-13", "Casa", "700");
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let mut destinazione = apri(&cartella.path().join("destinazione.sqlite"));
+    destinazione
+        .crea_conto("Conto corrente")
+        .expect("creazione conto");
+
+    destinazione.importa_backup(&backup).expect("import");
+
+    assert_eq!(
+        destinazione.elenca_conti().expect("elenco conti"),
+        origine.elenca_conti().expect("elenco conti")
+    );
+    assert_eq!(dati(&destinazione), dati(&origine));
+    let conti_dei_movimenti: Vec<Option<i64>> = destinazione
+        .elenca_movimenti()
+        .expect("elenco")
+        .iter()
+        .map(|m| m.conto_id)
+        .collect();
+    assert_eq!(conti_dei_movimenti, [None, Some(contanti.id)]);
+}
+
+#[test]
 fn dopo_l_import_si_legge_e_si_scrive_senza_riaprire_e_i_dati_restano_nel_file() {
     let cartella = tempfile::tempdir().expect("cartella temporanea");
     let mut origine = apri(&cartella.path().join("origine.sqlite"));
@@ -363,6 +406,8 @@ fn un_backup_di_una_versione_precedente_viene_importato_e_migrato() {
             "Stipendio 2025-12-01"
         ]
     );
+    assert!(movimenti.iter().all(|m| m.conto_id.is_none()));
+    assert!(finanze.elenca_conti().expect("elenco conti").is_empty());
     assert!(categoria(&finanze, "Palestra").archiviata);
     registra(&mut finanze, "2026-01-02", "Casa", "700");
     // Un Backup esportato dopo la migrazione si importa a sua volta.
