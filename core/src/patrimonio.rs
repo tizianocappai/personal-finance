@@ -149,13 +149,36 @@ pub enum Vista {
 }
 
 impl Vista {
-    /// Il mese di riferimento di ogni periodo della vista, in ordine.
-    fn mesi(self) -> impl Iterator<Item = u32> {
-        let passo = match self {
+    /// Mesi fra due periodi consecutivi della vista: 1 o 3.
+    pub(crate) fn distanza(self) -> u32 {
+        match self {
             Vista::Mese => 1,
             Vista::Trimestre => 3,
-        };
-        (passo..=12).step_by(passo as usize)
+        }
+    }
+
+    /// `mese` è il mese di riferimento di un periodo della vista: ogni mese
+    /// 1–12 in vista Mese, solo 3, 6, 9 e 12 in vista Trimestre.
+    pub(crate) fn chiude_periodo(self, mese: u32) -> bool {
+        (1..=12).contains(&mese) && mese % self.distanza() == 0
+    }
+
+    /// Rifiuta un `mese` che non chiude un periodo della vista:
+    /// [`Errore::MeseNonValido`] in vista Mese,
+    /// [`Errore::MeseNonFineTrimestre`] in vista Trimestre.
+    pub(crate) fn valida_mese(self, mese: u32) -> Result<(), Errore> {
+        if self.chiude_periodo(mese) {
+            return Ok(());
+        }
+        Err(match self {
+            Vista::Mese => Errore::MeseNonValido,
+            Vista::Trimestre => Errore::MeseNonFineTrimestre,
+        })
+    }
+
+    /// Il mese di riferimento di ogni periodo della vista, in ordine.
+    fn mesi(self) -> impl Iterator<Item = u32> {
+        (1..=12).filter(move |&mese| self.chiude_periodo(mese))
     }
 }
 
@@ -196,7 +219,7 @@ pub(crate) fn annuale(
     netti(conn, anno, &mut periodi)?;
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
-    copie_disponibili(conn, anno, corrente, &mut periodi)?;
+    copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
     let recap = recap(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
         anno,
@@ -413,17 +436,17 @@ fn parziali(
     Ok(())
 }
 
-/// Per ogni periodo, se la copia dal periodo precedente (stessa distanza fra
-/// le colonne) riempirebbe almeno una cella: stessa regola di
+/// Per ogni periodo, se la copia dal periodo precedente della vista
+/// riempirebbe almeno una cella: stessa regola di
 /// [`valore::copia_dal_precedente`]. Mai nei periodi futuri: non hanno
 /// ancora un Patrimonio da riportare.
 fn copie_disponibili(
     conn: &Connection,
     anno: i32,
     corrente: MeseCorrente,
+    vista: Vista,
     periodi: &mut [PeriodoPatrimonio],
 ) -> Result<(), Errore> {
-    let distanza = 12 / u32::try_from(periodi.len()).expect("al più 12 periodi");
     let mut stmt = conn.prepare(
         "SELECT EXISTS (
              SELECT 1 FROM valore s JOIN voce_patrimoniale v ON v.id = s.voce_id
@@ -435,7 +458,8 @@ fn copie_disponibili(
         if corrente.precede(anno, periodo.mese) {
             continue;
         }
-        let Some((anno_sorgente, mese_sorgente)) = valore::precedente(anno, periodo.mese, distanza)
+        let Some((anno_sorgente, mese_sorgente)) =
+            valore::precedente(anno, periodo.mese, vista.distanza())
         else {
             continue;
         };

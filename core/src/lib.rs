@@ -339,7 +339,7 @@ impl Finanze {
     /// I Valori copiati sono Valori a tutti gli effetti. Restituisce gli id
     /// delle Voci in cui ha copiato un Valore: tanti quanti i Valori copiati.
     pub fn copia_dal_mese_precedente(&mut self, anno: i32, mese: u32) -> Result<Vec<i64>, Errore> {
-        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, 1)
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, Vista::Mese)
     }
 
     /// «Copia dal trimestre precedente», la stessa azione nella vista
@@ -353,10 +353,7 @@ impl Finanze {
         anno: i32,
         mese: u32,
     ) -> Result<Vec<i64>, Errore> {
-        if !matches!(mese, 3 | 6 | 9 | 12) {
-            return Err(Errore::MeseNonFineTrimestre);
-        }
-        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, 3)
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, Vista::Trimestre)
     }
 
     /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: i

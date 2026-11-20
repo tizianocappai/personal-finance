@@ -3,7 +3,7 @@
 
 use rusqlite::{Connection, params};
 
-use crate::{Errore, Importo, voce_patrimoniale};
+use crate::{Errore, Importo, Vista, voce_patrimoniale};
 
 /// Imposta (crea o sovrascrive) il Valore di una Voce in un mese, in
 /// un'unica transazione. Una Voce chiusa accetta Valori: servono a correggere
@@ -49,9 +49,10 @@ pub(crate) fn cancella(
     Ok(())
 }
 
-/// Copia nel mese di destinazione i Valori del mese `distanza` mesi prima
-/// (1: il mese precedente, dicembre dell'anno prima per gennaio), in
-/// un'unica transazione. Riempie solo le Voci senza Valore nel mese di
+/// Copia nel mese di destinazione, che deve chiudere un periodo della
+/// `vista` ([`Vista::valida_mese`]), i Valori del periodo prima (il mese
+/// precedente, o l'ultimo mese del trimestre precedente; dicembre dell'anno
+/// prima per il primo periodo), in un'unica transazione. Riempie solo le Voci senza Valore nel mese di
 /// destinazione che hanno un Valore nel mese sorgente: non sovrascrive mai.
 /// Esclude le Voci chiuse: copiare ne allungherebbe l'esistenza.
 /// Restituisce gli id delle Voci in cui ha copiato un Valore, uno per Valore
@@ -60,10 +61,10 @@ pub(crate) fn copia_dal_precedente(
     conn: &mut Connection,
     anno: i32,
     mese: u32,
-    distanza: u32,
+    vista: Vista,
 ) -> Result<Vec<i64>, Errore> {
-    valida_mese(mese)?;
-    let Some((anno_sorgente, mese_sorgente)) = precedente(anno, mese, distanza) else {
+    vista.valida_mese(mese)?;
+    let Some((anno_sorgente, mese_sorgente)) = precedente(anno, mese, vista.distanza()) else {
         return Ok(Vec::new());
     };
     let tx = conn.transaction()?;
