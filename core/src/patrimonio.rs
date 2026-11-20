@@ -77,7 +77,7 @@ pub struct PeriodoPatrimonio {
     /// Le Voci che rendono parziale il periodo, nell'ordine della tabella.
     pub voci_mancanti: Vec<VoceMancante>,
     /// «Copia dal mese precedente» riempirebbe almeno una cella: c'è una Voce
-    /// vuota nel periodo con un Valore nel periodo precedente.
+    /// aperta vuota nel periodo con un Valore nel periodo precedente.
     pub copia_disponibile: bool,
 }
 
@@ -363,8 +363,8 @@ fn senza_futuri(anno: i32, corrente: MeseCorrente, periodi: &mut [PeriodoPatrimo
 }
 
 /// Le Voci mancanti di ogni periodo non futuro. Una Voce esiste dal mese del
-/// suo primo Valore (anche di un anno precedente) in poi; senza Valori non
-/// esiste mai.
+/// suo primo Valore (anche di un anno precedente) in poi, se chiusa solo fino
+/// al mese del suo ultimo Valore compreso; senza Valori non esiste mai.
 fn parziali(
     conn: &Connection,
     anno: i32,
@@ -373,10 +373,16 @@ fn parziali(
     periodi: &mut [PeriodoPatrimonio],
 ) -> Result<(), Errore> {
     let mut stmt = conn.prepare(
-        "SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio FROM valore GROUP BY voce_id",
+        "SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio, MAX(anno * 12 + mese - 1) AS fine
+         FROM valore GROUP BY voce_id",
     )?;
-    let inizi: HashMap<i64, i64> = stmt
-        .query_map([], |riga| Ok((riga.get("voce_id")?, riga.get("inizio")?)))?
+    let esistenze: HashMap<i64, (i64, i64)> = stmt
+        .query_map([], |riga| {
+            Ok((
+                riga.get("voce_id")?,
+                (riga.get("inizio")?, riga.get("fine")?),
+            ))
+        })?
         .collect::<Result<_, _>>()?;
 
     let voci = || lati.iter().flat_map(|l| &l.categorie).flat_map(|c| &c.voci);
@@ -388,9 +394,9 @@ fn parziali(
         periodo.voci_mancanti = voci()
             .filter(|v| v.valori[indice].is_none())
             .filter(|v| {
-                inizi
-                    .get(&v.id)
-                    .is_some_and(|&inizio| inizio <= mese_assoluto)
+                esistenze.get(&v.id).is_some_and(|&(inizio, fine)| {
+                    inizio <= mese_assoluto && (!v.chiusa || mese_assoluto <= fine)
+                })
             })
             .map(|v| VoceMancante {
                 id: v.id,
@@ -413,8 +419,8 @@ fn copie_disponibili(
     let distanza = 12 / u32::try_from(periodi.len()).expect("al più 12 periodi");
     let mut stmt = conn.prepare(
         "SELECT EXISTS (
-             SELECT 1 FROM valore s
-             WHERE s.anno = ?3 AND s.mese = ?4
+             SELECT 1 FROM valore s JOIN voce_patrimoniale v ON v.id = s.voce_id
+             WHERE s.anno = ?3 AND s.mese = ?4 AND NOT v.chiusa
                AND NOT EXISTS (SELECT 1 FROM valore d
                                WHERE d.voce_id = s.voce_id AND d.anno = ?1 AND d.mese = ?2))",
     )?;

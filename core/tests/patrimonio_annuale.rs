@@ -358,6 +358,36 @@ fn una_voce_mancante_rende_parziale_anche_un_mese_senza_alcun_valore() {
 }
 
 #[test]
+fn una_voce_chiusa_esiste_solo_fino_al_mese_del_suo_ultimo_valore() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let contanti = crea_voce(&mut finanze, "Contanti", "Liquidità");
+    imposta(&mut finanze, fineco, 1, "1.000");
+    imposta(&mut finanze, fineco, 3, "1.000");
+    for mese in 1..=6 {
+        imposta(&mut finanze, contanti, mese, "100");
+    }
+    finanze.chiudi_voce_patrimoniale(fineco).expect("chiusura");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        parziali(&patrimonio),
+        mancanti(&[
+            (2, &["Conto Fineco"]),
+            (7, &["Contanti"]),
+            (8, &["Contanti"]),
+            (9, &["Contanti"]),
+            (10, &["Contanti"]),
+            (11, &["Contanti"]),
+            (12, &["Contanti"]),
+        ])
+    );
+}
+
+#[test]
 fn i_mesi_futuri_non_hanno_netto_e_non_sono_parziali() {
     let mut finanze = finanze();
     let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");

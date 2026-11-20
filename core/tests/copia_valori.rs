@@ -194,6 +194,36 @@ fn la_copia_di_gennaio_e_disponibile_con_un_valore_a_dicembre_dell_anno_prima() 
     assert_eq!(copie_disponibili(&finanze), attesi);
 }
 
+#[test]
+fn copiare_dal_mese_precedente_non_copia_nelle_voci_chiuse() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF World", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, etf, 2026, 3, "5.000");
+    finanze.chiudi_voce_patrimoniale(etf).expect("chiusura");
+
+    let copiati = finanze.copia_dal_mese_precedente(2026, 4).expect("copia");
+
+    assert_eq!(copiati, vec![conto]);
+    assert_eq!(valore(&finanze, etf, 2026, 4), None);
+}
+
+#[test]
+fn una_voce_chiusa_non_rende_disponibile_la_copia() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF World", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, conto, 2026, 4, "1.000");
+    imposta(&mut finanze, etf, 2026, 3, "5.000");
+    finanze.chiudi_voce_patrimoniale(etf).expect("chiusura");
+
+    let mut attesi = vec![false; 12];
+    attesi[4] = true; // maggio: Conto Fineco vuoto, aprile ha un Valore
+    assert_eq!(copie_disponibili(&finanze), attesi);
+}
+
 // Copia dal trimestre precedente
 
 #[test]
