@@ -448,3 +448,23 @@ fn i_conti_senza_movimenti_nell_anno_non_compaiono() {
 
     assert!(r.conti.is_empty());
 }
+
+#[test]
+fn i_conti_archiviati_compaiono_se_hanno_movimenti_nell_anno() {
+    let mut finanze = finanze();
+    let carta = conto(&mut finanze, "Carta");
+    let vecchia = conto(&mut finanze, "Vecchia carta");
+    registra_su(&mut finanze, "2026-05-01", "Spesa", Some(&carta), "10");
+    finanze.archivia_conto(carta.id).expect("archivia Carta");
+    finanze
+        .archivia_conto(vecchia.id)
+        .expect("archivia Vecchia carta");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        per_conto(&finanze, &r.conti),
+        [("Carta".into(), 0, 1_000, -1_000)],
+        "Vecchia carta, archiviata senza Movimenti, esclusa"
+    );
+}
