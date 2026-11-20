@@ -1,4 +1,4 @@
-use pf_core::{CodiceErrore, Finanze, Importo};
+use pf_core::{CodiceErrore, Finanze, Importo, Vista};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -27,7 +27,9 @@ fn imposta(finanze: &mut Finanze, voce_id: i64, anno: i32, mese: u32, importo: &
 
 /// Il Valore della Voce `id` nel mese indicato, in centesimi.
 fn valore(finanze: &Finanze, id: i64, anno: i32, mese: u32) -> Option<i64> {
-    let patrimonio = finanze.patrimonio_annuale(anno, anno, 12).expect("lettura");
+    let patrimonio = finanze
+        .patrimonio_annuale(anno, anno, 12, Vista::Mese)
+        .expect("lettura");
     let indice = patrimonio
         .periodi
         .iter()
@@ -145,7 +147,7 @@ fn copiare_in_un_mese_fuori_intervallo_e_rifiutato() {
 /// Il flag «copia disponibile» di ogni mese del 2026, da gennaio a dicembre.
 fn copie_disponibili(finanze: &Finanze) -> Vec<bool> {
     finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .periodi
         .iter()
@@ -190,4 +192,73 @@ fn la_copia_di_gennaio_e_disponibile_con_un_valore_a_dicembre_dell_anno_prima() 
     let mut attesi = vec![false; 12];
     attesi[0] = true;
     assert_eq!(copie_disponibili(&finanze), attesi);
+}
+
+// Copia dal trimestre precedente
+
+#[test]
+fn copiare_dal_trimestre_precedente_copia_dall_ultimo_mese_del_trimestre_prima() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF World", "Investimenti");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, etf, 2026, 3, "5.000");
+    imposta(&mut finanze, mutuo, 2026, 5, "90.000");
+    imposta(&mut finanze, etf, 2026, 6, "5.500");
+
+    let copiati = finanze
+        .copia_dal_trimestre_precedente(2026, 6)
+        .expect("copia");
+
+    assert_eq!(copiati, vec![conto]);
+    assert_eq!(valore(&finanze, conto, 2026, 6), Some(100_000));
+    assert_eq!(valore(&finanze, etf, 2026, 6), Some(550_000));
+    assert_eq!(valore(&finanze, mutuo, 2026, 6), None);
+}
+
+#[test]
+fn il_primo_trimestre_copia_da_dicembre_dell_anno_precedente() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, conto, 2025, 12, "2.500");
+
+    let copiati = finanze
+        .copia_dal_trimestre_precedente(2026, 3)
+        .expect("copia");
+
+    assert_eq!(copiati, vec![conto]);
+    assert_eq!(valore(&finanze, conto, 2026, 3), Some(250_000));
+}
+
+#[test]
+fn copiare_dal_trimestre_precedente_fuori_da_un_fine_trimestre_e_rifiutato() {
+    let mut finanze = finanze();
+
+    for mese in [0, 1, 5, 13] {
+        let errore = finanze
+            .copia_dal_trimestre_precedente(2026, mese)
+            .expect_err("mese non di fine trimestre");
+        assert_eq!(errore.codice(), CodiceErrore::MeseNonFineTrimestre);
+    }
+}
+
+#[test]
+fn in_vista_trimestre_la_copia_e_disponibile_dopo_un_valore_di_fine_trimestre() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, conto, 2025, 12, "2.000");
+    imposta(&mut finanze, conto, 2026, 2, "1.000");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, conto, 2026, 6, "1.000");
+
+    let disponibili: Vec<bool> = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Trimestre)
+        .expect("lettura")
+        .periodi
+        .iter()
+        .map(|p| p.copia_disponibile)
+        .collect();
+
+    assert_eq!(disponibili, vec![false, false, true, false]);
 }

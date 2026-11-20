@@ -5,6 +5,7 @@ import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Lato } from "@/bindings/Lato";
 import type { Tipo } from "@/bindings/Tipo";
+import type { Vista } from "@/bindings/Vista";
 
 import { api } from "@/lib/api";
 
@@ -25,8 +26,8 @@ export const chiavi = {
 
 const chiaviPatrimonio = {
   categorie: [...chiavi.patrimonio, "categorie"] as const,
-  annuale: (anno: number, annoCorrente: number, meseCorrente: number) =>
-    [...chiavi.patrimonio, "annuale", anno, annoCorrente, meseCorrente] as const,
+  annuale: (anno: number, annoCorrente: number, meseCorrente: number, vista: Vista) =>
+    [...chiavi.patrimonio, "annuale", anno, annoCorrente, meseCorrente, vista] as const,
   anni: (annoCorrente: number, annoMostrato: number) =>
     [...chiavi.patrimonio, "anni", annoCorrente, annoMostrato] as const,
 };
@@ -283,16 +284,16 @@ export function useAnnullaEliminazioneCategoriaPatrimoniale() {
 // Patrimonio
 
 /**
- * Il modello della pagina Patrimonio per l'anno (unica fonte della tabella).
- * Il mese corrente della data locale separa i mesi futuri (senza netto né «parziale»).
+ * Il modello della pagina Patrimonio per l'anno nella `vista` (unica fonte della tabella).
+ * Il mese corrente della data locale separa i periodi futuri (senza netto né «parziale»).
  */
-export function usePatrimonioAnnuale(anno: number) {
+export function usePatrimonioAnnuale(anno: number, vista: Vista) {
   const oggi = new Date();
   const annoCorrente = oggi.getFullYear();
   const meseCorrente = oggi.getMonth() + 1;
   return useQuery({
-    queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente),
-    queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente),
+    queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente, vista),
+    queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente, vista),
     placeholderData: keepPreviousData,
   });
 }
@@ -335,6 +336,17 @@ export function useSalvaValore() {
 export function useCopiaDalMesePrecedente() {
   return useMutation({
     mutationFn: ({ anno, mese }: { anno: number; mese: number }) => api.copiaDalMesePrecedente(anno, mese),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/**
+ * «Copia dal trimestre precedente» (vista Trimestre; `mese` = ultimo mese del trimestre):
+ * restituisce gli id delle Voci copiate. Invalida solo il Patrimonio.
+ */
+export function useCopiaDalTrimestrePrecedente() {
+  return useMutation({
+    mutationFn: ({ anno, mese }: { anno: number; mese: number }) => api.copiaDalTrimestrePrecedente(anno, mese),
     onSuccess: invalidaPatrimonio,
   });
 }

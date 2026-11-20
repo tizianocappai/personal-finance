@@ -29,7 +29,7 @@ pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
     CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
-    RecapPatrimonio, VoceMancante, VocePatrimonioAnnuale,
+    RecapPatrimonio, Vista, VoceMancante, VocePatrimonioAnnuale,
 };
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
 pub use voce_patrimoniale::VocePatrimoniale;
@@ -342,8 +342,26 @@ impl Finanze {
         valore::copia_dal_precedente(self.conn_mut()?, anno, mese, 1)
     }
 
-    /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: 12
-    /// periodi mensili e, per lato (prima le Attività), le Categorie
+    /// «Copia dal trimestre precedente», la stessa azione nella vista
+    /// Trimestre: `mese` è l'ultimo mese del trimestre di destinazione (3, 6,
+    /// 9 o 12, altrimenti [`Errore::MeseNonFineTrimestre`]) e la sorgente è
+    /// l'ultimo mese del trimestre prima (dicembre dell'anno precedente per
+    /// il primo trimestre). Stesse regole di
+    /// [`Finanze::copia_dal_mese_precedente`].
+    pub fn copia_dal_trimestre_precedente(
+        &mut self,
+        anno: i32,
+        mese: u32,
+    ) -> Result<Vec<i64>, Errore> {
+        if !matches!(mese, 3 | 6 | 9 | 12) {
+            return Err(Errore::MeseNonFineTrimestre);
+        }
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, 3)
+    }
+
+    /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: i
+    /// periodi della `vista` (12 mesi, oppure 4 trimestri ciascuno con i
+    /// Valori del suo ultimo mese) e, per lato (prima le Attività), le Categorie
     /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine
     /// alfabetico. Una Voce è mostrata se è aperta o se ha Valori nell'anno.
     /// Per ogni periodo: il Valore di ogni Voce, il subtotale di ogni
@@ -365,12 +383,13 @@ impl Finanze {
         anno: i32,
         anno_corrente: i32,
         mese_corrente: u32,
+        vista: Vista,
     ) -> Result<PatrimonioAnnuale, Errore> {
         let corrente = patrimonio::MeseCorrente {
             anno: anno_corrente,
             mese: mese_corrente,
         };
-        patrimonio::annuale(self.conn()?, anno, corrente)
+        patrimonio::annuale(self.conn()?, anno, corrente, vista)
     }
 
     /// Gli anni da offrire nella scelta Anno del Patrimonio: quelli con

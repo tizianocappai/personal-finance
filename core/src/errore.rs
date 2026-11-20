@@ -115,6 +115,8 @@ pub enum Errore {
     // Filtri e Valori
     #[error("Il mese va da 1 a 12.")]
     MeseNonValido,
+    #[error("Un trimestre finisce a marzo, giugno, settembre o dicembre.")]
+    MeseNonFineTrimestre,
 
     // Eliminazione e riassegnazione di Categoria
     #[error(
@@ -225,6 +227,7 @@ pub enum CodiceErrore {
     DescrizioneTroppoLunga,
     // Filtri
     MeseNonValido,
+    MeseNonFineTrimestre,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
     // Eliminazione di Conto
@@ -314,6 +317,7 @@ impl Errore {
             Errore::DescrizioneTroppoLunga { .. } => CodiceErrore::DescrizioneTroppoLunga,
             // Filtri
             Errore::MeseNonValido => CodiceErrore::MeseNonValido,
+            Errore::MeseNonFineTrimestre => CodiceErrore::MeseNonFineTrimestre,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
             // Eliminazione di Conto

@@ -9,7 +9,7 @@ import type { RecapPatrimonio } from "./RecapPatrimonio";
  */
 export type PatrimonioAnnuale = { anno: number, 
 /**
- * Le colonne della tabella: 12 mesi, da gennaio a dicembre.
+ * Le colonne della tabella: 12 mesi o 4 trimestri, secondo la [`Vista`].
  */
 periodi: Array<PeriodoPatrimonio>, 
 /**

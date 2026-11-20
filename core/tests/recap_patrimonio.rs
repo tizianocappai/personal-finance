@@ -1,7 +1,7 @@
 //! Recap del Patrimonio annuale: i riquadri Attività, Passività e Patrimonio
 //! netto sopra la tabella.
 
-use pf_core::{Finanze, Importo};
+use pf_core::{Finanze, Importo, Vista};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -33,7 +33,9 @@ fn un_anno_senza_valori_non_ha_recap() {
     let mut finanze = finanze();
     crea_voce(&mut finanze, "Conto corrente", "Liquidità");
 
-    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
 
     assert_eq!(patrimonio.recap, None);
 }
@@ -50,7 +52,7 @@ fn il_recap_si_riferisce_all_ultimo_periodo_non_futuro_con_almeno_un_valore() {
     imposta(&mut finanze, conto, 2026, 12, "99.999");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 10)
+        .patrimonio_annuale(2026, 2026, 10, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -72,7 +74,7 @@ fn il_recap_di_un_periodo_con_una_voce_mancante_e_parziale() {
     imposta(&mut finanze, conto, 2026, 2, "1.100");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -98,7 +100,7 @@ fn il_recap_confronta_il_netto_con_dicembre_dell_anno_precedente() {
     imposta(&mut finanze, mutuo, 2026, 6, "9.000");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -117,7 +119,7 @@ fn la_variazione_percentuale_si_arrotonda_al_decimo_di_punto_rispetto_al_valore_
     imposta(&mut finanze, prestito, 2026, 1, "2");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -137,7 +139,7 @@ fn senza_netto_a_dicembre_dell_anno_precedente_la_variazione_e_assente() {
     imposta(&mut finanze, conto, 2026, 3, "2.000");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -155,7 +157,7 @@ fn con_netto_di_partenza_zero_la_variazione_percentuale_e_assente() {
     imposta(&mut finanze, conto, 2026, 3, "2.000");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 12)
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");
@@ -177,7 +179,7 @@ fn la_serie_del_netto_segue_i_periodi_vuota_nei_periodi_senza_netto() {
     imposta(&mut finanze, conto, 2026, 4, "400");
 
     let recap = finanze
-        .patrimonio_annuale(2026, 2026, 3)
+        .patrimonio_annuale(2026, 2026, 3, Vista::Mese)
         .expect("lettura")
         .recap
         .expect("recap presente");

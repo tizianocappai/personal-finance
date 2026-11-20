@@ -1,25 +1,29 @@
 import { useMemo, useState } from "react";
 
 import { RiquadriPatrimonio } from "@/components/patrimonio/RiquadriPatrimonio";
+import { SceltaVista } from "@/components/patrimonio/SceltaVista";
 import { type AggiuntaAperta, TabellaPatrimonio } from "@/components/patrimonio/TabellaPatrimonio";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
 import { Button } from "@/components/ui/button";
-import { useAnnoPatrimonio } from "@/lib/patrimonio";
+import { useAnnoPatrimonio, useVistaPatrimonio } from "@/lib/patrimonio";
 import { useAnniDisponibiliPatrimonio, useCategoriePatrimoniali, usePatrimonioAnnuale } from "@/lib/query";
 
 /** Pagina «Patrimonio personale»: Voci patrimoniali dell'anno per lato e Categoria. */
 export function PaginaPatrimonio() {
   const [anno, impostaAnno] = useAnnoPatrimonio();
   const anniDisponibili = useAnniDisponibiliPatrimonio(anno);
-  const patrimonio = usePatrimonioAnnuale(anno);
+  const [vista, impostaVista] = useVistaPatrimonio();
+  const patrimonio = usePatrimonioAnnuale(anno, vista);
   const categorie = useCategoriePatrimoniali();
   // Un solo «+ Aggiungi voce» aperto alla volta.
   const [aggiunta, setAggiunta] = useState<AggiuntaAperta>(null);
 
   // `core` li dà dal più recente (con il corrente e `anno`); la scelta li vuole crescenti.
   const anni = useMemo(() => [...(anniDisponibili.data ?? [anno])].reverse(), [anniDisponibili.data, anno]);
-  // Il dato mostrato può essere quello dell'anno precedente mentre arriva il nuovo.
-  const dati = patrimonio.data?.anno === anno ? patrimonio.data : undefined;
+  // Il dato mostrato può essere quello dell'anno (o della vista) precedente mentre arriva il nuovo.
+  const periodiAttesi = vista === "trimestre" ? 4 : 12;
+  const dati =
+    patrimonio.data?.anno === anno && patrimonio.data.periodi.length === periodiAttesi ? patrimonio.data : undefined;
   const senzaVoci = dati?.lati.every((l) => l.categorie.length === 0) ?? false;
 
   return (
@@ -27,6 +31,7 @@ export function PaginaPatrimonio() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">Patrimonio personale</h1>
         <SceltaAnno anno={anno} anni={anni} onCambia={impostaAnno} />
+        <SceltaVista vista={vista} onCambia={impostaVista} />
       </div>
 
       {patrimonio.isError || categorie.isError ? (

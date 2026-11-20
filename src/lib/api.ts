@@ -19,6 +19,7 @@ import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import type { Tipo } from "@/bindings/Tipo";
 import type { VocePatrimoniale } from "@/bindings/VocePatrimoniale";
+import type { Vista } from "@/bindings/Vista";
 
 /** Errore restituito da un comando: porta il codice stabile di `core`. */
 export class ErroreComando extends Error {
@@ -106,9 +107,12 @@ export const api = {
   /** «Copia dal mese precedente» nel mese (1–12): riempie solo le celle vuote; gli id delle Voci copiate. */
   copiaDalMesePrecedente: (anno: number, mese: number) =>
     comando<number[]>("copia_dal_mese_precedente", { anno, mese }),
-  /** Il modello della pagina Patrimonio per l'anno; i mesi dopo `annoCorrente`/`meseCorrente` sono futuri. */
-  patrimonioAnnuale: (anno: number, annoCorrente: number, meseCorrente: number) =>
-    comando<PatrimonioAnnuale>("patrimonio_annuale", { anno, annoCorrente, meseCorrente }),
+  /** «Copia dal trimestre precedente» nell'ultimo mese del trimestre (3, 6, 9, 12); gli id delle Voci copiate. */
+  copiaDalTrimestrePrecedente: (anno: number, mese: number) =>
+    comando<number[]>("copia_dal_trimestre_precedente", { anno, mese }),
+  /** Il modello della pagina Patrimonio per l'anno nella `vista`; i mesi dopo `annoCorrente`/`meseCorrente` sono futuri. */
+  patrimonioAnnuale: (anno: number, annoCorrente: number, meseCorrente: number, vista: Vista) =>
+    comando<PatrimonioAnnuale>("patrimonio_annuale", { anno, annoCorrente, meseCorrente, vista }),
   /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */
   anniDisponibiliPatrimonio: (annoCorrente: number, annoMostrato: number) =>
     comando<number[]>("anni_disponibili_patrimonio", { annoCorrente, annoMostrato }),

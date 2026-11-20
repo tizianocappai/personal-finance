@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{Errore, Importo, Lato, valore};
@@ -18,7 +18,7 @@ use crate::{Errore, Importo, Lato, valore};
 #[ts(export)]
 pub struct PatrimonioAnnuale {
     pub anno: i32,
-    /// Le colonne della tabella: 12 mesi, da gennaio a dicembre.
+    /// Le colonne della tabella: 12 mesi o 4 trimestri, secondo la [`Vista`].
     pub periodi: Vec<PeriodoPatrimonio>,
     /// Sempre entrambi: prima le Attività, poi le Passività.
     pub lati: Vec<LatoPatrimonio>,
@@ -64,6 +64,9 @@ pub struct RecapPatrimonio {
 pub struct PeriodoPatrimonio {
     /// Mese di riferimento, 1–12: quello di cui la colonna mostra i Valori.
     pub mese: u32,
+    /// In vista Trimestre, il numero del trimestre (1–4) di cui `mese` è
+    /// l'ultimo mese; `None` in vista Mese.
+    pub trimestre: Option<u32>,
     /// Patrimonio netto (Attività − Passività) in centesimi, negativo se i
     /// debiti superano i beni; `None` se il periodo non ha alcun Valore o è
     /// futuro.
@@ -129,6 +132,31 @@ pub struct VocePatrimonioAnnuale {
     pub valori: Vec<Option<Importo>>,
 }
 
+/// Come si leggono i Valori nelle colonne: per mese o per trimestre. Il
+/// trimestre è solo una vista sui Valori mensili (ADR 0004): non cambia né
+/// perde alcun Valore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Vista {
+    /// 12 periodi, uno per mese.
+    Mese,
+    /// 4 periodi, ciascuno col Valore dell'ultimo mese del trimestre
+    /// (marzo, giugno, settembre, dicembre).
+    Trimestre,
+}
+
+impl Vista {
+    /// Il mese di riferimento di ogni periodo della vista, in ordine.
+    fn mesi(self) -> impl Iterator<Item = u32> {
+        let passo = match self {
+            Vista::Mese => 1,
+            Vista::Trimestre => 3,
+        };
+        (passo..=12).step_by(passo as usize)
+    }
+}
+
 /// Il mese della data locale: i periodi successivi sono futuri.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MeseCorrente {
@@ -146,10 +174,13 @@ pub(crate) fn annuale(
     conn: &Connection,
     anno: i32,
     corrente: MeseCorrente,
+    vista: Vista,
 ) -> Result<PatrimonioAnnuale, Errore> {
-    let mut periodi: Vec<PeriodoPatrimonio> = (1..=12)
+    let mut periodi: Vec<PeriodoPatrimonio> = vista
+        .mesi()
         .map(|mese| PeriodoPatrimonio {
             mese,
+            trimestre: (vista == Vista::Trimestre).then_some(mese / 3),
             netto: None,
             parziale: false,
             voci_mancanti: Vec::new(),

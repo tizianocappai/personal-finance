@@ -1,4 +1,4 @@
-use pf_core::{CodiceErrore, Finanze, Importo, VocePatrimoniale};
+use pf_core::{CodiceErrore, Finanze, Importo, Vista, VocePatrimoniale};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -20,7 +20,7 @@ fn crea_voce(finanze: &mut Finanze, nome: &str, nome_categoria: &str) -> VocePat
 /// I Valori per periodo della Voce `id` nel Patrimonio dell'anno, in centesimi.
 fn valori(finanze: &Finanze, anno: i32, id: i64) -> Vec<Option<i64>> {
     finanze
-        .patrimonio_annuale(anno, anno, 12)
+        .patrimonio_annuale(anno, anno, 12, Vista::Mese)
         .expect("lettura")
         .lati
         .iter()

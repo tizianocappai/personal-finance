@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard};
 use pf_core::{
     Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
     Importo, Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo,
-    TotaliMovimenti, VocePatrimoniale,
+    TotaliMovimenti, Vista, VocePatrimoniale,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -313,15 +313,25 @@ fn copia_dal_mese_precedente(
 }
 
 #[tauri::command]
+fn copia_dal_trimestre_precedente(
+    stato: State<'_, Stato>,
+    anno: i32,
+    mese: u32,
+) -> Result<Vec<i64>, Errore> {
+    stato.finanze().copia_dal_trimestre_precedente(anno, mese)
+}
+
+#[tauri::command]
 fn patrimonio_annuale(
     stato: State<'_, Stato>,
     anno: i32,
     anno_corrente: i32,
     mese_corrente: u32,
+    vista: Vista,
 ) -> Result<PatrimonioAnnuale, Errore> {
     stato
         .finanze()
-        .patrimonio_annuale(anno, anno_corrente, mese_corrente)
+        .patrimonio_annuale(anno, anno_corrente, mese_corrente, vista)
 }
 
 #[tauri::command]
@@ -505,6 +515,7 @@ pub fn run() {
             imposta_valore,
             cancella_valore,
             copia_dal_mese_precedente,
+            copia_dal_trimestre_precedente,
             patrimonio_annuale,
             anni_disponibili_patrimonio,
             crea_movimento,

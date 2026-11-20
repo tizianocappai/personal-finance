@@ -29,7 +29,8 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
 
   const periodo = periodi.find((p) => p.mese === recap.mese)!;
   const nome = nomePeriodo(periodo);
-  const riferimento = `a ${nome.toLowerCase()} ${anno}`;
+  // «a marzo 2026», ma «al 1° trimestre 2026».
+  const riferimento = `${periodo.trimestre === null ? "a" : "al"} ${nome.toLowerCase()} ${anno}`;
 
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
