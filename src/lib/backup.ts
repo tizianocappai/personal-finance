@@ -1,10 +1,12 @@
 // Flussi UI del Backup, condivisi da tutti gli ingressi (menu «⋯» e, in
 // futuro, menu nativo). Le regole stanno in `core`: qui solo dialog e toast.
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { api, ErroreComando } from "@/lib/api";
 import { oggi } from "@/lib/formato";
+import { queryClient } from "@/lib/query";
 
 const filtroBackup = [{ name: "Backup", extensions: ["sqlite"] }];
 
@@ -18,6 +20,11 @@ function nomeFile(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
+/** Gli errori di `core` hanno già un messaggio in italiano; gli altri (dialog) no. */
+function messaggioErrore(errore: unknown, generico: string): string {
+  return errore instanceof ErroreComando ? errore.message : generico;
+}
+
 /**
  * «Esporta backup…»: dialog di salvataggio del sistema, poi export.
  * Annullare il dialog non fa nulla; esito ed errori arrivano come toast.
@@ -29,9 +36,83 @@ export async function esportaBackup(): Promise<void> {
     await api.esportaBackup(destinazione);
     toast.success("Backup salvato", { description: nomeFile(destinazione) });
   } catch (errore) {
-    // Gli errori di `core` hanno già un messaggio in italiano; gli altri (dialog) no.
-    toast.error(
-      errore instanceof ErroreComando ? errore.message : "Backup non salvato: impossibile aprire il dialog di salvataggio.",
-    );
+    toast.error(messaggioErrore(errore, "Backup non salvato: impossibile aprire il dialog di salvataggio."));
   }
+}
+
+// Stato condiviso con React: conferma dell'import aperta e generazione dei
+// dati (cresce a ogni sostituzione e fa rimontare le pagine).
+type Stato = { confermaImport: boolean; generazioneDati: number };
+let stato: Stato = { confermaImport: false, generazioneDati: 0 };
+const ascoltatori = new Set<() => void>();
+
+function aggiorna(modifica: Partial<Stato>) {
+  stato = { ...stato, ...modifica };
+  for (const ascoltatore of ascoltatori) ascoltatore();
+}
+
+function iscrivi(ascoltatore: () => void) {
+  ascoltatori.add(ascoltatore);
+  return () => ascoltatori.delete(ascoltatore);
+}
+
+/** Se la conferma dell'import è aperta (letto da `ConfermaImportBackup`). */
+export function useConfermaImportAperta(): boolean {
+  return useSyncExternalStore(iscrivi, () => stato.confermaImport);
+}
+
+/** Chiude la conferma senza importare. */
+export function chiudiConfermaImport(): void {
+  aggiorna({ confermaImport: false });
+}
+
+/**
+ * Chiave da dare al contenuto delle pagine: cambia quando i dati vengono
+ * sostituiti, così ogni pagina si rimonta da zero (dialog e form chiusi).
+ */
+export function useGenerazioneDati(): number {
+  return useSyncExternalStore(iscrivi, () => stato.generazioneDati);
+}
+
+/**
+ * «Importa backup…»: apre la conferma (alert dialog). Unico ingresso per ogni
+ * punto dell'app (menu «⋯», menu nativo): il resto del flusso parte da lì.
+ */
+export function chiediImportBackup(): void {
+  aggiorna({ confermaImport: true });
+}
+
+let importInCorso = false;
+
+/**
+ * Dopo la conferma: dialog di apertura del sistema, poi import. Annullare il
+ * dialog non fa nulla; se `core` rifiuta il file i dati restano intatti e
+ * l'errore arriva come toast.
+ */
+export async function importaBackup(): Promise<void> {
+  chiudiConfermaImport();
+  if (importInCorso) return;
+  importInCorso = true;
+  try {
+    const sorgente = await open({ multiple: false, directory: false, filters: filtroBackup });
+    if (sorgente === null) return;
+    await api.importaBackup(sorgente);
+    datiSostituiti();
+    toast.success("Backup importato", { description: nomeFile(sorgente) });
+  } catch (errore) {
+    toast.error(messaggioErrore(errore, "Backup non importato: impossibile aprire il dialog di apertura."));
+  } finally {
+    importInCorso = false;
+  }
+}
+
+/**
+ * Riporta la UI a uno stato pulito dopo che `core` ha sostituito tutti i dati:
+ * pagine rimontate (dialog e form chiusi), Registro senza filtri, tutte le
+ * query invalidate. Il tema (localStorage) non cambia.
+ */
+export function datiSostituiti(): void {
+  aggiorna({ generazioneDati: stato.generazioneDati + 1 });
+  window.location.hash = "#/registro";
+  void queryClient.invalidateQueries();
 }

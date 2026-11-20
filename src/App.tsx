@@ -2,13 +2,17 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Navigate, Route, Routes } from "react-router";
 
 import { BarraSuperiore } from "@/components/BarraSuperiore";
+import { ConfermaImportBackup } from "@/components/ConfermaImportBackup";
 import { Toaster } from "@/components/ui/sonner";
+import { useGenerazioneDati } from "@/lib/backup";
 import { queryClient } from "@/lib/query";
 import { PaginaRegistro } from "@/pages/Registro";
 import { PaginaRiepilogoAnnuale } from "@/pages/RiepilogoAnnuale";
 
 // HashRouter: nessuna dipendenza dal server per il fallback delle route.
 export function App() {
+  // Dopo un import le pagine si rimontano: niente dialog o form su dati che non esistono più.
+  const generazioneDati = useGenerazioneDati();
   return (
     <QueryClientProvider client={queryClient}>
       <HashRouter>
@@ -25,7 +29,7 @@ export function App() {
         </a>
         <BarraSuperiore />
         <main id="contenuto" tabIndex={-1} className="mx-auto w-full max-w-6xl px-6 pt-6 pb-24 outline-none">
-          <Routes>
+          <Routes key={generazioneDati}>
             <Route path="/" element={<Navigate to="/registro" replace />} />
             <Route path="/registro" element={<PaginaRegistro />} />
             <Route path="/riepilogo" element={<PaginaRiepilogoAnnuale />} />
@@ -33,6 +37,7 @@ export function App() {
           </Routes>
         </main>
       </HashRouter>
+      <ConfermaImportBackup />
       <Toaster />
     </QueryClientProvider>
   );

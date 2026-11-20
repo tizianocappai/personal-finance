@@ -1,4 +1,4 @@
-import { DownloadIcon, EllipsisIcon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, UploadIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { esportaBackup } from "@/lib/backup";
+import { chiediImportBackup, esportaBackup } from "@/lib/backup";
 
 /** Menu «⋯» della barra superiore: azioni sull'intera app (Backup). */
 export function MenuAltreAzioni() {
@@ -20,6 +20,10 @@ export function MenuAltreAzioni() {
         <DropdownMenuItem onClick={() => void esportaBackup()}>
           <DownloadIcon aria-hidden />
           Esporta backup…
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={chiediImportBackup}>
+          <UploadIcon aria-hidden />
+          Importa backup…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
