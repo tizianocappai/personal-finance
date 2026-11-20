@@ -12,4 +12,9 @@ mese: number,
  * Patrimonio netto (Attività − Passività) in centesimi, negativo se i
  * debiti superano i beni; `None` se il periodo non ha alcun Valore.
  */
-netto: number | null, };
+netto: number | null, 
+/**
+ * «Copia dal mese precedente» riempirebbe almeno una cella: c'è una Voce
+ * vuota nel periodo con un Valore nel periodo precedente.
+ */
+copiaDisponibile: boolean, };

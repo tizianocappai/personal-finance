@@ -49,6 +49,45 @@ pub(crate) fn cancella(
     Ok(())
 }
 
+/// Copia nel mese di destinazione i Valori del mese `distanza` mesi prima
+/// (1: il mese precedente, dicembre dell'anno prima per gennaio), in
+/// un'unica transazione. Riempie solo le Voci senza Valore nel mese di
+/// destinazione che hanno un Valore nel mese sorgente: non sovrascrive mai.
+/// Restituisce gli id delle Voci in cui ha copiato un Valore, uno per Valore
+/// copiato.
+pub(crate) fn copia_dal_precedente(
+    conn: &mut Connection,
+    anno: i32,
+    mese: u32,
+    distanza: u32,
+) -> Result<Vec<i64>, Errore> {
+    valida_mese(mese)?;
+    let (anno_sorgente, mese_sorgente) = precedente(anno, mese, distanza);
+    let tx = conn.transaction()?;
+    let copiate = {
+        let mut stmt = tx.prepare(
+            "INSERT INTO valore (voce_id, anno, mese, centesimi)
+             SELECT s.voce_id, ?1, ?2, s.centesimi
+             FROM valore s
+             WHERE s.anno = ?3 AND s.mese = ?4
+             ON CONFLICT (voce_id, anno, mese) DO NOTHING
+             RETURNING voce_id",
+        )?;
+        stmt.query_map(params![anno, mese, anno_sorgente, mese_sorgente], |riga| {
+            riga.get(0)
+        })?
+        .collect::<Result<Vec<i64>, _>>()?
+    };
+    tx.commit()?;
+    Ok(copiate)
+}
+
+/// Anno e mese che vengono `distanza` mesi prima di `mese` di `anno`.
+pub(crate) fn precedente(anno: i32, mese: u32, distanza: u32) -> (i32, u32) {
+    let indice = anno * 12 + mese as i32 - 1 - distanza as i32;
+    (indice.div_euclid(12), indice.rem_euclid(12) as u32 + 1)
+}
+
 fn valida_mese(mese: u32) -> Result<(), Errore> {
     if (1..=12).contains(&mese) {
         Ok(())

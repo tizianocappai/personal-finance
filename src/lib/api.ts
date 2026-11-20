@@ -91,6 +91,9 @@ export const api = {
   /** Svuota il mese di una Voce (vuoto non è zero). */
   cancellaValore: (voceId: number, anno: number, mese: number) =>
     comando<void>("cancella_valore", { voceId, anno, mese }),
+  /** «Copia dal mese precedente» nel mese (1–12): riempie solo le celle vuote; gli id delle Voci copiate. */
+  copiaDalMesePrecedente: (anno: number, mese: number) =>
+    comando<number[]>("copia_dal_mese_precedente", { anno, mese }),
   /** Il modello della pagina Patrimonio per l'anno. */
   patrimonioAnnuale: (anno: number) => comando<PatrimonioAnnuale>("patrimonio_annuale", { anno }),
   /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */

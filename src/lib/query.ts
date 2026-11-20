@@ -324,6 +324,14 @@ export function useSalvaValore() {
   });
 }
 
+/** «Copia dal mese precedente»: restituisce gli id delle Voci copiate. Invalida solo il Patrimonio. */
+export function useCopiaDalMesePrecedente() {
+  return useMutation({
+    mutationFn: ({ anno, mese }: { anno: number; mese: number }) => api.copiaDalMesePrecedente(anno, mese),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
 export function useCreaVocePatrimoniale() {
   return useMutation({
     mutationFn: ({ nome, categoriaId }: { nome: string; categoriaId: number }) =>
