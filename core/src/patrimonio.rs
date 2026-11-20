@@ -4,6 +4,8 @@
 //! Subtotali, totali e netto sono `GROUP BY` in SQL su centesimi interi; qui
 //! si collocano solo nel periodo giusto.
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use ts_rs::TS;
@@ -24,13 +26,28 @@ pub struct PatrimonioAnnuale {
 
 /// Una colonna della tabella.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PeriodoPatrimonio {
     /// Mese di riferimento, 1–12: quello di cui la colonna mostra i Valori.
     pub mese: u32,
     /// Patrimonio netto (Attività − Passività) in centesimi, negativo se i
-    /// debiti superano i beni; `None` se il periodo non ha alcun Valore.
+    /// debiti superano i beni; `None` se il periodo non ha alcun Valore o è
+    /// futuro.
     pub netto: Option<i64>,
+    /// Manca il Valore di almeno una Voce che nel periodo esiste. Mai nei
+    /// periodi futuri.
+    pub parziale: bool,
+    /// Le Voci che rendono parziale il periodo, nell'ordine della tabella.
+    pub voci_mancanti: Vec<VoceMancante>,
+}
+
+/// Una Voce che esiste nel periodo ma non ne ha il Valore.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct VoceMancante {
+    pub id: i64,
+    pub nome: String,
 }
 
 /// Un lato del Patrimonio con le sue Categorie patrimoniali mostrate.
@@ -73,15 +90,39 @@ pub struct VocePatrimonioAnnuale {
     pub valori: Vec<Option<Importo>>,
 }
 
-pub(crate) fn annuale(conn: &Connection, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
+/// Il mese della data locale: i periodi successivi sono futuri.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MeseCorrente {
+    pub anno: i32,
+    pub mese: u32,
+}
+
+impl MeseCorrente {
+    fn precede(self, anno: i32, mese: u32) -> bool {
+        (self.anno, self.mese) < (anno, mese)
+    }
+}
+
+pub(crate) fn annuale(
+    conn: &Connection,
+    anno: i32,
+    corrente: MeseCorrente,
+) -> Result<PatrimonioAnnuale, Errore> {
     let mut periodi: Vec<PeriodoPatrimonio> = (1..=12)
-        .map(|mese| PeriodoPatrimonio { mese, netto: None })
+        .map(|mese| PeriodoPatrimonio {
+            mese,
+            netto: None,
+            parziale: false,
+            voci_mancanti: Vec::new(),
+        })
         .collect();
     let mut lati = righe(conn, anno, periodi.len())?;
     valori(conn, anno, &periodi, &mut lati)?;
     subtotali(conn, anno, &periodi, &mut lati)?;
     totali(conn, anno, &periodi, &mut lati)?;
     netti(conn, anno, &mut periodi)?;
+    senza_futuri(anno, corrente, &mut periodi);
+    parziali(conn, anno, corrente, &lati, &mut periodi)?;
     Ok(PatrimonioAnnuale {
         anno,
         periodi,
@@ -231,6 +272,56 @@ fn netti(conn: &Connection, anno: i32, periodi: &mut [PeriodoPatrimonio]) -> Res
         if let Some(indice) = indice_periodo(periodi, riga.get("mese")?) {
             periodi[indice].netto = Some(riga.get("netto")?);
         }
+    }
+    Ok(())
+}
+
+/// Nei periodi futuri non c'è netto: i loro Valori non sono ancora un
+/// Patrimonio avvenuto.
+fn senza_futuri(anno: i32, corrente: MeseCorrente, periodi: &mut [PeriodoPatrimonio]) {
+    for periodo in periodi.iter_mut() {
+        if corrente.precede(anno, periodo.mese) {
+            periodo.netto = None;
+        }
+    }
+}
+
+/// Le Voci mancanti di ogni periodo non futuro. Una Voce esiste dal mese del
+/// suo primo Valore (anche di un anno precedente) in poi; senza Valori non
+/// esiste mai.
+fn parziali(
+    conn: &Connection,
+    anno: i32,
+    corrente: MeseCorrente,
+    lati: &[LatoPatrimonio],
+    periodi: &mut [PeriodoPatrimonio],
+) -> Result<(), Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio FROM valore GROUP BY voce_id",
+    )?;
+    let inizi: HashMap<i64, i64> = stmt
+        .query_map([], |riga| Ok((riga.get("voce_id")?, riga.get("inizio")?)))?
+        .collect::<Result<_, _>>()?;
+
+    let voci = || lati.iter().flat_map(|l| &l.categorie).flat_map(|c| &c.voci);
+    for (indice, periodo) in periodi.iter_mut().enumerate() {
+        if corrente.precede(anno, periodo.mese) {
+            continue;
+        }
+        let mese_assoluto = i64::from(anno) * 12 + i64::from(periodo.mese) - 1;
+        periodo.voci_mancanti = voci()
+            .filter(|v| v.valori[indice].is_none())
+            .filter(|v| {
+                inizi
+                    .get(&v.id)
+                    .is_some_and(|&inizio| inizio <= mese_assoluto)
+            })
+            .map(|v| VoceMancante {
+                id: v.id,
+                nome: v.nome.clone(),
+            })
+            .collect();
+        periodo.parziale = !periodo.voci_mancanti.is_empty();
     }
     Ok(())
 }

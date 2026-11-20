@@ -65,7 +65,9 @@ fn struttura(patrimonio: &PatrimonioAnnuale) -> Vec<(Lato, Vec<CategoriaConVoci>
 
 #[test]
 fn il_patrimonio_annuale_ha_dodici_periodi_mensili() {
-    let patrimonio = finanze().patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze()
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura");
 
     assert_eq!(patrimonio.anno, 2026);
     let mesi: Vec<u32> = patrimonio.periodi.iter().map(|p| p.mese).collect();
@@ -74,7 +76,9 @@ fn il_patrimonio_annuale_ha_dodici_periodi_mensili() {
 
 #[test]
 fn senza_voci_ci_sono_entrambi_i_lati_senza_categorie_patrimoniali() {
-    let patrimonio = finanze().patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze()
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura");
 
     assert_eq!(
         struttura(&patrimonio),
@@ -92,7 +96,7 @@ fn le_voci_sono_raggruppate_per_categoria_patrimoniale_e_per_lato_in_ordine_alfa
     crea_voce(&mut finanze, "Appartamento", "Immobili");
     crea_voce(&mut finanze, "Carta Amex", "Carte di credito");
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     let nomi = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     assert_eq!(
@@ -129,7 +133,7 @@ fn ogni_voce_mostrata_porta_id_e_stato_aperta() {
         .crea_voce_patrimoniale("Conto Fineco", liquidita.id)
         .unwrap();
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     let categoria = &patrimonio.lati[0].categorie[0];
     assert_eq!(categoria.id, liquidita.id);
@@ -153,7 +157,7 @@ fn il_subtotale_di_una_categoria_somma_i_valori_delle_sue_voci_in_ogni_periodo()
     imposta(&mut finanze, contanti, 3, "0");
     imposta(&mut finanze, casa, 1, "300.000");
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     let attivita = &patrimonio.lati[0];
     let immobili = &attivita.categorie[0];
@@ -179,7 +183,7 @@ fn il_totale_di_un_lato_somma_le_sue_categorie_e_le_passivita_restano_positive()
     imposta(&mut finanze, carta, 1, "500");
     imposta(&mut finanze, carta, 2, "700");
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     assert_eq!(
         centesimi(&patrimonio.lati[0].totali),
@@ -202,7 +206,7 @@ fn il_patrimonio_netto_e_attivita_meno_passivita_e_manca_nei_periodi_senza_valor
     imposta(&mut finanze, mutuo, 3, "149.000");
     imposta(&mut finanze, fineco, 4, "0");
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     let netti: Vec<Option<i64>> = patrimonio.periodi.iter().map(|p| p.netto).collect();
     let mut attesi = vec![None; 12];
@@ -219,10 +223,154 @@ fn i_valori_di_un_altro_anno_non_entrano_nei_totali() {
     let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
     finanze.imposta_valore(fineco, 2025, 12, "5.000").unwrap();
 
-    let patrimonio = finanze.patrimonio_annuale(2026).expect("lettura");
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
 
     assert_eq!(centesimi(&patrimonio.lati[0].totali), mesi(&[]));
     assert!(patrimonio.periodi.iter().all(|p| p.netto.is_none()));
+}
+
+// Netto parziale e mesi futuri
+
+/// Per ogni periodo: parziale e nomi delle Voci mancanti.
+fn parziali(patrimonio: &PatrimonioAnnuale) -> Vec<(bool, Vec<String>)> {
+    patrimonio
+        .periodi
+        .iter()
+        .map(|p| {
+            (
+                p.parziale,
+                p.voci_mancanti.iter().map(|v| v.nome.clone()).collect(),
+            )
+        })
+        .collect()
+}
+
+/// Dodici periodi completi, tranne quelli indicati con le Voci mancanti.
+fn mancanti(periodi: &[(u32, &[&str])]) -> Vec<(bool, Vec<String>)> {
+    (1..=12)
+        .map(|mese| match periodi.iter().find(|(m, _)| *m == mese) {
+            Some((_, nomi)) => (true, nomi.iter().map(|n| n.to_string()).collect()),
+            None => (false, Vec::new()),
+        })
+        .collect()
+}
+
+#[test]
+fn una_voce_senza_valore_in_un_mese_in_cui_esiste_rende_parziale_il_netto() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let contanti = crea_voce(&mut finanze, "Contanti", "Liquidità");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    for mese in 1..=3 {
+        imposta(&mut finanze, fineco, mese, "1.000");
+    }
+    imposta(&mut finanze, contanti, 1, "100");
+    imposta(&mut finanze, contanti, 3, "0");
+    imposta(&mut finanze, mutuo, 1, "500");
+    imposta(&mut finanze, mutuo, 3, "400");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 3).expect("lettura");
+
+    assert_eq!(
+        parziali(&patrimonio),
+        mancanti(&[(2, &["Contanti", "Mutuo casa"])])
+    );
+    assert_eq!(patrimonio.periodi[1].netto, Some(100_000));
+}
+
+#[test]
+fn una_voce_iniziata_a_giugno_non_rende_parziali_i_mesi_da_gennaio_a_maggio() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let fondo = crea_voce(&mut finanze, "Fondo pensione", "Previdenza");
+    for mese in 1..=7 {
+        imposta(&mut finanze, fineco, mese, "1.000");
+    }
+    imposta(&mut finanze, fondo, 6, "5.000");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 7).expect("lettura");
+
+    assert_eq!(parziali(&patrimonio), mancanti(&[(7, &["Fondo pensione"])]));
+}
+
+#[test]
+fn una_voce_iniziata_in_un_anno_precedente_esiste_da_gennaio() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    let casa = crea_voce(&mut finanze, "Appartamento", "Immobili");
+    finanze.imposta_valore(casa, 2025, 12, "300.000").unwrap();
+    imposta(&mut finanze, fineco, 1, "1.000");
+    imposta(&mut finanze, casa, 2, "300.000");
+    imposta(&mut finanze, fineco, 2, "1.000");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 2).expect("lettura");
+
+    assert_eq!(parziali(&patrimonio), mancanti(&[(1, &["Appartamento"])]));
+}
+
+#[test]
+fn una_voce_senza_valori_non_rende_parziale_nessun_mese() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    crea_voce(&mut finanze, "Contanti", "Liquidità");
+    for mese in 1..=12 {
+        imposta(&mut finanze, fineco, mese, "1.000");
+    }
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
+
+    assert_eq!(parziali(&patrimonio), mancanti(&[]));
+}
+
+#[test]
+fn una_voce_mancante_rende_parziale_anche_un_mese_senza_alcun_valore() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, fineco, 1, "1.000");
+    imposta(&mut finanze, fineco, 3, "1.000");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 3).expect("lettura");
+
+    assert_eq!(parziali(&patrimonio), mancanti(&[(2, &["Conto Fineco"])]));
+    assert_eq!(patrimonio.periodi[1].netto, None);
+}
+
+#[test]
+fn i_mesi_futuri_non_hanno_netto_e_non_sono_parziali() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, fineco, 1, "1.000");
+    imposta(&mut finanze, fineco, 6, "2.000");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 4).expect("lettura");
+
+    let netti: Vec<Option<i64>> = patrimonio.periodi.iter().map(|p| p.netto).collect();
+    assert_eq!(netti, mesi(&[(1, 100_000)]));
+    assert_eq!(
+        parziali(&patrimonio),
+        mancanti(&[
+            (2, &["Conto Fineco"]),
+            (3, &["Conto Fineco"]),
+            (4, &["Conto Fineco"])
+        ])
+    );
+    assert_eq!(
+        centesimi(&patrimonio.lati[0].categorie[0].voci[0].valori),
+        mesi(&[(1, 100_000), (6, 200_000)]),
+        "i Valori dei mesi futuri restano visibili"
+    );
+}
+
+#[test]
+fn in_un_anno_successivo_al_corrente_tutti_i_mesi_sono_futuri() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, fineco, 1, "1.000");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2025, 12).expect("lettura");
+
+    assert!(patrimonio.periodi.iter().all(|p| p.netto.is_none()));
+    assert_eq!(parziali(&patrimonio), mancanti(&[]));
 }
 
 // Anni disponibili

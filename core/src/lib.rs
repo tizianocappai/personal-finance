@@ -28,7 +28,7 @@ pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
-    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
+    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio, VoceMancante,
     VocePatrimonioAnnuale,
 };
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
@@ -290,8 +290,23 @@ impl Finanze {
     /// Per ogni periodo: il Valore di ogni Voce, il subtotale di ogni
     /// Categoria, il totale di ogni lato (vuoti se non c'è alcun Valore) e il
     /// Patrimonio netto (Attività − Passività, assente senza Valori).
-    pub fn patrimonio_annuale(&self, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
-        patrimonio::annuale(self.conn()?, anno)
+    ///
+    /// `anno_corrente` e `mese_corrente` (decisi dal chiamante: la data
+    /// locale) separano i periodi futuri, senza netto e mai parziali. Gli
+    /// altri periodi sono parziali se manca il Valore di una Voce che vi
+    /// esiste, cioè che ha un Valore in quel mese o prima; le Voci mancanti
+    /// sono elencate nell'ordine della tabella.
+    pub fn patrimonio_annuale(
+        &self,
+        anno: i32,
+        anno_corrente: i32,
+        mese_corrente: u32,
+    ) -> Result<PatrimonioAnnuale, Errore> {
+        let corrente = patrimonio::MeseCorrente {
+            anno: anno_corrente,
+            mese: mese_corrente,
+        };
+        patrimonio::annuale(self.conn()?, anno, corrente)
     }
 
     /// Gli anni da offrire nella scelta Anno del Patrimonio: quelli con

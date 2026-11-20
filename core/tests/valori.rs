@@ -20,7 +20,7 @@ fn crea_voce(finanze: &mut Finanze, nome: &str, nome_categoria: &str) -> VocePat
 /// I Valori per periodo della Voce `id` nel Patrimonio dell'anno, in centesimi.
 fn valori(finanze: &Finanze, anno: i32, id: i64) -> Vec<Option<i64>> {
     finanze
-        .patrimonio_annuale(anno)
+        .patrimonio_annuale(anno, anno, 12)
         .expect("lettura")
         .lati
         .iter()
