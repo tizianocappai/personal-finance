@@ -9,4 +9,8 @@ export type Movimento = { id: number,
 /**
  * Giorno, senza ora, nel formato `AAAA-MM-GG`.
  */
-data: string, tipo: Tipo, categoriaId: number, importo: Importo, descrizione: string | null, };
+data: string, tipo: Tipo, categoriaId: number, 
+/**
+ * Il Conto, se indicato (`None`: «Nessun conto»).
+ */
+contoId: number | null, importo: Importo, descrizione: string | null, };

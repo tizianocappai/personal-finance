@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Errore, Importo, Tipo, categoria};
+use crate::{Errore, Importo, Tipo, categoria, conto};
 
 /// Una registrazione di denaro che entra o esce (vedi `GLOSSARY.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -14,6 +14,8 @@ pub struct Movimento {
     pub data: String,
     pub tipo: Tipo,
     pub categoria_id: i64,
+    /// Il Conto, se indicato (`None`: «Nessun conto»).
+    pub conto_id: Option<i64>,
     pub importo: Importo,
     pub descrizione: Option<String>,
 }
@@ -28,6 +30,8 @@ pub struct NuovoMovimento {
     pub data: String,
     pub tipo: Tipo,
     pub categoria_id: i64,
+    /// Conto attivo, oppure `None` per «Nessun conto».
+    pub conto_id: Option<i64>,
     pub importo: String,
     pub descrizione: Option<String>,
 }
@@ -39,13 +43,14 @@ impl Movimento {
             data: riga.get("data")?,
             tipo: riga.get("tipo")?,
             categoria_id: riga.get("categoria_id")?,
+            conto_id: riga.get("conto_id")?,
             importo: Importo::da_centesimi(riga.get("importo_centesimi")?),
             descrizione: riga.get("descrizione")?,
         })
     }
 }
 
-const COLONNE: &str = "id, data, tipo, categoria_id, importo_centesimi, descrizione";
+const COLONNE: &str = "id, data, tipo, categoria_id, conto_id, importo_centesimi, descrizione";
 
 /// Lunghezza massima della descrizione, in caratteri.
 const MAX_DESCRIZIONE: usize = 200;
@@ -56,17 +61,32 @@ struct CampiValidi {
     descrizione: Option<String>,
 }
 
+/// Categoria e Conto già assegnati a un Movimento in modifica: restano validi
+/// anche se nel frattempo sono stati archiviati.
+struct GiaAssegnati {
+    categoria_id: i64,
+    conto_id: Option<i64>,
+}
+
 /// Stesse regole per creazione e modifica: data reale, Categoria esistente,
-/// attiva e del Tipo del Movimento, importo e descrizione validi.
-/// `archiviata_ammessa`: la Categoria già assegnata al Movimento in modifica,
-/// che resta valida anche se nel frattempo è stata archiviata.
+/// attiva e del Tipo del Movimento, Conto (se c'è) esistente e attivo, importo
+/// e descrizione validi. In modifica `gia_assegnati` ammette Categoria e Conto
+/// archiviati che il Movimento aveva già.
 fn valida(
     conn: &Connection,
     nuovo: &NuovoMovimento,
-    archiviata_ammessa: Option<i64>,
+    gia_assegnati: Option<&GiaAssegnati>,
 ) -> Result<CampiValidi, Errore> {
     valida_data(&nuovo.data)?;
-    verifica_categoria(conn, nuovo.categoria_id, nuovo.tipo, archiviata_ammessa)?;
+    verifica_categoria(
+        conn,
+        nuovo.categoria_id,
+        nuovo.tipo,
+        gia_assegnati.map(|g| g.categoria_id),
+    )?;
+    if let Some(conto_id) = nuovo.conto_id {
+        verifica_conto(conn, conto_id, gia_assegnati.and_then(|g| g.conto_id))?;
+    }
     Ok(CampiValidi {
         importo: Importo::da_testo(&nuovo.importo)?,
         descrizione: normalizza_descrizione(nuovo.descrizione.as_deref())?,
@@ -78,13 +98,14 @@ pub(crate) fn crea(conn: &mut Connection, nuovo: NuovoMovimento) -> Result<Movim
     let campi = valida(&tx, &nuovo, None)?;
     let movimento = tx.query_row(
         &format!(
-            "INSERT INTO movimento (data, tipo, categoria_id, importo_centesimi, descrizione)
-             VALUES (?1, ?2, ?3, ?4, ?5) RETURNING {COLONNE}"
+            "INSERT INTO movimento (data, tipo, categoria_id, conto_id, importo_centesimi, descrizione)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {COLONNE}"
         ),
         params![
             nuovo.data,
             nuovo.tipo,
             nuovo.categoria_id,
+            nuovo.conto_id,
             campi.importo.centesimi(),
             campi.descrizione
         ],
@@ -101,20 +122,26 @@ pub(crate) fn modifica(
     modificato: NuovoMovimento,
 ) -> Result<Movimento, Errore> {
     let tx = conn.transaction()?;
-    let categoria_attuale: i64 = tx
+    let gia_assegnati = tx
         .query_row(
-            "SELECT categoria_id FROM movimento WHERE id = ?1",
+            "SELECT categoria_id, conto_id FROM movimento WHERE id = ?1",
             [id],
-            |riga| riga.get(0),
+            |riga| {
+                Ok(GiaAssegnati {
+                    categoria_id: riga.get(0)?,
+                    conto_id: riga.get(1)?,
+                })
+            },
         )
         .optional()?
         .ok_or(Errore::MovimentoNonTrovato)?;
-    let campi = valida(&tx, &modificato, Some(categoria_attuale))?;
+    let campi = valida(&tx, &modificato, Some(&gia_assegnati))?;
     let movimento = tx
         .query_row(
             &format!(
                 "UPDATE movimento
-                 SET data = ?2, tipo = ?3, categoria_id = ?4, importo_centesimi = ?5, descrizione = ?6
+                 SET data = ?2, tipo = ?3, categoria_id = ?4, conto_id = ?5,
+                     importo_centesimi = ?6, descrizione = ?7
                  WHERE id = ?1 RETURNING {COLONNE}"
             ),
             params![
@@ -122,6 +149,7 @@ pub(crate) fn modifica(
                 modificato.data,
                 modificato.tipo,
                 modificato.categoria_id,
+                modificato.conto_id,
                 campi.importo.centesimi(),
                 campi.descrizione
             ],
@@ -188,6 +216,19 @@ fn verifica_categoria(
     }
     if categoria.archiviata && archiviata_ammessa != Some(categoria_id) {
         return Err(Errore::CategoriaArchiviata);
+    }
+    Ok(())
+}
+
+/// Il Conto deve esistere ed essere attivo (o essere `archiviato_ammesso`).
+fn verifica_conto(
+    conn: &Connection,
+    conto_id: i64,
+    archiviato_ammesso: Option<i64>,
+) -> Result<(), Errore> {
+    let conto = conto::per_id(conn, conto_id)?;
+    if conto.archiviato && archiviato_ammesso != Some(conto_id) {
+        return Err(Errore::ContoArchiviato);
     }
     Ok(())
 }

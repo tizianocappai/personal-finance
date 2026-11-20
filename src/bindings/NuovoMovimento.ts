@@ -9,4 +9,8 @@ export type NuovoMovimento = {
 /**
  * Giorno nel formato `AAAA-MM-GG`.
  */
-data: string, tipo: Tipo, categoriaId: number, importo: string, descrizione: string | null, };
+data: string, tipo: Tipo, categoriaId: number, 
+/**
+ * Conto attivo, oppure `None` per «Nessun conto».
+ */
+contoId: number | null, importo: string, descrizione: string | null, };

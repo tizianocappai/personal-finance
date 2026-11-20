@@ -23,6 +23,7 @@ fn registra(finanze: &mut Finanze, data: &str, nome_categoria: &str, importo: &s
             data: data.into(),
             tipo: categoria.tipo,
             categoria_id: categoria.id,
+            conto_id: None,
             importo: importo.into(),
             descrizione: None,
         })

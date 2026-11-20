@@ -33,6 +33,7 @@ fn nuovo(categoria: &Categoria, importo: &str) -> NuovoMovimento {
         data: "2026-03-02".into(),
         tipo: categoria.tipo,
         categoria_id: categoria.id,
+        conto_id: None,
         importo: importo.into(),
         descrizione: None,
     }
