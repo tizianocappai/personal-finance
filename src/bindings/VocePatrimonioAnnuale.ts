@@ -6,6 +6,10 @@ import type { Importo } from "./Importo";
  */
 export type VocePatrimonioAnnuale = { id: number, nome: string, chiusa: boolean, 
 /**
+ * Ha almeno un Valore in qualunque anno: allora non si elimina, si chiude.
+ */
+haValori: boolean, 
+/**
  * Il Valore in ogni periodo, nell'ordine di [`PatrimonioAnnuale::periodi`];
  * `None` se il mese di riferimento è vuoto (diverso da zero).
  */

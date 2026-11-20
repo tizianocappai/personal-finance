@@ -1,7 +1,7 @@
 use serde::{Serialize, Serializer};
 use ts_rs::TS;
 
-use crate::Tipo;
+use crate::{Lato, Tipo};
 
 /// Errori di dominio. Ogni variante ha un [`CodiceErrore`] stabile e un
 /// messaggio in italiano; verso il frontend viaggia come [`ErroreApp`].
@@ -61,6 +61,24 @@ pub enum Errore {
     VocePatrimonialeNonTrovata,
     #[error("Esiste già una voce patrimoniale chiamata «{nome}».")]
     NomeVocePatrimonialeDuplicato { nome: String },
+    #[error(
+        "Esiste già una voce patrimoniale chiamata «{nome}», chiusa: riaprila invece di ricrearla."
+    )]
+    NomeVocePatrimonialeDuplicatoChiusa { nome: String },
+    #[error(
+        "«{categoria}» è una categoria patrimoniale delle {}: una voce si sposta solo tra categorie dello stesso lato.",
+        nome_lato(*lato)
+    )]
+    SpostamentoVoceAltroLato { categoria: String, lato: Lato },
+    #[error(
+        "«{categoria}» è archiviata: riattivala o sposta la voce in una categoria patrimoniale attiva prima di riaprirla."
+    )]
+    RiaperturaVoceInCategoriaArchiviata { categoria: String },
+    #[error(
+        "«{nome}» ha {}: per toglierla dagli anni successivi chiudila.",
+        conteggio_voci(*valori, "valore", "valori")
+    )]
+    VocePatrimonialeConValori { nome: String, valori: u32 },
 
     // Valore (il mese fuori intervallo è [`Errore::MeseNonValido`])
     #[error(
@@ -144,7 +162,15 @@ fn conteggio_movimenti(movimenti: u32) -> String {
     }
 }
 
-/// "1 voce", "3 voci aperte".
+/// "attività", "passività": il lato come si legge in una frase.
+fn nome_lato(lato: Lato) -> &'static str {
+    match lato {
+        Lato::Attivita => "attività",
+        Lato::Passivita => "passività",
+    }
+}
+
+/// "1 voce", "3 voci aperte", "2 valori".
 fn conteggio_voci(voci: u32, singolare: &str, plurale: &str) -> String {
     if voci == 1 {
         format!("1 {singolare}")
@@ -178,6 +204,10 @@ pub enum CodiceErrore {
     // Voce patrimoniale
     VocePatrimonialeNonTrovata,
     NomeVocePatrimonialeDuplicato,
+    NomeVocePatrimonialeDuplicatoChiusa,
+    SpostamentoVoceAltroLato,
+    RiaperturaVoceInCategoriaArchiviata,
+    VocePatrimonialeConValori,
     // Valore
     ValoreNegativo,
     // Movimento
@@ -259,6 +289,14 @@ impl Errore {
             Errore::NomeVocePatrimonialeDuplicato { .. } => {
                 CodiceErrore::NomeVocePatrimonialeDuplicato
             }
+            Errore::NomeVocePatrimonialeDuplicatoChiusa { .. } => {
+                CodiceErrore::NomeVocePatrimonialeDuplicatoChiusa
+            }
+            Errore::SpostamentoVoceAltroLato { .. } => CodiceErrore::SpostamentoVoceAltroLato,
+            Errore::RiaperturaVoceInCategoriaArchiviata { .. } => {
+                CodiceErrore::RiaperturaVoceInCategoriaArchiviata
+            }
+            Errore::VocePatrimonialeConValori { .. } => CodiceErrore::VocePatrimonialeConValori,
             // Valore
             Errore::ValoreNegativo => CodiceErrore::ValoreNegativo,
             // Movimento

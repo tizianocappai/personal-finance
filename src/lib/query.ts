@@ -346,3 +346,43 @@ export function useCreaVocePatrimoniale() {
     onSuccess: invalidaPatrimonio,
   });
 }
+
+export function useRinominaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaVocePatrimoniale(id, nome),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useSpostaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, categoriaId }: { id: number; categoriaId: number }) =>
+      api.spostaVocePatrimoniale(id, categoriaId),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Chiude (`chiusa: true`) o riapre una Voce patrimoniale. */
+export function useChiudiVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, chiusa }: { id: number; chiusa: boolean }) =>
+      chiusa ? api.chiudiVocePatrimoniale(id) : api.riapriVocePatrimoniale(id),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Elimina una Voce patrimoniale senza Valori; la restituisce com'era (per «Annulla»). */
+export function useEliminaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: api.eliminaVocePatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` la ricrea com'era (nome, Categoria, chiusura, id). */
+export function useAnnullaEliminazioneVocePatrimoniale() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneVocePatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}

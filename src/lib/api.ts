@@ -85,6 +85,18 @@ export const api = {
   // Patrimonio
   creaVocePatrimoniale: (nome: string, categoriaId: number) =>
     comando<VocePatrimoniale>("crea_voce_patrimoniale", { nome, categoriaId }),
+  rinominaVocePatrimoniale: (id: number, nome: string) =>
+    comando<VocePatrimoniale>("rinomina_voce_patrimoniale", { id, nome }),
+  /** Sposta una Voce in un'altra Categoria patrimoniale attiva dello stesso lato. */
+  spostaVocePatrimoniale: (id: number, categoriaId: number) =>
+    comando<VocePatrimoniale>("sposta_voce_patrimoniale", { id, categoriaId }),
+  chiudiVocePatrimoniale: (id: number) => comando<VocePatrimoniale>("chiudi_voce_patrimoniale", { id }),
+  riapriVocePatrimoniale: (id: number) => comando<VocePatrimoniale>("riapri_voce_patrimoniale", { id }),
+  /** Elimina una Voce senza Valori; la restituisce com'era (per «Annulla»). */
+  eliminaVocePatrimoniale: (id: number) => comando<VocePatrimoniale>("elimina_voce_patrimoniale", { id }),
+  /** «Annulla» dopo `eliminaVocePatrimoniale`: la ricrea com'era, con lo stesso id (un'unica operazione di `core`). */
+  annullaEliminazioneVocePatrimoniale: (eliminata: VocePatrimoniale) =>
+    comando<VocePatrimoniale>("annulla_eliminazione_voce_patrimoniale", { eliminata }),
   /** Crea o sovrascrive il Valore di una Voce in un mese; `importo` è il testo digitato (zero ammesso). */
   impostaValore: (voceId: number, anno: number, mese: number, importo: string) =>
     comando<Importo>("imposta_valore", { voceId, anno, mese, importo }),

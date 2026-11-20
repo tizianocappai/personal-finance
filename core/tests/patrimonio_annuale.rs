@@ -416,3 +416,102 @@ fn senza_valori_gli_anni_del_patrimonio_sono_il_corrente_e_quello_mostrato() {
         [2026]
     );
 }
+
+#[test]
+fn una_voce_chiusa_e_mostrata_solo_negli_anni_in_cui_ha_valori() {
+    let mut finanze = finanze();
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    crea_voce(&mut finanze, "Prestito auto", "Prestiti");
+    imposta(&mut finanze, mutuo, 3, "1.000");
+    finanze.chiudi_voce_patrimoniale(mutuo).unwrap();
+
+    let con_valori = finanze.patrimonio_annuale(2026, 2026, 12).unwrap();
+    let dopo = finanze.patrimonio_annuale(2027, 2027, 12).unwrap();
+    let prima = finanze.patrimonio_annuale(2025, 2025, 12).unwrap();
+
+    let passivita = &con_valori.lati[1];
+    assert_eq!(passivita.categorie[0].nome, "Mutui");
+    let voce = &passivita.categorie[0].voci[0];
+    assert_eq!(
+        (voce.id, voce.nome.as_str(), voce.chiusa),
+        (mutuo, "Mutuo casa", true)
+    );
+    for patrimonio in [dopo, prima] {
+        assert_eq!(
+            struttura(&patrimonio),
+            vec![
+                (Lato::Attivita, vec![]),
+                (
+                    Lato::Passivita,
+                    vec![("Prestiti".into(), vec!["Prestito auto".into()])]
+                ),
+            ]
+        );
+    }
+}
+
+#[test]
+fn una_voce_chiusa_senza_valori_non_e_mostrata_e_riaprendola_torna() {
+    let mut finanze = finanze();
+    let auto = crea_voce(&mut finanze, "Auto", "Veicoli");
+    finanze.chiudi_voce_patrimoniale(auto).unwrap();
+
+    let chiusa = finanze.patrimonio_annuale(2026, 2026, 12).unwrap();
+    assert_eq!(
+        struttura(&chiusa),
+        vec![(Lato::Attivita, vec![]), (Lato::Passivita, vec![])]
+    );
+
+    finanze.riapri_voce_patrimoniale(auto).unwrap();
+    let riaperta = finanze.patrimonio_annuale(2026, 2026, 12).unwrap();
+    assert_eq!(
+        struttura(&riaperta),
+        vec![
+            (
+                Lato::Attivita,
+                vec![("Veicoli".into(), vec!["Auto".into()])]
+            ),
+            (Lato::Passivita, vec![]),
+        ]
+    );
+}
+
+#[test]
+fn spostare_una_voce_la_mostra_nella_nuova_categoria_con_i_suoi_valori() {
+    let mut finanze = finanze();
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    imposta(&mut finanze, deposito, 1, "500");
+    let investimenti = finanze
+        .elenca_categorie_patrimoniali()
+        .unwrap()
+        .into_iter()
+        .find(|c| c.nome == "Investimenti")
+        .unwrap();
+
+    finanze
+        .sposta_voce_patrimoniale(deposito, investimenti.id)
+        .unwrap();
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).unwrap();
+    let categoria = &patrimonio.lati[0].categorie[0];
+    assert_eq!(categoria.nome, "Investimenti");
+    assert_eq!(centesimi(&categoria.voci[0].valori), mesi(&[(1, 50_000)]));
+    assert_eq!(patrimonio.periodi[0].netto, Some(50_000));
+}
+
+#[test]
+fn ogni_voce_mostrata_dice_se_ha_valori_in_qualunque_anno() {
+    let mut finanze = finanze();
+    let fineco = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    crea_voce(&mut finanze, "Contanti", "Liquidità");
+    finanze.imposta_valore(fineco, 2024, 5, "10").unwrap();
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).unwrap();
+
+    let voci: Vec<(&str, bool)> = patrimonio.lati[0].categorie[0]
+        .voci
+        .iter()
+        .map(|v| (v.nome.as_str(), v.ha_valori))
+        .collect();
+    assert_eq!(voci, vec![("Contanti", false), ("Conto Fineco", true)]);
+}
