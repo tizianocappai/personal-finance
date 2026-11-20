@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import { GraficoMesi } from "@/components/riepilogo/GraficoMesi";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
+import { TabellaConti } from "@/components/riepilogo/TabellaConti";
 import { TabellaRiepilogo, chiaveMese } from "@/components/riepilogo/TabellaRiepilogo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { percorsoRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
-import { useAnniDisponibili, useCategorie, useRiepilogoAnnuale } from "@/lib/query";
-import { useAnnoRiepilogo } from "@/lib/riepilogo";
+import { useAnniDisponibili, useCategorie, useConti, useRiepilogoAnnuale } from "@/lib/query";
+import { type NomiRiepilogo, useAnnoRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
 /** La tabella è l'alternativa testuale del grafico (`aria-describedby`). */
@@ -20,6 +21,7 @@ export function PaginaRiepilogoAnnuale() {
   const anniDisponibili = useAnniDisponibili(anno);
   const riepilogo = useRiepilogoAnnuale(anno);
   const categorie = useCategorie();
+  const conti = useConti();
   // Mesi aperti (e `anno` per il totale); cambiare anno chiude tutto.
   const [aperti, setAperti] = useState<{ anno: number; chiavi: ReadonlySet<string> }>({
     anno,
@@ -29,7 +31,13 @@ export function PaginaRiepilogoAnnuale() {
 
   // `core` li dà dal più recente (con il corrente e `anno`); la scelta li vuole crescenti.
   const anni = useMemo(() => [...(anniDisponibili.data ?? [anno])].reverse(), [anniDisponibili.data, anno]);
-  const perId = useMemo(() => new Map((categorie.data ?? []).map((c) => [c.id, c])), [categorie.data]);
+  const nomi = useMemo<NomiRiepilogo>(
+    () => ({
+      categorie: new Map((categorie.data ?? []).map((c) => [c.id, c])),
+      conti: new Map((conti.data ?? []).map((c) => [c.id, c])),
+    }),
+    [categorie.data, conti.data],
+  );
 
   // Il dato mostrato può essere quello dell'anno precedente mentre arriva il nuovo.
   const dati = riepilogo.data?.anno === anno ? riepilogo.data : undefined;
@@ -61,21 +69,22 @@ export function PaginaRiepilogoAnnuale() {
         )}
       </div>
 
-      {riepilogo.isError || categorie.isError ? (
+      {riepilogo.isError || categorie.isError || conti.isError ? (
         <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-          <p>Impossibile caricare il riepilogo: {(riepilogo.error ?? categorie.error)?.message}</p>
+          <p>Impossibile caricare il riepilogo: {(riepilogo.error ?? categorie.error ?? conti.error)?.message}</p>
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
               void riepilogo.refetch();
               void categorie.refetch();
+              void conti.refetch();
             }}
           >
             Riprova
           </Button>
         </div>
-      ) : !dati || categorie.isPending ? (
+      ) : !dati || categorie.isPending || conti.isPending ? (
         <p role="status" className="py-12 text-center text-muted-foreground">
           Caricamento del riepilogo…
         </p>
@@ -92,12 +101,13 @@ export function PaginaRiepilogoAnnuale() {
           <TotaliAnno riepilogo={dati} />
           <GraficoMesi anno={anno} mesi={dati.mesi} idTabella={ID_TABELLA} />
           <div className="flex flex-col gap-2">
-            <TabellaRiepilogo id={ID_TABELLA} riepilogo={dati} categorie={perId} aperti={chiaviAperte} onCambiaAperto={cambiaAperto} />
+            <TabellaRiepilogo id={ID_TABELLA} riepilogo={dati} nomi={nomi} aperti={chiaviAperte} onCambiaAperto={cambiaAperto} />
             <p className="text-xs text-muted-foreground">
               Importi in €. Espandi un mese per la ripartizione per categoria; clic su un importo per aprirlo nel
               Registro.
             </p>
           </div>
+          <TabellaConti anno={anno} voci={dati.conti} nomi={nomi} />
         </>
       )}
     </div>

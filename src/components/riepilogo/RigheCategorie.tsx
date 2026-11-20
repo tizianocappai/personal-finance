@@ -1,9 +1,8 @@
-import type { Categoria } from "@/bindings/Categoria";
 import type { Tipo } from "@/bindings/Tipo";
 import type { VoceCategoria } from "@/bindings/VoceCategoria";
 import { ImportoCliccabile } from "@/components/riepilogo/ImportoCliccabile";
 import { Badge } from "@/components/ui/badge";
-import { ETICHETTA_TIPO } from "@/lib/riepilogo";
+import { ETICHETTA_TIPO, type NomiRiepilogo } from "@/lib/riepilogo";
 
 const TIPI: Tipo[] = ["entrata", "uscita"];
 
@@ -17,12 +16,12 @@ export function RigheCategorie({
   voci,
   anno,
   mese,
-  categorie,
+  nomi,
 }: {
   voci: VoceCategoria[];
   anno: number;
   mese: number | null;
-  categorie: Map<number, Categoria>;
+  nomi: NomiRiepilogo;
 }) {
   return TIPI.map((tipo) => {
     const delTipo = voci.filter((v) => v.tipo === tipo);
@@ -39,10 +38,10 @@ export function RigheCategorie({
         </th>
       </tr>,
       ...delTipo.map((voce) => {
-        const categoria = categorie.get(voce.categoriaId);
+        const categoria = nomi.categorie.get(voce.categoriaId);
         const destinazione = { anno, mese, tipo, categoriaId: voce.categoriaId };
         const importo = (
-          <ImportoCliccabile centesimi={voce.importo} destinazione={destinazione} categorie={categorie} />
+          <ImportoCliccabile centesimi={voce.importo} destinazione={destinazione} nomi={nomi} />
         );
         return (
           <tr
