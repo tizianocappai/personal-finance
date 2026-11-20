@@ -25,3 +25,9 @@ La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.
 ## Riepilogo annuale
 
 La pagina che, per un anno scelto, mostra mese per mese i totali di **Entrate** e **Uscite**, suddivisi per **Categoria**.
+
+## Backup
+
+Un file `.sqlite` con tutti i dati dell'app (**Movimenti** e **Categorie**, comprese le archiviate), per passare a un altro device o conservarne una copia.
+**Esportare** un Backup = salvarlo dove sceglie l'utente. **Importare** un Backup = sostituire tutti i dati del device con quelli del Backup (mai unirli). Le preferenze locali (tema) non fanno parte del Backup.
+_Da evitare_: archivio (si confonde con **Categoria archiviata**), sincronizzazione (un device alla volta).

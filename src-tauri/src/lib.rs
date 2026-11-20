@@ -2,15 +2,73 @@
 //! chiama la facciata `pf_core::Finanze` e restituisce il risultato o l'errore
 //! (serializzato come `ErroreApp`).
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
     Categoria, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
     RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
-use tauri::{Manager, State};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Emitter, Manager, State, Wry};
 
 const FILE_DATI: &str = "finanze.sqlite";
+
+// Voci del menu nativo: ognuna emette verso il frontend l'evento con lo stesso
+// nome, che avvia lo stesso flusso del menu «⋯». Stessi nomi del tipo
+// `EventoMenu` in `src/lib/menuNativo.ts`.
+const MENU_ESPORTA_BACKUP: &str = "menu-esporta-backup";
+const MENU_IMPORTA_BACKUP: &str = "menu-importa-backup";
+const VOCI_MENU: [&str; 2] = [MENU_ESPORTA_BACKUP, MENU_IMPORTA_BACKUP];
+
+/// Menu di default di Tauri (su macOS tiene Modifica › Copia/Incolla e le
+/// scorciatoie) con «Esporta backup…» e «Importa backup…» in cima al menu File.
+fn menu_nativo(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    let esporta = MenuItem::with_id(
+        app,
+        MENU_ESPORTA_BACKUP,
+        "Esporta backup…",
+        true,
+        None::<&str>,
+    )?;
+    let importa = MenuItem::with_id(
+        app,
+        MENU_IMPORTA_BACKUP,
+        "Importa backup…",
+        true,
+        None::<&str>,
+    )?;
+
+    let file = menu
+        .items()?
+        .into_iter()
+        .filter_map(|voce| voce.as_submenu().cloned())
+        .find(|sottomenu| sottomenu.text().is_ok_and(|testo| testo == "File"));
+    match file {
+        // Un separatore divide le voci di Backup da quelle già presenti.
+        Some(file) => {
+            file.prepend_items(&[&esporta, &importa, &PredefinedMenuItem::separator(app)?])?
+        }
+        // Linux: il menu di default non ha File; lo si crea con le sole voci
+        // di Backup, quindi senza separatore.
+        None => menu.prepend(&Submenu::with_items(
+            app,
+            "File",
+            true,
+            &[&esporta, &importa],
+        )?)?,
+    }
+    Ok(menu)
+}
+
+/// Inoltra al frontend i click sulle voci di Backup del menu nativo.
+fn inoltra_voce_menu(app: &AppHandle, id: &str) {
+    if VOCI_MENU.contains(&id) {
+        // L'emit fallisce solo se la finestra non c'è più: nulla da avviare.
+        let _ = app.emit(id, ());
+    }
+}
 
 struct Stato(Mutex<Finanze>);
 
@@ -121,9 +179,27 @@ fn riepilogo_annuale(stato: State<'_, Stato>, anno: i32) -> Result<RiepilogoAnnu
     stato.finanze().riepilogo_annuale(anno)
 }
 
+#[tauri::command]
+fn esporta_backup(stato: State<'_, Stato>, destinazione: PathBuf) -> Result<(), Errore> {
+    stato.finanze().esporta_backup(destinazione)
+}
+
+#[tauri::command]
+fn importa_backup(stato: State<'_, Stato>, sorgente: PathBuf) -> Result<(), Errore> {
+    stato.finanze().importa_backup(sorgente)
+}
+
+#[tauri::command]
+fn annulla_import(stato: State<'_, Stato>) -> Result<(), Errore> {
+    stato.finanze().annulla_import()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .menu(menu_nativo)
+        .on_menu_event(|app, evento| inoltra_voce_menu(app, evento.id().as_ref()))
         .setup(|app| {
             let cartella = app.path().app_data_dir()?;
             std::fs::create_dir_all(&cartella)?;
@@ -147,6 +223,9 @@ pub fn run() {
             elimina_categoria,
             riassegna_movimenti,
             riepilogo_annuale,
+            esporta_backup,
+            importa_backup,
+            annulla_import,
         ])
         .run(tauri::generate_context!())
         .expect("errore all'avvio dell'app");

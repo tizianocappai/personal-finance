@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router";
 
+import { MenuAltreAzioni } from "@/components/MenuAltreAzioni";
 import { SceltaTema } from "@/components/SceltaTema";
 import { percorsoRegistro } from "@/lib/filtro";
 import { annoDelRiepilogo } from "@/lib/riepilogo";
@@ -43,8 +44,9 @@ export function BarraSuperiore() {
             ))}
           </ul>
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
           <SceltaTema />
+          <MenuAltreAzioni />
         </div>
       </div>
     </header>

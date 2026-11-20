@@ -68,4 +68,11 @@ export const api = {
     comando<number>("riassegna_movimenti", { da, a }),
   // Riepilogo annuale
   riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
+  // Backup
+  /** Scrive un Backup di tutti i dati nel file `destinazione` (sostituendolo se esiste). */
+  esportaBackup: (destinazione: string) => comando<void>("esporta_backup", { destinazione }),
+  /** Sostituisce tutti i dati con quelli del Backup `sorgente` (validato da `core`; se fallisce, nulla cambia). */
+  importaBackup: (sorgente: string) => comando<void>("importa_backup", { sorgente }),
+  /** Ripristina i dati presenti prima dell'ultimo import (errore dedicato se non c'è nulla da annullare). */
+  annullaImport: () => comando<void>("annulla_import"),
 };

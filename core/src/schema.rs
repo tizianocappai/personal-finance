@@ -10,13 +10,47 @@ use crate::categoria::{Tipo, chiave_nome};
 
 type Migrazione = fn(&Transaction<'_>) -> rusqlite::Result<()>;
 
-const MIGRAZIONI: &[Migrazione] = &[schema_iniziale];
+const MIGRAZIONI: &[Migrazione] = &[schema_iniziale, riconoscimento_backup];
+
+/// `PRAGMA application_id` dei database dell'app ("PFNZ"): riconosce un Backup.
+const APPLICATION_ID: i32 = 0x5046_4E5A;
+
+/// Versione dello schema che questa versione dell'app sa gestire.
+pub(crate) fn versione_corrente() -> i64 {
+    MIGRAZIONI.len() as i64
+}
+
+/// Il database è dell'app: ha il suo `application_id` oppure, se è di una
+/// versione precedente alla migrazione 2 (`application_id` ancora 0), la
+/// versione 1 dello schema e le sue tabelle. Con `user_version` 0 le tabelle
+/// non bastano: le migrazioni proverebbero a ricrearle.
+pub(crate) fn e_dell_app(conn: &Connection) -> rusqlite::Result<bool> {
+    let application_id: i32 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
+    if application_id != 0 {
+        return Ok(application_id == APPLICATION_ID);
+    }
+    if versione(conn)? < 1 {
+        return Ok(false);
+    }
+    let tabelle: i64 = conn.query_row(
+        "SELECT count(*) FROM sqlite_schema
+         WHERE type = 'table' AND name IN ('categoria', 'movimento')",
+        [],
+        |r| r.get(0),
+    )?;
+    Ok(tabelle == 2)
+}
+
+/// Versione dello schema del database (`PRAGMA user_version`).
+pub(crate) fn versione(conn: &Connection) -> rusqlite::Result<i64> {
+    conn.pragma_query_value(None, "user_version", |r| r.get(0))
+}
 
 /// Attiva le foreign keys e applica le migrazioni mancanti, ognuna in una
 /// transazione.
 pub(crate) fn prepara(conn: &mut Connection) -> rusqlite::Result<()> {
     conn.pragma_update(None, "foreign_keys", true)?;
-    let versione: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let versione = versione(conn)?;
     for (indice, migrazione) in MIGRAZIONI.iter().enumerate().skip(versione as usize) {
         let tx = conn.transaction()?;
         migrazione(&tx)?;
@@ -79,4 +113,9 @@ fn schema_iniziale(tx: &Transaction<'_>) -> rusqlite::Result<()> {
         inserisci.execute(params![nome, chiave_nome(nome), tipo])?;
     }
     Ok(())
+}
+
+/// Versione 2: `application_id` dell'app, per riconoscere un Backup.
+fn riconoscimento_backup(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.pragma_update(None, "application_id", APPLICATION_ID)
 }

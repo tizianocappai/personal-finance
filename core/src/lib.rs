@@ -4,6 +4,7 @@
 //! SQLite. Nessuna dipendenza da Tauri: la UI chiama questa facciata tramite
 //! comandi sottili.
 
+mod backup;
 mod categoria;
 mod errore;
 mod importo;
@@ -11,7 +12,7 @@ mod movimento;
 mod riepilogo;
 mod schema;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
@@ -23,60 +24,81 @@ pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCatego
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
-    conn: Connection,
+    /// `None` solo se, dopo aver sostituito i dati, il file non si è potuto
+    /// riaprire: ogni operazione restituisce [`Errore::DatiNonDisponibili`].
+    conn: Option<Connection>,
+    /// File da cui è stata aperta; `None` per il database in memoria.
+    file: Option<PathBuf>,
 }
 
 impl Finanze {
     /// Apre (o crea) il database nel file indicato, applicando le migrazioni.
     pub fn apri(path: impl AsRef<Path>) -> Result<Self, Errore> {
-        Self::da_connessione(Connection::open(path)?)
+        let file = path.as_ref().to_path_buf();
+        Self::da_connessione(Connection::open(&file)?, Some(file))
     }
 
     /// Apre un database nuovo in memoria (usato nei test).
     pub fn in_memoria() -> Result<Self, Errore> {
-        Self::da_connessione(Connection::open_in_memory()?)
+        Self::da_connessione(Connection::open_in_memory()?, None)
     }
 
-    fn da_connessione(mut conn: Connection) -> Result<Self, Errore> {
+    fn da_connessione(mut conn: Connection, file: Option<PathBuf>) -> Result<Self, Errore> {
         schema::prepara(&mut conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn: Some(conn),
+            file,
+        })
+    }
+
+    fn conn(&self) -> Result<&Connection, Errore> {
+        self.conn.as_ref().ok_or(Errore::DatiNonDisponibili)
+    }
+
+    fn conn_mut(&mut self) -> Result<&mut Connection, Errore> {
+        self.conn.as_mut().ok_or(Errore::DatiNonDisponibili)
+    }
+
+    /// File dei dati, da sostituire con un import o con il suo annullamento.
+    fn file_sostituibile(&self) -> Result<PathBuf, Errore> {
+        self.file.clone().ok_or(Errore::ImportNonDisponibile)
     }
 
     /// Le Categorie che rispettano il filtro (vedi [`FiltroCategorie`]; il
     /// filtro di default le dà tutte), ordinate per Tipo (prima Entrata) e poi per nome.
     pub fn elenca_categorie(&self, filtro: &FiltroCategorie) -> Result<Vec<Categoria>, Errore> {
-        categoria::elenca(&self.conn, filtro)
+        categoria::elenca(self.conn()?, filtro)
     }
 
     /// Archivia una Categoria: non si può più scegliere per nuovi Movimenti,
     /// ma resta su quelli esistenti. Archiviarla di nuovo non fa nulla.
     pub fn archivia_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
-        categoria::imposta_archiviata(&self.conn, id, true)
+        categoria::imposta_archiviata(self.conn()?, id, true)
     }
 
     /// Riattiva una Categoria archiviata (la riporta in uso). Riattivarne una
     /// attiva non fa nulla.
     pub fn riattiva_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
-        categoria::imposta_archiviata(&self.conn, id, false)
+        categoria::imposta_archiviata(self.conn()?, id, false)
     }
 
     /// Crea una Categoria attiva del Tipo indicato. Il nome perde gli spazi ai
     /// bordi; il Tipo non si potrà più cambiare (ADR 0001).
     pub fn crea_categoria(&mut self, nome: &str, tipo: Tipo) -> Result<Categoria, Errore> {
-        categoria::crea(&mut self.conn, nome, tipo)
+        categoria::crea(self.conn_mut()?, nome, tipo)
     }
 
     /// Cambia il nome di una Categoria (stesse regole della creazione). I
     /// Movimenti che la usano mostrano subito il nuovo nome; il Tipo non cambia.
     pub fn rinomina_categoria(&mut self, id: i64, nome: &str) -> Result<Categoria, Errore> {
-        categoria::rinomina(&mut self.conn, id, nome)
+        categoria::rinomina(self.conn_mut()?, id, nome)
     }
 
     /// Elimina definitivamente una Categoria senza Movimenti e la restituisce
     /// com'era. Se ha Movimenti: [`Errore::CategoriaInUso`] (archiviala o
     /// riassegnali prima).
     pub fn elimina_categoria(&mut self, id: i64) -> Result<Categoria, Errore> {
-        categoria::elimina(&mut self.conn, id)
+        categoria::elimina(self.conn_mut()?, id)
     }
 
     /// «Annulla» dopo [`Finanze::elimina_categoria`]: ricrea, in un'unica
@@ -87,19 +109,19 @@ impl Finanze {
         &mut self,
         eliminata: &Categoria,
     ) -> Result<Categoria, Errore> {
-        categoria::annulla_eliminazione(&mut self.conn, eliminata)
+        categoria::annulla_eliminazione(self.conn_mut()?, eliminata)
     }
 
     /// Sposta tutti i Movimenti della Categoria `da` sulla Categoria `a`, in
     /// un'unica transazione: `a` dev'essere attiva e dello stesso Tipo (`da`
     /// può essere archiviata). Restituisce quanti Movimenti sono stati spostati.
     pub fn riassegna_movimenti(&mut self, da: i64, a: i64) -> Result<u32, Errore> {
-        categoria::riassegna_movimenti(&mut self.conn, da, a)
+        categoria::riassegna_movimenti(self.conn_mut()?, da, a)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.
     pub fn crea_movimento(&mut self, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
-        movimento::crea(&mut self.conn, nuovo)
+        movimento::crea(self.conn_mut()?, nuovo)
     }
 
     /// Sostituisce tutti i campi di un Movimento, con le stesse regole della
@@ -109,17 +131,17 @@ impl Finanze {
         id: i64,
         modificato: NuovoMovimento,
     ) -> Result<Movimento, Errore> {
-        movimento::modifica(&mut self.conn, id, modificato)
+        movimento::modifica(self.conn_mut()?, id, modificato)
     }
 
     /// Elimina definitivamente un Movimento (nessun undo).
     pub fn elimina_movimento(&mut self, id: i64) -> Result<(), Errore> {
-        movimento::elimina(&self.conn, id)
+        movimento::elimina(self.conn()?, id)
     }
 
     /// Tutti i Movimenti, dal più recente (a parità di data, l'ultimo inserito).
     pub fn elenca_movimenti(&self) -> Result<Vec<Movimento>, Errore> {
-        movimento::elenca(&self.conn)
+        movimento::elenca(self.conn()?)
     }
 
     /// I Movimenti che rispettano il filtro, nello stesso ordine di
@@ -128,13 +150,13 @@ impl Finanze {
         &self,
         filtro: &FiltroMovimenti,
     ) -> Result<Vec<Movimento>, Errore> {
-        movimento::elenca_filtrati(&self.conn, filtro)
+        movimento::elenca_filtrati(self.conn()?, filtro)
     }
 
     /// Numero, totale Entrate, totale Uscite e saldo dei Movimenti che
     /// rispettano il filtro.
     pub fn totali_movimenti(&self, filtro: &FiltroMovimenti) -> Result<TotaliMovimenti, Errore> {
-        movimento::totali(&self.conn, filtro)
+        movimento::totali(self.conn()?, filtro)
     }
 
     /// Gli anni da offrire nelle scelte Anno: quelli con almeno un Movimento,
@@ -145,13 +167,39 @@ impl Finanze {
         anno_corrente: i32,
         anno_mostrato: i32,
     ) -> Result<Vec<i32>, Errore> {
-        movimento::anni(&self.conn, anno_corrente, anno_mostrato)
+        movimento::anni(self.conn()?, anno_corrente, anno_mostrato)
     }
 
     /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,
     /// saldo, progressivo, conteggio e ripartizione per Categoria; lo stesso
     /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_disponibili`].
     pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
-        riepilogo::annuale(&self.conn, anno)
+        riepilogo::annuale(self.conn()?, anno)
+    }
+
+    /// Esporta un Backup: scrive in `destinazione` una copia consistente di
+    /// tutti i dati (Movimenti e Categorie, comprese le archiviate, con i loro
+    /// id). Il file dei dati dell'app e la sua copia pre-import non sono una
+    /// destinazione valida ([`Errore::BackupSuiDatiDellApp`]).
+    pub fn esporta_backup(&self, destinazione: impl AsRef<Path>) -> Result<(), Errore> {
+        backup::esporta(self.conn()?, self.file.as_deref(), destinazione.as_ref())
+    }
+
+    /// Importa un Backup: sostituisce tutti i dati (mai unione) con quelli di
+    /// `sorgente`, migrandolo se viene da una versione precedente dell'app.
+    /// La sostituzione è atomica: se fallisce, i dati attuali restano com'erano.
+    /// `Finanze` resta utilizzabile senza essere riaperta; solo se il file dei
+    /// dati non si riapre dopo la sostituzione l'errore è
+    /// [`Errore::DatiNonDisponibili`], come per ogni operazione successiva.
+    pub fn importa_backup(&mut self, sorgente: impl AsRef<Path>) -> Result<(), Errore> {
+        let file = self.file_sostituibile()?;
+        backup::importa(&mut self.conn, &file, sorgente.as_ref())
+    }
+
+    /// Annulla l'ultimo import: ripristina i dati presenti prima, con la
+    /// stessa sostituzione atomica dell'import.
+    pub fn annulla_import(&mut self) -> Result<(), Errore> {
+        let file = self.file_sostituibile()?;
+        backup::annulla_import(&mut self.conn, &file)
     }
 }

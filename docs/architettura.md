@@ -21,7 +21,7 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 
 ## Aggiungere un'operazione
 
-1. Test in `core/tests/<area>.rs` su `Finanze::in_memoria()`, solo API pubblica.
+1. Test in `core/tests/<area>.rs` su `Finanze::in_memoria()`, solo API pubblica. Eccezione: il Backup si testa su file temporanei (`Finanze::apri` in una cartella `tempfile`) e fixture in `core/tests/fixtures/`.
 2. `pub fn` su `Finanze`; i tipi pubblici nuovi con `#[derive(Serialize, Deserialize, TS)] #[ts(export)]`, riesportati da `lib.rs`.
 3. Comando in `src-tauri/src/lib.rs` e voce in `generate_handler![...]`. Gli argomenti arrivano in camelCase.
 4. `cargo test`, poi commit dei nuovi `src/bindings/*.ts`.
@@ -38,6 +38,8 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 - Logica condivisa dei form di Movimento: `src/components/movimenti/formMovimento.tsx`.
 - Colori degli importi: token `text-entrata` / `text-uscita` in `src/index.css`, sempre accompagnati da segno o etichetta.
 - Tema: `src/lib/tema.ts`, classe `dark` su `<html>`.
+- Backup: i flussi UI (dialog di file, comando, toast) stanno in `src/lib/backup.ts`, unico punto chiamato da ogni ingresso (menu «⋯» `src/components/MenuAltreAzioni.tsx`; menu nativo File, costruito in `src-tauri/src/lib.rs` dal menu di default di Tauri: ogni voce emette un evento che `src/lib/menuNativo.ts` inoltra alla stessa funzione). I dialog di file usano `tauri-plugin-dialog`: ogni permesso nuovo va in `src-tauri/capabilities/default.json`. «Importa backup…» si avvia con `chiediImportBackup()`, che apre la conferma `ConfermaImportBackup` (montata una volta in `App`). Dopo una sostituzione dei dati `datiSostituiti()` fa rimontare le pagine (chiave `useGenerazioneDati()` su `<Routes>`: dialog e form chiusi), torna a `#/registro` senza filtri e invalida tutte le query.
+- Import in `core` (`core/src/backup.rs`): valida il file (`application_id` della migrazione 2, o lo schema per i Backup della versione 1; `user_version` non più recente), lo copia e lo migra accanto al database, poi chiude la connessione, rinomina la copia sul file dei dati e la riapre. Fixture di test in `core/tests/fixtures/`.
 
 ## shadcn/ui
 

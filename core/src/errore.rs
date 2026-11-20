@@ -60,6 +60,24 @@ pub enum Errore {
         conteggio_movimenti(*movimenti)
     )]
     CategoriaInUso { nome: String, movimenti: u32 },
+
+    // Backup
+    #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
+    BackupNonSalvato,
+    #[error("Scegli un altro file: questo contiene i dati dell'app.")]
+    BackupSuiDatiDellApp,
+    #[error("Il file scelto non è un Backup di questa app: i dati attuali non sono cambiati.")]
+    BackupNonValido,
+    #[error("Il Backup viene da una versione più recente dell'app: aggiorna l'app e riprova.")]
+    BackupPiuRecente,
+    #[error("Backup non importato: i dati attuali non sono cambiati.")]
+    BackupNonImportato,
+    #[error("L'import di un Backup non è disponibile per il database in memoria.")]
+    ImportNonDisponibile,
+    #[error("Non c'è alcun import da annullare: i dati attuali non sono cambiati.")]
+    NessunImportDaAnnullare,
+    #[error("I dati non sono più leggibili da questa sessione: riavvia l'app.")]
+    DatiNonDisponibili,
 }
 
 /// "1 movimento", "3 movimenti".
@@ -98,6 +116,15 @@ pub enum CodiceErrore {
     MeseNonValido,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
+    // Backup
+    BackupNonSalvato,
+    BackupSuiDatiDellApp,
+    BackupNonValido,
+    BackupPiuRecente,
+    BackupNonImportato,
+    ImportNonDisponibile,
+    NessunImportDaAnnullare,
+    DatiNonDisponibili,
 }
 
 /// Forma serializzata di [`Errore`] (quella che riceve il frontend).
@@ -133,6 +160,15 @@ impl Errore {
             Errore::MeseNonValido => CodiceErrore::MeseNonValido,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
+            // Backup
+            Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
+            Errore::BackupSuiDatiDellApp => CodiceErrore::BackupSuiDatiDellApp,
+            Errore::BackupNonValido => CodiceErrore::BackupNonValido,
+            Errore::BackupPiuRecente => CodiceErrore::BackupPiuRecente,
+            Errore::BackupNonImportato => CodiceErrore::BackupNonImportato,
+            Errore::ImportNonDisponibile => CodiceErrore::ImportNonDisponibile,
+            Errore::NessunImportDaAnnullare => CodiceErrore::NessunImportDaAnnullare,
+            Errore::DatiNonDisponibili => CodiceErrore::DatiNonDisponibili,
         }
     }
 }
