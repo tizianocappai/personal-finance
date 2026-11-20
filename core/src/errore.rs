@@ -64,6 +64,14 @@ pub enum Errore {
     // Backup
     #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
     BackupNonSalvato,
+    #[error("Il file scelto non è un Backup di questa app: i dati attuali non sono cambiati.")]
+    BackupNonValido,
+    #[error("Il Backup viene da una versione più recente dell'app: aggiorna l'app e riprova.")]
+    BackupPiuRecente,
+    #[error("Backup non importato: i dati attuali non sono cambiati.")]
+    BackupNonImportato,
+    #[error("L'import di un Backup non è disponibile per il database in memoria.")]
+    ImportNonDisponibile,
 }
 
 /// "1 movimento", "3 movimenti".
@@ -104,6 +112,10 @@ pub enum CodiceErrore {
     CategoriaInUso,
     // Backup
     BackupNonSalvato,
+    BackupNonValido,
+    BackupPiuRecente,
+    BackupNonImportato,
+    ImportNonDisponibile,
 }
 
 /// Forma serializzata di [`Errore`] (quella che riceve il frontend).
@@ -141,6 +153,10 @@ impl Errore {
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
             // Backup
             Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
+            Errore::BackupNonValido => CodiceErrore::BackupNonValido,
+            Errore::BackupPiuRecente => CodiceErrore::BackupPiuRecente,
+            Errore::BackupNonImportato => CodiceErrore::BackupNonImportato,
+            Errore::ImportNonDisponibile => CodiceErrore::ImportNonDisponibile,
         }
     }
 }

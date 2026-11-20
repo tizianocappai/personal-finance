@@ -26,7 +26,6 @@ pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCatego
 pub struct Finanze {
     conn: Connection,
     /// File da cui è stata aperta; `None` per il database in memoria.
-    #[expect(dead_code, reason = "serve all'import del Backup (#21)")]
     file: Option<PathBuf>,
 }
 
@@ -165,5 +164,16 @@ impl Finanze {
     /// id).
     pub fn esporta_backup(&self, destinazione: impl AsRef<Path>) -> Result<(), Errore> {
         backup::esporta(&self.conn, destinazione.as_ref())
+    }
+
+    /// Importa un Backup: sostituisce tutti i dati (mai unione) con quelli di
+    /// `sorgente`, migrandolo se viene da una versione precedente dell'app.
+    /// La sostituzione è atomica: se fallisce, i dati attuali restano com'erano.
+    /// `Finanze` resta utilizzabile senza essere riaperta.
+    pub fn importa_backup(&mut self, sorgente: impl AsRef<Path>) -> Result<(), Errore> {
+        let Some(file) = &self.file else {
+            return Err(Errore::ImportNonDisponibile);
+        };
+        backup::importa(&mut self.conn, file, sorgente.as_ref())
     }
 }

@@ -1,6 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use pf_core::{Categoria, CodiceErrore, FiltroCategorie, Finanze, NuovoMovimento};
+use pf_core::{Categoria, CodiceErrore, FiltroCategorie, Finanze, Movimento, NuovoMovimento};
 
 fn apri(file: &Path) -> Finanze {
     Finanze::apri(file).expect("apertura")
@@ -113,4 +113,193 @@ fn esportare_in_una_cartella_inesistente_e_un_errore_di_backup_non_salvato() {
         1,
         "nessun file lasciato accanto al database"
     );
+}
+
+// Import
+
+/// Un Backup salvato da una versione dell'app con una sola migrazione.
+fn fixture(nome: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(nome)
+}
+
+/// Movimenti e Categorie, per confrontare i dati prima e dopo.
+fn dati(finanze: &Finanze) -> (Vec<Movimento>, Vec<Categoria>) {
+    (
+        finanze.elenca_movimenti().expect("elenco"),
+        categorie(finanze),
+    )
+}
+
+#[test]
+fn importare_un_backup_sostituisce_tutti_i_dati_con_quelli_del_backup_con_gli_stessi_id() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    registra(&mut origine, "2026-01-10", "Stipendio", "1.800,00");
+    registra(&mut origine, "2026-01-12", "Spesa", "45,90");
+    let palestra = origine
+        .crea_categoria("Palestra", pf_core::Tipo::Uscita)
+        .expect("creazione categoria");
+    origine
+        .archivia_categoria(palestra.id)
+        .expect("archiviazione");
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let mut destinazione = apri(&cartella.path().join("destinazione.sqlite"));
+    registra(&mut destinazione, "2025-06-01", "Casa", "700");
+    destinazione
+        .crea_categoria("Viaggi", pf_core::Tipo::Uscita)
+        .expect("creazione categoria");
+
+    destinazione.importa_backup(&backup).expect("import");
+
+    assert_eq!(dati(&destinazione), dati(&origine));
+}
+
+#[test]
+fn dopo_l_import_si_legge_e_si_scrive_senza_riaprire_e_i_dati_restano_nel_file() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    registra(&mut origine, "2026-01-12", "Spesa", "45,90");
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let file = cartella.path().join("destinazione.sqlite");
+    let mut destinazione = apri(&file);
+
+    destinazione.importa_backup(&backup).expect("import");
+    registra(&mut destinazione, "2026-01-13", "Casa", "700");
+
+    assert_eq!(destinazione.elenca_movimenti().expect("elenco").len(), 2);
+    drop(destinazione);
+    assert_eq!(apri(&file).elenca_movimenti().expect("elenco").len(), 2);
+}
+
+#[test]
+fn importare_un_backup_nel_database_in_memoria_e_un_errore_dedicato() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let backup = cartella.path().join("backup.sqlite");
+    apri(&cartella.path().join("origine.sqlite"))
+        .esporta_backup(&backup)
+        .expect("export");
+    let mut finanze = Finanze::in_memoria().expect("database in memoria");
+
+    let errore = finanze
+        .importa_backup(&backup)
+        .expect_err("import rifiutato");
+
+    assert_eq!(errore.codice(), CodiceErrore::ImportNonDisponibile);
+    assert_eq!(
+        errore.to_string(),
+        "L'import di un Backup non è disponibile per il database in memoria."
+    );
+}
+
+/// Import rifiutato con `codice`, senza toccare i dati né lasciare file accanto
+/// al database.
+fn assert_import_rifiutato(sorgente: &Path, codice: CodiceErrore, messaggio: &str) {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let file = cartella.path().join("finanze.sqlite");
+    let mut finanze = apri(&file);
+    registra(&mut finanze, "2026-01-12", "Spesa", "45,90");
+    let prima = dati(&finanze);
+
+    let errore = finanze
+        .importa_backup(sorgente)
+        .expect_err("import rifiutato");
+
+    assert_eq!(errore.codice(), codice);
+    assert_eq!(errore.to_string(), messaggio);
+    assert_eq!(dati(&finanze), prima);
+    drop(finanze);
+    assert_eq!(dati(&apri(&file)), prima);
+    assert_eq!(
+        std::fs::read_dir(cartella.path())
+            .expect("cartella")
+            .count(),
+        1,
+        "nessun file lasciato accanto al database"
+    );
+}
+
+const NON_VALIDO: &str =
+    "Il file scelto non è un Backup di questa app: i dati attuali non sono cambiati.";
+
+#[test]
+fn un_file_che_non_e_sqlite_viene_rifiutato_e_i_dati_restano_intatti() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let testo = cartella.path().join("note.sqlite");
+    std::fs::write(&testo, "solo testo, nessun database").expect("scrittura");
+
+    assert_import_rifiutato(&testo, CodiceErrore::BackupNonValido, NON_VALIDO);
+}
+
+#[test]
+fn un_file_vuoto_viene_rifiutato_e_i_dati_restano_intatti() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let vuoto = cartella.path().join("vuoto.sqlite");
+    std::fs::write(&vuoto, "").expect("scrittura");
+
+    assert_import_rifiutato(&vuoto, CodiceErrore::BackupNonValido, NON_VALIDO);
+}
+
+#[test]
+fn un_database_sqlite_di_un_altra_app_viene_rifiutato_e_i_dati_restano_intatti() {
+    assert_import_rifiutato(
+        &fixture("altra-app.sqlite"),
+        CodiceErrore::BackupNonValido,
+        NON_VALIDO,
+    );
+}
+
+#[test]
+fn un_file_inesistente_non_viene_importato_e_i_dati_restano_intatti() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+
+    assert_import_rifiutato(
+        &cartella.path().join("sparito.sqlite"),
+        CodiceErrore::BackupNonImportato,
+        "Backup non importato: i dati attuali non sono cambiati.",
+    );
+}
+
+#[test]
+fn un_backup_di_una_versione_piu_recente_viene_rifiutato_e_i_dati_restano_intatti() {
+    assert_import_rifiutato(
+        &fixture("backup-versione-futura.sqlite"),
+        CodiceErrore::BackupPiuRecente,
+        "Il Backup viene da una versione più recente dell'app: aggiorna l'app e riprova.",
+    );
+}
+
+#[test]
+fn un_backup_di_una_versione_precedente_viene_importato_e_migrato() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let file = cartella.path().join("finanze.sqlite");
+    let mut finanze = apri(&file);
+    let sorgente = fixture("backup-versione-1.sqlite");
+
+    finanze.importa_backup(&sorgente).expect("import");
+
+    let movimenti = finanze.elenca_movimenti().expect("elenco");
+    assert_eq!(
+        movimenti
+            .iter()
+            .map(|m| m.descrizione.as_deref().unwrap_or_default())
+            .collect::<Vec<_>>(),
+        [
+            "Svago 2025-12-20",
+            "Spesa 2025-12-05",
+            "Stipendio 2025-12-01"
+        ]
+    );
+    assert!(categoria(&finanze, "Palestra").archiviata);
+    registra(&mut finanze, "2026-01-02", "Casa", "700");
+    // Un Backup esportato dopo la migrazione si importa a sua volta.
+    let riesportato = cartella.path().join("riesportato.sqlite");
+    finanze.esporta_backup(&riesportato).expect("export");
+    let mut altro = apri(&cartella.path().join("altro.sqlite"));
+    altro.importa_backup(&riesportato).expect("import");
+    assert_eq!(dati(&altro), dati(&finanze));
+    assert!(sorgente.exists(), "il Backup scelto non viene toccato");
 }
