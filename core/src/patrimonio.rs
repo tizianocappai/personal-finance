@@ -435,7 +435,10 @@ fn copie_disponibili(
         if corrente.precede(anno, periodo.mese) {
             continue;
         }
-        let (anno_sorgente, mese_sorgente) = valore::precedente(anno, periodo.mese, distanza);
+        let Some((anno_sorgente, mese_sorgente)) = valore::precedente(anno, periodo.mese, distanza)
+        else {
+            continue;
+        };
         periodo.copia_disponibile = stmt.query_row(
             params![anno, periodo.mese, anno_sorgente, mese_sorgente],
             |riga| riga.get(0),
@@ -464,10 +467,11 @@ fn recap(
             .find(|l| l.lato == lato)
             .and_then(|l| l.totali[indice])
     };
-    let netto_precedente = if corrente.precede(anno - 1, 12) {
-        None
-    } else {
-        netto_del_mese(conn, anno - 1, 12)?
+    let netto_precedente = match anno.checked_sub(1) {
+        Some(precedente) if !corrente.precede(precedente, 12) => {
+            netto_del_mese(conn, precedente, 12)?
+        }
+        _ => None,
     };
     let variazione = netto_precedente.map(|precedente| netto - precedente);
     Ok(Some(RecapPatrimonio {

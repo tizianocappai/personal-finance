@@ -189,3 +189,18 @@ fn la_serie_del_netto_segue_i_periodi_vuota_nei_periodi_senza_netto() {
     attesa[2] = Some(30_000);
     assert_eq!(recap.serie, attesa);
 }
+
+#[test]
+fn al_primo_anno_rappresentabile_il_recap_non_ha_netto_precedente() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, i32::MIN, 1, "100");
+
+    let recap = finanze
+        .patrimonio_annuale(i32::MIN, 2026, 12, Vista::Mese)
+        .expect("lettura")
+        .recap
+        .expect("recap");
+
+    assert_eq!((recap.netto, recap.netto_precedente), (10_000, None));
+}

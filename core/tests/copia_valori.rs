@@ -313,3 +313,26 @@ fn nei_periodi_futuri_la_copia_non_e_disponibile() {
     assert_eq!(disponibili(Vista::Mese), vec![false; 12]);
     assert_eq!(disponibili(Vista::Trimestre), vec![false; 4]);
 }
+
+#[test]
+fn al_primo_anno_rappresentabile_non_c_e_un_periodo_precedente_da_copiare() {
+    let mut finanze = finanze();
+    crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+
+    assert_eq!(
+        finanze
+            .copia_dal_mese_precedente(i32::MIN, 1)
+            .expect("copia"),
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        finanze
+            .copia_dal_trimestre_precedente(i32::MIN, 3)
+            .expect("copia"),
+        Vec::<i64>::new()
+    );
+    let patrimonio = finanze
+        .patrimonio_annuale(i32::MIN, 2026, 12, Vista::Mese)
+        .expect("lettura");
+    assert!(patrimonio.periodi.iter().all(|p| !p.copia_disponibile));
+}

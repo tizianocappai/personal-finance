@@ -63,7 +63,9 @@ pub(crate) fn copia_dal_precedente(
     distanza: u32,
 ) -> Result<Vec<i64>, Errore> {
     valida_mese(mese)?;
-    let (anno_sorgente, mese_sorgente) = precedente(anno, mese, distanza);
+    let Some((anno_sorgente, mese_sorgente)) = precedente(anno, mese, distanza) else {
+        return Ok(Vec::new());
+    };
     let tx = conn.transaction()?;
     let copiate = {
         let mut stmt = tx.prepare(
@@ -83,10 +85,13 @@ pub(crate) fn copia_dal_precedente(
     Ok(copiate)
 }
 
-/// Anno e mese che vengono `distanza` mesi prima di `mese` di `anno`.
-pub(crate) fn precedente(anno: i32, mese: u32, distanza: u32) -> (i32, u32) {
-    let indice = anno * 12 + mese as i32 - 1 - distanza as i32;
-    (indice.div_euclid(12), indice.rem_euclid(12) as u32 + 1)
+/// Anno e mese che vengono `distanza` mesi prima di `mese` di `anno`;
+/// `None` se cadono prima del primo anno rappresentabile.
+pub(crate) fn precedente(anno: i32, mese: u32, distanza: u32) -> Option<(i32, u32)> {
+    let indice = i64::from(anno) * 12 + i64::from(mese) - 1 - i64::from(distanza);
+    let anno = i32::try_from(indice.div_euclid(12)).ok()?;
+    let mese = u32::try_from(indice.rem_euclid(12)).expect("resto fra 0 e 11") + 1;
+    Some((anno, mese))
 }
 
 fn valida_mese(mese: u32) -> Result<(), Errore> {
