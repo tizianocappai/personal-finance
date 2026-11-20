@@ -35,6 +35,11 @@ Indicano un **Movimento** senza **Conto**, non un Conto. «Nessun conto» è la 
 
 Spostare tutti i **Movimenti** di una **Categoria** verso un'altra Categoria attiva dello stesso **Tipo**, oppure tutti i Movimenti di un **Conto** verso un altro Conto attivo o verso «Nessun conto». Serve, tra l'altro, a svuotare una Categoria o un Conto per poterli eliminare.
 
+## Duplicare
+
+Creare un nuovo **Movimento** identico a uno esistente (stessa data, **Tipo**, **Categoria**, **Conto**, importo e descrizione), da ritoccare poi se serve. Come per ogni nuovo Movimento, Categoria e Conto devono essere attivi: un Movimento con una **Categoria archiviata** o un **Conto archiviato** non si duplica.
+_Da evitare_: copiare, clonare.
+
 ## Registro
 
 La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.

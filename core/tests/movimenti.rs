@@ -382,3 +382,71 @@ fn eliminare_un_movimento_inesistente_e_un_errore_dedicato() {
     assert_eq!(errore.codice(), CodiceErrore::MovimentoNonTrovato);
     assert_eq!(finanze.elenca_movimenti().expect("elenco"), [resta]);
 }
+
+#[test]
+fn un_movimento_duplicato_ha_gli_stessi_campi_e_compare_sopra_l_originale() {
+    let mut finanze = finanze();
+    let conto = finanze.crea_conto("Carta").expect("conto");
+    let originale = finanze
+        .crea_movimento(NuovoMovimento {
+            conto_id: Some(conto.id),
+            descrizione: Some("Supermercato".into()),
+            ..nuovo(&finanze, "2026-03-02", "Spesa", "45,90")
+        })
+        .expect("creazione");
+
+    let copia = finanze
+        .duplica_movimento(originale.id)
+        .expect("duplicazione");
+
+    assert_ne!(copia.id, originale.id);
+    assert_eq!(
+        Movimento {
+            id: originale.id,
+            ..copia.clone()
+        },
+        originale
+    );
+    assert_eq!(
+        finanze.elenca_movimenti().expect("elenco"),
+        [copia, originale]
+    );
+    assert_eq!(categoria(&finanze, "Spesa").movimenti, 2);
+}
+
+#[test]
+fn duplicare_con_categoria_o_conto_archiviati_e_rifiutato() {
+    let mut finanze = finanze();
+    let conto = finanze.crea_conto("Carta").expect("conto");
+    let con_conto = finanze
+        .crea_movimento(NuovoMovimento {
+            conto_id: Some(conto.id),
+            ..nuovo(&finanze, "2026-03-02", "Spesa", "10")
+        })
+        .expect("creazione");
+    let svago = crea(&mut finanze, "2026-03-01", "Svago", "20");
+    finanze
+        .archivia_conto(conto.id)
+        .expect("archiviazione conto");
+    finanze
+        .archivia_categoria(categoria(&finanze, "Svago").id)
+        .expect("archiviazione categoria");
+    let prima = finanze.elenca_movimenti().expect("elenco");
+
+    let errore_conto = finanze.duplica_movimento(con_conto.id).unwrap_err();
+    let errore_categoria = finanze.duplica_movimento(svago.id).unwrap_err();
+
+    assert_eq!(errore_conto.codice(), CodiceErrore::ContoArchiviato);
+    assert_eq!(errore_categoria.codice(), CodiceErrore::CategoriaArchiviata);
+    assert_eq!(finanze.elenca_movimenti().expect("elenco"), prima);
+}
+
+#[test]
+fn duplicare_un_movimento_inesistente_e_un_errore_dedicato() {
+    let mut finanze = finanze();
+
+    let errore = finanze.duplica_movimento(9999).unwrap_err();
+
+    assert_eq!(errore.codice(), CodiceErrore::MovimentoNonTrovato);
+    assert!(finanze.elenca_movimenti().expect("elenco").is_empty());
+}

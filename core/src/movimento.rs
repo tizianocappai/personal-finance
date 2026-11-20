@@ -161,6 +161,41 @@ pub(crate) fn modifica(
     Ok(movimento)
 }
 
+/// Crea una copia del Movimento `id`, con gli stessi campi e un nuovo id. Come
+/// un nuovo Movimento, Categoria e Conto (se c'è) devono essere attivi.
+pub(crate) fn duplica(conn: &mut Connection, id: i64) -> Result<Movimento, Errore> {
+    let tx = conn.transaction()?;
+    let originale = tx
+        .query_row(
+            &format!("SELECT {COLONNE} FROM movimento WHERE id = ?1"),
+            [id],
+            Movimento::da_riga,
+        )
+        .optional()?
+        .ok_or(Errore::MovimentoNonTrovato)?;
+    verifica_categoria(&tx, originale.categoria_id, originale.tipo, None)?;
+    if let Some(conto_id) = originale.conto_id {
+        verifica_conto(&tx, conto_id, None)?;
+    }
+    let copia = tx.query_row(
+        &format!(
+            "INSERT INTO movimento (data, tipo, categoria_id, conto_id, importo_centesimi, descrizione)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {COLONNE}"
+        ),
+        params![
+            originale.data,
+            originale.tipo,
+            originale.categoria_id,
+            originale.conto_id,
+            originale.importo.centesimi(),
+            originale.descrizione
+        ],
+        Movimento::da_riga,
+    )?;
+    tx.commit()?;
+    Ok(copia)
+}
+
 pub(crate) fn elimina(conn: &Connection, id: i64) -> Result<(), Errore> {
     match conn.execute("DELETE FROM movimento WHERE id = ?1", [id])? {
         0 => Err(Errore::MovimentoNonTrovato),

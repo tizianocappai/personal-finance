@@ -190,6 +190,11 @@ impl Finanze {
         movimento::modifica(self.conn_mut()?, id, modificato)
     }
 
+    /// Copia il Movimento `id` in un nuovo Movimento con gli stessi campi.
+    pub fn duplica_movimento(&mut self, id: i64) -> Result<Movimento, Errore> {
+        movimento::duplica(self.conn_mut()?, id)
+    }
+
     /// Elimina definitivamente un Movimento (nessun undo).
     pub fn elimina_movimento(&mut self, id: i64) -> Result<(), Errore> {
         movimento::elimina(self.conn()?, id)

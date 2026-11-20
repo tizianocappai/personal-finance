@@ -3,13 +3,16 @@ import { toast } from "sonner";
 
 import type { Movimento } from "@/bindings/Movimento";
 import { Button } from "@/components/ui/button";
+import { evidenziaMovimento } from "@/lib/evidenza";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
-import { useEliminaMovimento } from "@/lib/query";
+import { useDuplicaMovimento, useEliminaMovimento } from "@/lib/query";
 
 /**
- * Azioni di una riga del Registro: «Modifica» ed «Elimina». «Elimina» chiede
- * conferma nella riga («Eliminare? [Elimina] [Annulla]»): focus su Elimina,
- * Esc annulla. Nessun undo.
+ * Azioni di una riga del Registro: «Modifica», «Duplica» ed «Elimina».
+ * «Duplica» crea subito una copia identica, che compare sopra l'originale ed è
+ * evidenziata (ha gli stessi campi, quindi passa gli stessi filtri); il focus
+ * resta su «Duplica». «Elimina» chiede conferma nella riga («Eliminare?
+ * [Elimina] [Annulla]»): focus su Elimina, Esc annulla. Nessun undo.
  */
 export function AzioniMovimento({
   movimento,
@@ -27,7 +30,20 @@ export function AzioniMovimento({
   /** Per riportare il focus sul pulsante che ha aperto modifica o conferma. */
   refPulsante: (azione: "modifica" | "elimina", el: HTMLButtonElement | null) => void;
 }) {
+  const duplica = useDuplicaMovimento();
   const descritto = `${formattaData(movimento.data)}, ${formattaImportoConSegno(movimento.importo, movimento.tipo)}`;
+
+  function duplicaMovimento() {
+    if (duplica.isPending) return;
+    // `mutateAsync`: la riga può sparire (es. eliminata) prima che finisca.
+    duplica.mutateAsync(movimento.id).then(
+      (copia) => {
+        evidenziaMovimento(copia.id);
+        toast.success(`Duplicato: ${formattaData(copia.data)} · ${formattaImportoConSegno(copia.importo, copia.tipo)}`);
+      },
+      (errore: Error) => toast.error(`Movimento non duplicato: ${errore.message}`),
+    );
+  }
 
   if (inConferma) {
     return <ConfermaEliminazione movimento={movimento} descritto={descritto} onAnnulla={onAnnullaConferma} />;
@@ -42,6 +58,9 @@ export function AzioniMovimento({
         aria-label={`Modifica ${descritto}`}
       >
         Modifica
+      </Button>
+      <Button variant="ghost" size="sm" onClick={duplicaMovimento} aria-label={`Duplica ${descritto}`}>
+        Duplica
       </Button>
       <Button
         ref={(el) => refPulsante("elimina", el)}

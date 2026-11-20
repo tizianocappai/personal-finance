@@ -65,6 +65,7 @@ export const api = {
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>
     comando<Movimento>("modifica_movimento", { id, modificato }),
+  duplicaMovimento: (id: number) => comando<Movimento>("duplica_movimento", { id }),
   eliminaMovimento: (id: number) => comando<void>("elimina_movimento", { id }),
   elencaMovimentiFiltrati: (filtro: FiltroMovimenti) =>
     comando<Movimento[]>("elenca_movimenti_filtrati", { filtro }),

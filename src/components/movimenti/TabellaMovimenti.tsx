@@ -100,7 +100,7 @@ export function TabellaMovimenti({
               {etichetta}
             </IntestazioneOrdinabile>
           ))}
-          <th scope="col" className="w-44 py-2 pl-3 font-medium">
+          <th scope="col" className="w-60 py-2 pl-3 font-medium">
             <span className="sr-only">Azioni</span>
           </th>
         </tr>

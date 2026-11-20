@@ -227,6 +227,11 @@ fn modifica_movimento(
 }
 
 #[tauri::command]
+fn duplica_movimento(stato: State<'_, Stato>, id: i64) -> Result<Movimento, Errore> {
+    stato.finanze().duplica_movimento(id)
+}
+
+#[tauri::command]
 fn elimina_movimento(stato: State<'_, Stato>, id: i64) -> Result<(), Errore> {
     stato.finanze().elimina_movimento(id)
 }
@@ -318,6 +323,7 @@ pub fn run() {
             riassegna_movimenti_conto,
             crea_movimento,
             modifica_movimento,
+            duplica_movimento,
             elimina_movimento,
             elenca_movimenti_filtrati,
             totali_movimenti,

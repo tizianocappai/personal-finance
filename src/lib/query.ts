@@ -179,6 +179,13 @@ export function useModificaMovimento() {
   });
 }
 
+export function useDuplicaMovimento() {
+  return useMutation({
+    mutationFn: api.duplicaMovimento,
+    onSuccess: invalidaDopoScritturaMovimenti,
+  });
+}
+
 export function useEliminaMovimento() {
   return useMutation({
     mutationFn: api.eliminaMovimento,
