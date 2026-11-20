@@ -2,6 +2,7 @@ import { SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 
 import { TabCategorie } from "@/components/categorie/TabCategorie";
+import { TabConti } from "@/components/conti/TabConti";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -71,8 +72,8 @@ export function Impostazioni() {
           <TabsContent value="categorie" className="-mx-4 min-h-0 overflow-y-auto px-4 pt-2">
             <TabCategorie onFormRiga={segnalaFormRiga} />
           </TabsContent>
-          <TabsContent value="conti" className="pt-2">
-            <p className="py-12 text-center text-muted-foreground">La gestione dei Conti arriverà presto.</p>
+          <TabsContent value="conti" className="-mx-4 min-h-0 overflow-y-auto px-4 pt-2">
+            <TabConti onFormRiga={segnalaFormRiga} />
           </TabsContent>
         </Tabs>
       </DialogContent>
