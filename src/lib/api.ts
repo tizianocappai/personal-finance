@@ -52,6 +52,12 @@ export const api = {
   /** Tutti i Conti: prima gli attivi, poi gli archiviati, ognuno in ordine alfabetico. */
   elencaConti: () => comando<Conto[]>("elenca_conti"),
   creaConto: (nome: string) => comando<Conto>("crea_conto", { nome }),
+  rinominaConto: (id: number, nome: string) => comando<Conto>("rinomina_conto", { id, nome }),
+  archiviaConto: (id: number) => comando<Conto>("archivia_conto", { id }),
+  riattivaConto: (id: number) => comando<Conto>("riattiva_conto", { id }),
+  eliminaConto: (id: number) => comando<Conto>("elimina_conto", { id }),
+  /** «Annulla» dopo `eliminaConto`: ricrea il Conto com'era, con lo stesso id (un'unica operazione di `core`). */
+  annullaEliminazioneConto: (eliminato: Conto) => comando<Conto>("annulla_eliminazione_conto", { eliminato }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

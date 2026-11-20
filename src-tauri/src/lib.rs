@@ -179,6 +179,31 @@ fn crea_conto(stato: State<'_, Stato>, nome: String) -> Result<Conto, Errore> {
 }
 
 #[tauri::command]
+fn rinomina_conto(stato: State<'_, Stato>, id: i64, nome: String) -> Result<Conto, Errore> {
+    stato.finanze().rinomina_conto(id, &nome)
+}
+
+#[tauri::command]
+fn archivia_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().archivia_conto(id)
+}
+
+#[tauri::command]
+fn riattiva_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().riattiva_conto(id)
+}
+
+#[tauri::command]
+fn elimina_conto(stato: State<'_, Stato>, id: i64) -> Result<Conto, Errore> {
+    stato.finanze().elimina_conto(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_conto(stato: State<'_, Stato>, eliminato: Conto) -> Result<Conto, Errore> {
+    stato.finanze().annulla_eliminazione_conto(&eliminato)
+}
+
+#[tauri::command]
 fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     stato.finanze().crea_movimento(nuovo)
 }
@@ -276,6 +301,11 @@ pub fn run() {
             annulla_eliminazione_categoria,
             elenca_conti,
             crea_conto,
+            rinomina_conto,
+            archivia_conto,
+            riattiva_conto,
+            elimina_conto,
+            annulla_eliminazione_conto,
             crea_movimento,
             modifica_movimento,
             elimina_movimento,

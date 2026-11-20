@@ -65,6 +65,38 @@ export function useCreaConto() {
   });
 }
 
+export function useRinominaConto() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaConto(id, nome),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.conti }),
+  });
+}
+
+/** Archivia (`archiviato: true`) o riattiva un Conto. */
+export function useArchiviaConto() {
+  return useMutation({
+    mutationFn: ({ id, archiviato }: { id: number; archiviato: boolean }) =>
+      archiviato ? api.archiviaConto(id) : api.riattivaConto(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.conti }),
+  });
+}
+
+/** Elimina un Conto senza Movimenti; restituisce il Conto com'era (per «Annulla»). */
+export function useEliminaConto() {
+  return useMutation({
+    mutationFn: api.eliminaConto,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.conti }),
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` ricrea il Conto com'era (nome, archiviazione, id). */
+export function useAnnullaEliminazioneConto() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneConto,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.conti }),
+  });
+}
+
 // Movimenti
 
 // Le chiavi filtrate iniziano con `chiavi.movimenti`: invalidare quella le aggiorna tutte.

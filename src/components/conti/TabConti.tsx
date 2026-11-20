@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
 import { AggiungiConto } from "@/components/conti/AggiungiConto";
-import { RigaConto } from "@/components/conti/RigaConto";
+import { RigaConto, type AzioneRigaConto } from "@/components/conti/RigaConto";
 import { Button } from "@/components/ui/button";
 import { useConti } from "@/lib/query";
 
 /** Riga con un form aperto al posto delle azioni (uno alla volta nel tab). */
-type InModifica = { id: number } | null;
+type InModifica = { id: number; azione: AzioneRigaConto } | null;
 
 /**
  * Tab «Conti» delle Impostazioni: aggiunta e una sola lista, prima i Conti
@@ -15,9 +15,8 @@ type InModifica = { id: number } | null;
  */
 export function TabConti({ onFormRiga }: { onFormRiga: (aperto: boolean) => void }) {
   // Come nel tab «Categorie», lo stato vive qui: chiudere la modale o cambiare
-  // tab smonta il pannello e chiude il form. Le righe non hanno ancora form
-  // (rinomina e riassegnazione arrivano con il ciclo di vita del Conto).
-  const [inModifica] = useState<InModifica>(null);
+  // tab smonta il pannello e chiude il form.
+  const [inModifica, setInModifica] = useState<InModifica>(null);
   useEffect(() => {
     onFormRiga(inModifica !== null);
     return () => onFormRiga(false);
@@ -27,15 +26,21 @@ export function TabConti({ onFormRiga }: { onFormRiga: (aperto: boolean) => void
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground">
         Il Conto indica da dove esce o dove arriva il denaro di un movimento. Vale per entrate e uscite ed è
-        facoltativo.
+        facoltativo. Un Conto con movimenti non si elimina: archivialo, oppure riassegna prima i suoi movimenti.
       </p>
       <AggiungiConto />
-      <ElencoConti />
+      <ElencoConti inModifica={inModifica} onModifica={setInModifica} />
     </div>
   );
 }
 
-function ElencoConti() {
+function ElencoConti({
+  inModifica,
+  onModifica,
+}: {
+  inModifica: InModifica;
+  onModifica: (inModifica: InModifica) => void;
+}) {
   const { data: conti, isPending, error, refetch } = useConti();
 
   if (isPending) {
@@ -66,7 +71,13 @@ function ElencoConti() {
   return (
     <ul aria-label="Conti" className="divide-y border-y">
       {conti.map((conto) => (
-        <RigaConto key={conto.id} conto={conto} />
+        <RigaConto
+          key={conto.id}
+          conto={conto}
+          inModifica={inModifica?.id === conto.id ? inModifica.azione : null}
+          onAzione={(azione) => onModifica({ id: conto.id, azione })}
+          onFine={() => onModifica(null)}
+        />
       ))}
     </ul>
   );

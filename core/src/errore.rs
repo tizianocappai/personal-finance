@@ -29,6 +29,8 @@ pub enum Errore {
     ContoNonTrovato,
     #[error("Esiste già un conto chiamato «{nome}».")]
     NomeContoDuplicato { nome: String },
+    #[error("Esiste già un conto chiamato «{nome}», archiviato: riattivalo invece di ricrearlo.")]
+    NomeContoDuplicatoArchiviato { nome: String },
     #[error("Conto archiviato: scegline uno attivo.")]
     ContoArchiviato,
 
@@ -68,6 +70,13 @@ pub enum Errore {
         conteggio_movimenti(*movimenti)
     )]
     CategoriaInUso { nome: String, movimenti: u32 },
+
+    // Eliminazione di Conto
+    #[error(
+        "«{nome}» ha {}: archivialo per non usarlo più, oppure riassegna prima i movimenti.",
+        conteggio_movimenti(*movimenti)
+    )]
+    ContoInUso { nome: String, movimenti: u32 },
 
     // Backup
     #[error("Backup non salvato: controlla che la cartella esista e sia scrivibile.")]
@@ -110,6 +119,7 @@ pub enum CodiceErrore {
     // Conto
     ContoNonTrovato,
     NomeContoDuplicato,
+    NomeContoDuplicatoArchiviato,
     ContoArchiviato,
     // Movimento
     MovimentoNonTrovato,
@@ -128,6 +138,8 @@ pub enum CodiceErrore {
     MeseNonValido,
     // Eliminazione e riassegnazione di Categoria
     CategoriaInUso,
+    // Eliminazione di Conto
+    ContoInUso,
     // Backup
     BackupNonSalvato,
     BackupSuiDatiDellApp,
@@ -158,6 +170,9 @@ impl Errore {
             // Conto
             Errore::ContoNonTrovato => CodiceErrore::ContoNonTrovato,
             Errore::NomeContoDuplicato { .. } => CodiceErrore::NomeContoDuplicato,
+            Errore::NomeContoDuplicatoArchiviato { .. } => {
+                CodiceErrore::NomeContoDuplicatoArchiviato
+            }
             Errore::ContoArchiviato => CodiceErrore::ContoArchiviato,
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
@@ -176,6 +191,8 @@ impl Errore {
             Errore::MeseNonValido => CodiceErrore::MeseNonValido,
             // Eliminazione e riassegnazione di Categoria
             Errore::CategoriaInUso { .. } => CodiceErrore::CategoriaInUso,
+            // Eliminazione di Conto
+            Errore::ContoInUso { .. } => CodiceErrore::ContoInUso,
             // Backup
             Errore::BackupNonSalvato => CodiceErrore::BackupNonSalvato,
             Errore::BackupSuiDatiDellApp => CodiceErrore::BackupSuiDatiDellApp,
