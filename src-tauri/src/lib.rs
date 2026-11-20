@@ -261,6 +261,15 @@ fn cancella_valore(
 }
 
 #[tauri::command]
+fn copia_dal_mese_precedente(
+    stato: State<'_, Stato>,
+    anno: i32,
+    mese: u32,
+) -> Result<Vec<i64>, Errore> {
+    stato.finanze().copia_dal_mese_precedente(anno, mese)
+}
+
+#[tauri::command]
 fn patrimonio_annuale(
     stato: State<'_, Stato>,
     anno: i32,
@@ -446,6 +455,7 @@ pub fn run() {
             crea_voce_patrimoniale,
             imposta_valore,
             cancella_valore,
+            copia_dal_mese_precedente,
             patrimonio_annuale,
             anni_disponibili_patrimonio,
             crea_movimento,

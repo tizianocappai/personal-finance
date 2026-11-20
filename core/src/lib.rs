@@ -283,6 +283,16 @@ impl Finanze {
         valore::cancella(self.conn_mut()?, voce_id, anno, mese)
     }
 
+    /// «Copia dal mese precedente»: riempie il mese (1–12) di destinazione
+    /// con i Valori del mese prima (dicembre dell'anno precedente per
+    /// gennaio). Copia solo nelle Voci senza Valore nel mese di
+    /// destinazione che hanno un Valore nel mese prima: non sovrascrive mai.
+    /// I Valori copiati sono Valori a tutti gli effetti. Restituisce gli id
+    /// delle Voci in cui ha copiato un Valore: tanti quanti i Valori copiati.
+    pub fn copia_dal_mese_precedente(&mut self, anno: i32, mese: u32) -> Result<Vec<i64>, Errore> {
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, 1)
+    }
+
     /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: 12
     /// periodi mensili e, per lato (prima le Attività), le Categorie
     /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine

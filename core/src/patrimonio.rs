@@ -10,7 +10,7 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::{Errore, Importo, Lato};
+use crate::{Errore, Importo, Lato, valore};
 
 /// Il Patrimonio di un anno: i periodi (colonne) e, per lato, le Categorie
 /// patrimoniali con le loro Voci (righe).
@@ -40,6 +40,9 @@ pub struct PeriodoPatrimonio {
     pub parziale: bool,
     /// Le Voci che rendono parziale il periodo, nell'ordine della tabella.
     pub voci_mancanti: Vec<VoceMancante>,
+    /// «Copia dal mese precedente» riempirebbe almeno una cella: c'è una Voce
+    /// vuota nel periodo con un Valore nel periodo precedente.
+    pub copia_disponibile: bool,
 }
 
 /// Una Voce che esiste nel periodo ma non ne ha il Valore.
@@ -114,6 +117,7 @@ pub(crate) fn annuale(
             netto: None,
             parziale: false,
             voci_mancanti: Vec::new(),
+            copia_disponibile: false,
         })
         .collect();
     let mut lati = righe(conn, anno, periodi.len())?;
@@ -123,6 +127,7 @@ pub(crate) fn annuale(
     netti(conn, anno, &mut periodi)?;
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
+    copie_disponibili(conn, anno, &mut periodi)?;
     Ok(PatrimonioAnnuale {
         anno,
         periodi,
@@ -322,6 +327,32 @@ fn parziali(
             })
             .collect();
         periodo.parziale = !periodo.voci_mancanti.is_empty();
+    }
+    Ok(())
+}
+
+/// Per ogni periodo, se la copia dal periodo precedente (stessa distanza fra
+/// le colonne) riempirebbe almeno una cella: stessa regola di
+/// [`valore::copia_dal_precedente`].
+fn copie_disponibili(
+    conn: &Connection,
+    anno: i32,
+    periodi: &mut [PeriodoPatrimonio],
+) -> Result<(), Errore> {
+    let distanza = 12 / u32::try_from(periodi.len()).expect("al più 12 periodi");
+    let mut stmt = conn.prepare(
+        "SELECT EXISTS (
+             SELECT 1 FROM valore s
+             WHERE s.anno = ?3 AND s.mese = ?4
+               AND NOT EXISTS (SELECT 1 FROM valore d
+                               WHERE d.voce_id = s.voce_id AND d.anno = ?1 AND d.mese = ?2))",
+    )?;
+    for periodo in periodi {
+        let (anno_sorgente, mese_sorgente) = valore::precedente(anno, periodo.mese, distanza);
+        periodo.copia_disponibile = stmt.query_row(
+            params![anno, periodo.mese, anno_sorgente, mese_sorgente],
+            |riga| riga.get(0),
+        )?;
     }
     Ok(())
 }

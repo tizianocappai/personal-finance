@@ -75,6 +75,7 @@ _Da evitare_: attivi/passivi come sostantivi, asset/liability.
 ## Valore
 
 Quanto vale una **Voce patrimoniale** alla fine di un mese, in euro e sempre positivo, anche per una Passività. Un mese senza Valore resta vuoto: non vale zero e non eredita il Valore del mese prima. Zero è invece un Valore a tutti gli effetti (es. un conto svuotato ma ancora aperto).
+**Copia dal mese precedente** = riempire le celle vuote di un mese con i Valori del mese prima (dicembre dell'anno prima per gennaio), senza sovrascrivere: è un'azione esplicita, non un riporto, e i Valori copiati sono Valori a tutti gli effetti.
 _Da evitare_: saldo (fa pensare al **Conto**, che non ha saldo); importo (è del **Movimento**).
 
 ## Patrimonio netto

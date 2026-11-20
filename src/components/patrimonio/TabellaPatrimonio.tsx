@@ -9,6 +9,7 @@ import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { CellaValore } from "@/components/patrimonio/CellaValore";
+import { CopiaDalMesePrecedente } from "@/components/patrimonio/CopiaDalMesePrecedente";
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { Button } from "@/components/ui/button";
 import { MESI } from "@/lib/filtro";
@@ -60,7 +61,7 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
               Voce
             </th>
             {patrimonio.periodi.map((periodo) => (
-              <IntestazionePeriodo key={periodo.mese} periodo={periodo} />
+              <IntestazionePeriodo key={periodo.mese} periodo={periodo} anno={patrimonio.anno} />
             ))}
           </tr>
         </thead>
@@ -145,12 +146,16 @@ function RigaTotale({
   );
 }
 
-function IntestazionePeriodo({ periodo }: { periodo: PeriodoPatrimonio }) {
+function IntestazionePeriodo({ periodo, anno }: { periodo: PeriodoPatrimonio; anno: number }) {
   const nome = nomePeriodo(periodo);
   return (
-    <th scope="col" className="min-w-24 px-3 py-2 text-right font-medium">
-      <span aria-hidden="true">{nome.slice(0, 3)}</span>
-      <span className="sr-only">{nome}</span>
+    // `tabIndex={-1}`: riceve il focus quando «Copia dal mese precedente» sparisce dopo la copia.
+    <th scope="col" tabIndex={-1} className="min-w-24 px-3 py-2 text-right font-medium outline-none">
+      <div className="flex items-center justify-end gap-1">
+        {periodo.copiaDisponibile && <CopiaDalMesePrecedente anno={anno} mese={periodo.mese} nomePeriodo={nome} />}
+        <span aria-hidden="true">{nome.slice(0, 3)}</span>
+        <span className="sr-only">{nome}</span>
+      </div>
     </th>
   );
 }
