@@ -77,7 +77,8 @@ pub struct PeriodoPatrimonio {
     /// Le Voci che rendono parziale il periodo, nell'ordine della tabella.
     pub voci_mancanti: Vec<VoceMancante>,
     /// «Copia dal mese precedente» riempirebbe almeno una cella: c'è una Voce
-    /// aperta vuota nel periodo con un Valore nel periodo precedente.
+    /// aperta vuota nel periodo con un Valore nel periodo precedente. Mai nei
+    /// periodi futuri.
     pub copia_disponibile: bool,
 }
 
@@ -194,7 +195,7 @@ pub(crate) fn annuale(
     netti(conn, anno, &mut periodi)?;
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
-    copie_disponibili(conn, anno, &mut periodi)?;
+    copie_disponibili(conn, anno, corrente, &mut periodi)?;
     let recap = recap(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
         anno,
@@ -410,10 +411,12 @@ fn parziali(
 
 /// Per ogni periodo, se la copia dal periodo precedente (stessa distanza fra
 /// le colonne) riempirebbe almeno una cella: stessa regola di
-/// [`valore::copia_dal_precedente`].
+/// [`valore::copia_dal_precedente`]. Mai nei periodi futuri: non hanno
+/// ancora un Patrimonio da riportare.
 fn copie_disponibili(
     conn: &Connection,
     anno: i32,
+    corrente: MeseCorrente,
     periodi: &mut [PeriodoPatrimonio],
 ) -> Result<(), Errore> {
     let distanza = 12 / u32::try_from(periodi.len()).expect("al più 12 periodi");
@@ -425,6 +428,9 @@ fn copie_disponibili(
                                WHERE d.voce_id = s.voce_id AND d.anno = ?1 AND d.mese = ?2))",
     )?;
     for periodo in periodi {
+        if corrente.precede(anno, periodo.mese) {
+            continue;
+        }
         let (anno_sorgente, mese_sorgente) = valore::precedente(anno, periodo.mese, distanza);
         periodo.copia_disponibile = stmt.query_row(
             params![anno, periodo.mese, anno_sorgente, mese_sorgente],

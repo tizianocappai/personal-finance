@@ -292,3 +292,24 @@ fn in_vista_trimestre_la_copia_e_disponibile_dopo_un_valore_di_fine_trimestre() 
 
     assert_eq!(disponibili, vec![false, false, true, false]);
 }
+
+#[test]
+fn nei_periodi_futuri_la_copia_non_e_disponibile() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto Fineco", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, conto, 2026, 6, "1.000");
+
+    let disponibili = |vista| -> Vec<bool> {
+        finanze
+            .patrimonio_annuale(2026, 2026, 3, vista)
+            .expect("lettura")
+            .periodi
+            .iter()
+            .map(|p| p.copia_disponibile)
+            .collect()
+    };
+
+    assert_eq!(disponibili(Vista::Mese), vec![false; 12]);
+    assert_eq!(disponibili(Vista::Trimestre), vec![false; 4]);
+}
