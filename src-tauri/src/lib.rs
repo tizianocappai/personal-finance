@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
+    Categoria, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
     RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -169,6 +169,16 @@ fn annulla_eliminazione_categoria(
 }
 
 #[tauri::command]
+fn elenca_conti(stato: State<'_, Stato>) -> Result<Vec<Conto>, Errore> {
+    stato.finanze().elenca_conti()
+}
+
+#[tauri::command]
+fn crea_conto(stato: State<'_, Stato>, nome: String) -> Result<Conto, Errore> {
+    stato.finanze().crea_conto(&nome)
+}
+
+#[tauri::command]
 fn crea_movimento(stato: State<'_, Stato>, nuovo: NuovoMovimento) -> Result<Movimento, Errore> {
     stato.finanze().crea_movimento(nuovo)
 }
@@ -264,6 +274,8 @@ pub fn run() {
             archivia_categoria,
             riattiva_categoria,
             annulla_eliminazione_categoria,
+            elenca_conti,
+            crea_conto,
             crea_movimento,
             modifica_movimento,
             elimina_movimento,

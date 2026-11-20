@@ -1,8 +1,9 @@
 import { useId, type FormEvent, type KeyboardEvent } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Tipo } from "@/bindings/Tipo";
-import { Campo, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
+import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -13,14 +14,16 @@ const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entra
 /**
  * Card «Nuovo movimento» in cima al Registro, su una riga. Invio in qualsiasi
  * campo aggiunge; dopo l'aggiunta data, Tipo e Categoria restano, importo e
- * descrizione si svuotano e il focus torna sull'importo.
+ * descrizione si svuotano, il Conto torna a «Nessun conto» (nessuna memoria
+ * dell'ultimo usato) e il focus torna sull'importo.
  */
-export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
+export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; conti: Conto[] }) {
   const id = useId();
   const crea = useCreaMovimento();
   const form = useFormMovimento(
-    () => ({ data: oggi(), tipo: "uscita", categoriaId: null, importo: "", descrizione: "" }),
+    () => ({ data: oggi(), tipo: "uscita", categoriaId: null, contoId: null, importo: "", descrizione: "" }),
     categorie,
+    conti,
   );
   const { bozza, errori, rif, aggiorna } = form;
 
@@ -34,7 +37,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
     crea.mutate(nuovo, {
       onSuccess: (movimento) => {
         form.avvisaSalvato("Aggiunto", movimento);
-        form.setBozza((b) => ({ ...b, importo: "", descrizione: "" }));
+        form.setBozza((b) => ({ ...b, contoId: null, importo: "", descrizione: "" }));
         form.setErrori({});
         form.campi.current.importo?.focus();
       },
@@ -59,7 +62,7 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
         noValidate
         onSubmit={aggiungi}
         onKeyDown={invioAggiunge}
-        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[9.5rem_auto_minmax(9rem,1fr)_8.5rem_minmax(10rem,1.4fr)_auto] lg:gap-2"
+        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[9.5rem_auto_minmax(8rem,1fr)_minmax(8rem,1fr)_8.5rem_minmax(9rem,1.4fr)_auto] lg:gap-2"
       >
         <Campo id={`${id}-data`} etichetta="Data" errore={errori.data}>
           <Input
@@ -120,6 +123,20 @@ export function NuovoMovimento({ categorie }: { categorie: Categoria[] }) {
             ))}
           </NativeSelect>
         </Campo>
+
+        <CampoConto
+          id={`${id}-conto`}
+          etichetta={
+            <>
+              Conto <span className="font-normal text-muted-foreground">(facoltativo)</span>
+            </>
+          }
+          conti={conti}
+          valore={bozza.contoId}
+          errore={errori.conto}
+          onCambia={(contoId) => aggiorna("conto", { contoId })}
+          rif={rif("conto")}
+        />
 
         <Campo id={`${id}-importo`} etichetta="Importo (€)" errore={errori.importo}>
           <Input

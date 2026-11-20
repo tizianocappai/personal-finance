@@ -1,12 +1,14 @@
 // Logica e pezzi comuni ai due form Movimento: la card «Nuovo movimento» e la
 // riga in modifica del Registro.
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import { toast } from "sonner";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErroreComando } from "@/lib/api";
 import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
@@ -16,22 +18,24 @@ import {
   type BozzaMovimento,
   type CampoMovimento,
   type ErroriMovimento,
+  type GiaAssegnati,
 } from "@/lib/movimento";
 
 /** Ordine dei campi: il focus va al primo con un errore. */
-const ORDINE_CAMPI: CampoMovimento[] = ["data", "categoria", "importo", "descrizione"];
+const ORDINE_CAMPI: CampoMovimento[] = ["data", "categoria", "conto", "importo", "descrizione"];
 
 type ElementoCampo = HTMLInputElement | HTMLSelectElement | null;
 
 /**
  * Stato del form Movimento: bozza, errori sotto i campi e focus sul primo
- * campo sbagliato. `archiviataAmmessa`: in modifica, la Categoria già assegnata
- * al Movimento, che resta valida anche se archiviata.
+ * campo sbagliato. `giaAssegnati`: in modifica, Categoria e Conto del
+ * Movimento, che restano validi anche se archiviati.
  */
 export function useFormMovimento(
   iniziale: () => BozzaMovimento,
   categorie: Categoria[],
-  archiviataAmmessa: number | null = null,
+  conti: Conto[],
+  giaAssegnati: GiaAssegnati | null = null,
 ) {
   const { filtro } = useFiltroRegistro(categorie);
   const [bozza, setBozza] = useState<BozzaMovimento>(iniziale);
@@ -66,7 +70,7 @@ export function useFormMovimento(
 
   /** Il Movimento da inviare a `core`, o `null` (con errori mostrati) se la bozza non è valida. */
   function valida(): NuovoMovimento | null {
-    const trovati = validaMovimento(bozza, categorie, archiviataAmmessa);
+    const trovati = validaMovimento(bozza, categorie, conti, giaAssegnati);
     if (Object.keys(trovati).length > 0 || bozza.categoriaId === null) {
       mostraErrori(trovati);
       return null;
@@ -76,6 +80,7 @@ export function useFormMovimento(
       data: bozza.data,
       tipo: bozza.tipo,
       categoriaId: bozza.categoriaId,
+      contoId: bozza.contoId,
       importo: bozza.importo,
       descrizione: descrizione || null,
     };
@@ -155,5 +160,61 @@ export function Campo({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Select «Conto», dopo la Categoria: prima «Nessun conto» (il default, senza
+ * memoria dell'ultimo usato), poi i Conti attivi in ordine alfabetico e, in
+ * modifica, quello archiviato già `assegnato` al Movimento. Senza Conti da
+ * scegliere è disabilitato, con il suggerimento di aggiungerne uno.
+ */
+export function CampoConto({
+  id,
+  etichetta,
+  conti,
+  assegnato = null,
+  valore,
+  errore,
+  onCambia,
+  rif,
+}: {
+  id: string;
+  /** Senza (riga in modifica) il select porta `aria-label="Conto"`. */
+  etichetta?: ReactNode;
+  conti: Conto[];
+  assegnato?: number | null;
+  valore: number | null;
+  errore?: string;
+  onCambia: (contoId: number | null) => void;
+  rif: Ref<HTMLSelectElement>;
+}) {
+  const scelte = conti.filter((c) => !c.archiviato || c.id === assegnato);
+  const nessunaScelta = scelte.length === 0;
+  return (
+    <Campo
+      id={id}
+      etichetta={etichetta}
+      errore={errore}
+      aiuto={nessunaScelta ? "Aggiungi un conto dalle Impostazioni." : undefined}
+    >
+      <NativeSelect
+        ref={rif}
+        id={id}
+        aria-label={etichetta ? undefined : "Conto"}
+        className="w-full"
+        disabled={nessunaScelta}
+        value={valore ?? ""}
+        onChange={(e) => onCambia(e.target.value ? Number(e.target.value) : null)}
+        {...attributiErrore(id, errore, nessunaScelta)}
+      >
+        <NativeSelectOption value="">Nessun conto</NativeSelectOption>
+        {scelte.map((c) => (
+          <NativeSelectOption key={c.id} value={c.id}>
+            {c.archiviato ? `${c.nome} (archiviato)` : c.nome}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </Campo>
   );
 }

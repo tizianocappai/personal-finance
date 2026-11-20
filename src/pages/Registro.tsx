@@ -10,10 +10,11 @@ import { BarraDalRiepilogo } from "@/components/riepilogo/BarraDalRiepilogo";
 import { Button } from "@/components/ui/button";
 import { etichettaFiltro, filtriAttivi, useFiltroRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
-import { useAnniDisponibili, useCategorie, useMovimentiFiltrati, useTotaliMovimenti } from "@/lib/query";
+import { useAnniDisponibili, useCategorie, useConti, useMovimentiFiltrati, useTotaliMovimenti } from "@/lib/query";
 
 export function PaginaRegistro() {
   const categorie = useCategorie();
+  const conti = useConti();
   const { filtro, imposta, azzera } = useFiltroRegistro(categorie.data ?? []);
   const anni = useAnniDisponibili(filtro.anno);
   // Primo avvio: nessuna Categoria ha Movimenti (conteggi già calcolati da `core`).
@@ -23,7 +24,7 @@ export function PaginaRegistro() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Registro</h1>
       <BarraDalRiepilogo />
-      <NuovoMovimento categorie={categorie.data ?? []} />
+      <NuovoMovimento categorie={categorie.data ?? []} conti={conti.data ?? []} />
       <div className="flex flex-col gap-2">
         <div role="group" aria-label="Filtri" className="flex flex-wrap items-center gap-2">
           <FiltriRegistro
@@ -54,18 +55,19 @@ function ElencoMovimenti({
   const movimenti = useMovimentiFiltrati(filtro);
   const totali = useTotaliMovimenti(filtro);
   const categorie = useCategorie();
+  const conti = useConti();
 
-  if (movimenti.isPending || totali.isPending || categorie.isPending) {
+  if (movimenti.isPending || totali.isPending || categorie.isPending || conti.isPending) {
     return (
       <p role="status" className="py-12 text-center text-muted-foreground">
         Caricamento dei movimenti…
       </p>
     );
   }
-  if (movimenti.isError || totali.isError || categorie.isError) {
+  if (movimenti.isError || totali.isError || categorie.isError || conti.isError) {
     return (
       <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-        <p>Impossibile caricare i movimenti: {(movimenti.error ?? totali.error ?? categorie.error)?.message}</p>
+        <p>Impossibile caricare i movimenti: {(movimenti.error ?? totali.error ?? categorie.error ?? conti.error)?.message}</p>
         <Button
           variant="outline"
           size="sm"
@@ -73,6 +75,7 @@ function ElencoMovimenti({
             void movimenti.refetch();
             void totali.refetch();
             void categorie.refetch();
+            void conti.refetch();
           }}
         >
           Riprova
@@ -86,7 +89,7 @@ function ElencoMovimenti({
     <>
       <RigaTotali totali={totali.data} etichetta={etichetta} />
       {movimenti.data.length > 0 ? (
-        <TabellaMovimenti movimenti={movimenti.data} categorie={categorie.data} />
+        <TabellaMovimenti movimenti={movimenti.data} categorie={categorie.data} conti={conti.data} />
       ) : nessunMovimento ? (
         <StatoVuoto titolo="Nessun movimento registrato">
           <p className="mt-1">Registra il primo con il form qui sopra.</p>

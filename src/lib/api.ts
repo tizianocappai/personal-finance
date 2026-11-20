@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { ErroreApp } from "@/bindings/ErroreApp";
 import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
@@ -47,6 +48,10 @@ export const api = {
   rinominaCategoria: (id: number, nome: string) => comando<Categoria>("rinomina_categoria", { id, nome }),
   archiviaCategoria: (id: number) => comando<Categoria>("archivia_categoria", { id }),
   riattivaCategoria: (id: number) => comando<Categoria>("riattiva_categoria", { id }),
+  // Conti
+  /** Tutti i Conti: prima gli attivi, poi gli archiviati, ognuno in ordine alfabetico. */
+  elencaConti: () => comando<Conto[]>("elenca_conti"),
+  creaConto: (nome: string) => comando<Conto>("crea_conto", { nome }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import { AzioniMovimento } from "@/components/movimenti/AzioniMovimento";
 import { RigaModificaMovimento } from "@/components/movimenti/RigaModificaMovimento";
@@ -8,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
-const COLONNE = 5;
+const COLONNE = 6;
 
 type Azione = "modifica" | "elimina";
 
@@ -17,8 +18,17 @@ type Azione = "modifica" | "elimina";
  * riga alla volta è in modifica o in conferma di eliminazione; alla chiusura il
  * focus torna sul pulsante che l'ha aperta.
  */
-export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Movimento[]; categorie: Categoria[] }) {
+export function TabellaMovimenti({
+  movimenti,
+  categorie,
+  conti,
+}: {
+  movimenti: Movimento[];
+  categorie: Categoria[];
+  conti: Conto[];
+}) {
   const perId = new Map(categorie.map((c) => [c.id, c]));
+  const contiPerId = new Map(conti.map((c) => [c.id, c]));
   const [attiva, setAttiva] = useState<{ id: number; azione: Azione } | null>(null);
   const pulsanti = useRef(new Map<string, HTMLButtonElement>());
   const tabella = useRef<HTMLTableElement>(null);
@@ -53,6 +63,9 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
           <th scope="col" className="w-48 py-2 pr-3 font-medium">
             Categoria
           </th>
+          <th scope="col" className="w-36 py-2 pr-3 font-medium">
+            Conto
+          </th>
           <th scope="col" className="py-2 pr-3 font-medium">
             Descrizione
           </th>
@@ -67,12 +80,14 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
       <tbody>
         {movimenti.map((m) => {
           const categoria = perId.get(m.categoriaId);
+          const conto = m.contoId === null ? undefined : contiPerId.get(m.contoId);
           if (attiva?.id === m.id && attiva.azione === "modifica") {
             return (
               <RigaModificaMovimento
                 key={m.id}
                 movimento={m}
                 categorie={categorie}
+                conti={conti}
                 colonne={COLONNE}
                 onChiudi={() => chiudi(m.id)}
               />
@@ -86,6 +101,19 @@ export function TabellaMovimenti({ movimenti, categorie }: { movimenti: Moviment
                   <span className="truncate">{categoria?.nome ?? "—"}</span>
                   {categoria?.archiviata && <Badge variant="secondary">Archiviata</Badge>}
                 </span>
+              </td>
+              <td className="py-2 pr-3">
+                {conto ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate" title={conto.nome}>
+                      {conto.nome}
+                    </span>
+                    {conto.archiviato && <Badge variant="secondary">Archiviato</Badge>}
+                  </span>
+                ) : (
+                  // Vuota a vista; chi usa uno screen reader sente «Nessun conto».
+                  <span className="sr-only">Nessun conto</span>
+                )}
               </td>
               <td className="truncate py-2 pr-3" title={m.descrizione ?? undefined}>
                 {m.descrizione ?? <span className="text-muted-foreground">—</span>}

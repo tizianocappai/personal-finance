@@ -1,9 +1,10 @@
 import { useEffect, useId, type FormEvent, type KeyboardEvent } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { Movimento } from "@/bindings/Movimento";
 import type { Tipo } from "@/bindings/Tipo";
-import { Campo, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
+import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -14,16 +15,18 @@ import { useModificaMovimento } from "@/lib/query";
  * Riga del Registro trasformata in form: stessi campi del «Nuovo movimento»,
  * Tipo come select. Focus sull'importo, Esc annulla, errori sotto i campi.
  * Cambiare il Tipo azzera la Categoria (ADR 0001: va riscelta). Una Categoria
- * archiviata già assegnata resta scelta e si può tenere.
+ * o un Conto archiviati già assegnati restano scelti e si possono tenere.
  */
 export function RigaModificaMovimento({
   movimento,
   categorie,
+  conti,
   colonne,
   onChiudi,
 }: {
   movimento: Movimento;
   categorie: Categoria[];
+  conti: Conto[];
   colonne: number;
   onChiudi: () => void;
 }) {
@@ -34,11 +37,13 @@ export function RigaModificaMovimento({
       data: movimento.data,
       tipo: movimento.tipo,
       categoriaId: movimento.categoriaId,
+      contoId: movimento.contoId,
       importo: importoDaDigitare(movimento.importo),
       descrizione: movimento.descrizione ?? "",
     }),
     categorie,
-    movimento.categoriaId,
+    conti,
+    { categoriaId: movimento.categoriaId, contoId: movimento.contoId },
   );
   const { bozza, errori, rif, aggiorna, campi } = form;
 
@@ -89,7 +94,7 @@ export function RigaModificaMovimento({
           aria-label={`Modifica movimento del ${formattaData(movimento.data)}`}
           onSubmit={salva}
           onKeyDown={tastiera}
-          className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-[9.5rem_7rem_minmax(8rem,1fr)_8rem_minmax(8rem,1.4fr)_auto]"
+          className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-[9.5rem_7rem_minmax(7rem,1fr)_minmax(7rem,1fr)_8rem_minmax(8rem,1.4fr)_auto]"
         >
           <Campo id={`${id}-data`} errore={errori.data}>
             <Input
@@ -136,6 +141,16 @@ export function RigaModificaMovimento({
               ))}
             </NativeSelect>
           </Campo>
+
+          <CampoConto
+            id={`${id}-conto`}
+            conti={conti}
+            assegnato={movimento.contoId}
+            valore={bozza.contoId}
+            errore={errori.conto}
+            onCambia={(contoId) => aggiorna("conto", { contoId })}
+            rif={rif("conto")}
+          />
 
           <Campo id={`${id}-importo`} errore={errori.importo}>
             <Input

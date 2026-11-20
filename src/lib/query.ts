@@ -17,6 +17,7 @@ export const queryClient = new QueryClient({
 export const chiavi = {
   categorie: ["categorie"] as const,
   movimenti: ["movimenti"] as const,
+  conti: ["conti"] as const,
 };
 
 /** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
@@ -47,6 +48,20 @@ export function useArchiviaCategoria() {
     mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
       archiviata ? api.archiviaCategoria(id) : api.riattivaCategoria(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+  });
+}
+
+// Conti
+
+/** Tutti i Conti, archiviati compresi (servono i loro nomi sui Movimenti). */
+export function useConti() {
+  return useQuery({ queryKey: chiavi.conti, queryFn: api.elencaConti });
+}
+
+export function useCreaConto() {
+  return useMutation({
+    mutationFn: api.creaConto,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiavi.conti }),
   });
 }
 
@@ -100,18 +115,19 @@ export function useRiepilogoAnnuale(anno: number) {
 export function useCreaMovimento() {
   return useMutation({
     mutationFn: api.creaMovimento,
-    onSuccess: invalidaMovimentiECategorie,
+    onSuccess: invalidaDopoScritturaMovimenti,
   });
 }
 
 /**
  * Dopo ogni scrittura su un Movimento: elenco, totali e anni (tutti sotto
- * `chiavi.movimenti`) e conteggi per Categoria.
+ * `chiavi.movimenti`) e conteggi per Categoria e per Conto.
  */
-function invalidaMovimentiECategorie() {
+function invalidaDopoScritturaMovimenti() {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: chiavi.movimenti }),
     queryClient.invalidateQueries({ queryKey: chiavi.categorie }),
+    queryClient.invalidateQueries({ queryKey: chiavi.conti }),
   ]);
 }
 
@@ -119,14 +135,14 @@ export function useModificaMovimento() {
   return useMutation({
     mutationFn: ({ id, modificato }: { id: number; modificato: NuovoMovimento }) =>
       api.modificaMovimento(id, modificato),
-    onSuccess: invalidaMovimentiECategorie,
+    onSuccess: invalidaDopoScritturaMovimenti,
   });
 }
 
 export function useEliminaMovimento() {
   return useMutation({
     mutationFn: api.eliminaMovimento,
-    onSuccess: invalidaMovimentiECategorie,
+    onSuccess: invalidaDopoScritturaMovimenti,
   });
 }
 
@@ -152,6 +168,6 @@ export function useAnnullaEliminazioneCategoria() {
 export function useRiassegnaMovimenti() {
   return useMutation({
     mutationFn: api.riassegnaMovimenti,
-    onSuccess: invalidaMovimentiECategorie,
+    onSuccess: invalidaDopoScritturaMovimenti,
   });
 }
