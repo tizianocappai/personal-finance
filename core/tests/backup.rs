@@ -576,13 +576,13 @@ fn categoria_patrimoniale(finanze: &Finanze, nome: &str) -> CategoriaPatrimonial
 }
 
 /// Crea una Voce nella Categoria patrimoniale indicata e ne imposta i Valori
-/// `(anno, mese, importo)`.
+/// `(anno, mese, importo)`; ne restituisce l'id.
 fn voce_con_valori(
     finanze: &mut Finanze,
     nome: &str,
     nome_categoria: &str,
     valori: &[(i32, u32, &str)],
-) {
+) -> i64 {
     let categoria = categoria_patrimoniale(finanze, nome_categoria);
     let voce = finanze
         .crea_voce_patrimoniale(nome, categoria.id)
@@ -592,6 +592,7 @@ fn voce_con_valori(
             .imposta_valore(voce.id, anno, mese, importo)
             .expect("impostazione valore");
     }
+    voce.id
 }
 
 #[test]
@@ -609,6 +610,15 @@ fn export_e_import_conservano_categorie_patrimoniali_voci_e_valori() {
         ],
     );
     voce_con_valori(&mut origine, "Mutuo casa", "Mutui", &[(2026, 1, "120.000")]);
+    let unicredit = voce_con_valori(
+        &mut origine,
+        "Conto Unicredit",
+        "Liquidità",
+        &[(2025, 6, "300")],
+    );
+    origine
+        .chiudi_voce_patrimoniale(unicredit)
+        .expect("chiusura");
     let arte = origine
         .crea_categoria_patrimoniale("Arte", Lato::Attivita)
         .expect("creazione categoria patrimoniale");
@@ -626,6 +636,24 @@ fn export_e_import_conservano_categorie_patrimoniali_voci_e_valori() {
     let (_, anni, patrimoni) = dati;
     assert_eq!(anni, [2026, 2025]);
     assert!(categoria_patrimoniale(&destinazione, "Arte").archiviata);
+    let voci_2026: Vec<&str> = patrimoni[0].lati[0]
+        .categorie
+        .iter()
+        .flat_map(|c| &c.voci)
+        .map(|v| v.nome.as_str())
+        .collect();
+    assert_eq!(
+        voci_2026,
+        ["Conto Fineco"],
+        "la Voce chiusa non compare nel 2026"
+    );
+    let unicredit = patrimoni[1].lati[0]
+        .categorie
+        .iter()
+        .flat_map(|c| &c.voci)
+        .find(|v| v.nome == "Conto Unicredit")
+        .expect("la Voce chiusa compare nel 2025");
+    assert!(unicredit.chiusa);
     let netti: Vec<Option<i64>> = patrimoni[0].periodi.iter().map(|p| p.netto).collect();
     assert_eq!(netti[..3], [Some(-11_564_950), Some(0), None]);
 }

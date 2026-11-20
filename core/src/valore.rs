@@ -53,6 +53,7 @@ pub(crate) fn cancella(
 /// (1: il mese precedente, dicembre dell'anno prima per gennaio), in
 /// un'unica transazione. Riempie solo le Voci senza Valore nel mese di
 /// destinazione che hanno un Valore nel mese sorgente: non sovrascrive mai.
+/// Esclude le Voci chiuse: copiare ne allungherebbe l'esistenza.
 /// Restituisce gli id delle Voci in cui ha copiato un Valore, uno per Valore
 /// copiato.
 pub(crate) fn copia_dal_precedente(
@@ -68,8 +69,8 @@ pub(crate) fn copia_dal_precedente(
         let mut stmt = tx.prepare(
             "INSERT INTO valore (voce_id, anno, mese, centesimi)
              SELECT s.voce_id, ?1, ?2, s.centesimi
-             FROM valore s
-             WHERE s.anno = ?3 AND s.mese = ?4
+             FROM valore s JOIN voce_patrimoniale v ON v.id = s.voce_id
+             WHERE s.anno = ?3 AND s.mese = ?4 AND NOT v.chiusa
              ON CONFLICT (voce_id, anno, mese) DO NOTHING
              RETURNING voce_id",
         )?;
