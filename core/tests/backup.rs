@@ -219,13 +219,14 @@ fn importare_un_backup_sostituisce_tutti_i_dati_con_quelli_del_backup_con_gli_st
 }
 
 #[test]
-fn export_e_import_conservano_i_conti_e_il_conto_dei_movimenti() {
+fn export_e_import_conservano_i_conti_anche_archiviati_e_il_conto_dei_movimenti() {
     let cartella = tempfile::tempdir().expect("cartella temporanea");
     let mut origine = apri(&cartella.path().join("origine.sqlite"));
     let contanti = origine.crea_conto("Contanti").expect("creazione conto");
-    origine
+    let carta = origine
         .crea_conto("Carta di credito")
         .expect("creazione conto");
+    origine.archivia_conto(carta.id).expect("archiviazione");
     let spesa = categoria(&origine, "Spesa");
     origine
         .crea_movimento(NuovoMovimento {
@@ -247,10 +248,14 @@ fn export_e_import_conservano_i_conti_e_il_conto_dei_movimenti() {
 
     destinazione.importa_backup(&backup).expect("import");
 
-    assert_eq!(
-        destinazione.elenca_conti().expect("elenco conti"),
-        origine.elenca_conti().expect("elenco conti")
-    );
+    let conti = destinazione.elenca_conti().expect("elenco conti");
+    assert_eq!(conti, origine.elenca_conti().expect("elenco conti"));
+    let archiviati: Vec<&str> = conti
+        .iter()
+        .filter(|c| c.archiviato)
+        .map(|c| c.nome.as_str())
+        .collect();
+    assert_eq!(archiviati, ["Carta di credito"]);
     assert_eq!(dati(&destinazione), dati(&origine));
     let conti_dei_movimenti: Vec<Option<i64>> = destinazione
         .elenca_movimenti()
