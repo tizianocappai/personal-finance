@@ -24,6 +24,14 @@ pub enum Errore {
     )]
     NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
 
+    // Conto
+    #[error("Conto non trovato.")]
+    ContoNonTrovato,
+    #[error("Esiste già un conto chiamato «{nome}».")]
+    NomeContoDuplicato { nome: String },
+    #[error("Conto archiviato: scegline uno attivo.")]
+    ContoArchiviato,
+
     // Movimento
     #[error("Movimento non trovato.")]
     MovimentoNonTrovato,
@@ -99,6 +107,10 @@ pub enum CodiceErrore {
     NomeVuoto,
     NomeDuplicato,
     NomeDuplicatoArchiviata,
+    // Conto
+    ContoNonTrovato,
+    NomeContoDuplicato,
+    ContoArchiviato,
     // Movimento
     MovimentoNonTrovato,
     DataNonValida,
@@ -143,6 +155,10 @@ impl Errore {
             Errore::NomeVuoto => CodiceErrore::NomeVuoto,
             Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
             Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
+            // Conto
+            Errore::ContoNonTrovato => CodiceErrore::ContoNonTrovato,
+            Errore::NomeContoDuplicato { .. } => CodiceErrore::NomeContoDuplicato,
+            Errore::ContoArchiviato => CodiceErrore::ContoArchiviato,
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
             Errore::DataNonValida => CodiceErrore::DataNonValida,

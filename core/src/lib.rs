@@ -6,6 +6,7 @@
 
 mod backup;
 mod categoria;
+mod conto;
 mod errore;
 mod importo;
 mod movimento;
@@ -17,6 +18,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 pub use categoria::{Categoria, FiltroCategorie, Tipo};
+pub use conto::Conto;
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
@@ -117,6 +119,18 @@ impl Finanze {
     /// può essere archiviata). Restituisce quanti Movimenti sono stati spostati.
     pub fn riassegna_movimenti(&mut self, da: i64, a: i64) -> Result<u32, Errore> {
         categoria::riassegna_movimenti(self.conn_mut()?, da, a)
+    }
+
+    /// Tutti i Conti, archiviati compresi: prima gli attivi, poi gli
+    /// archiviati, ognuno in ordine alfabetico. Nessun Conto è predefinito.
+    pub fn elenca_conti(&self) -> Result<Vec<Conto>, Errore> {
+        conto::elenca(self.conn()?)
+    }
+
+    /// Crea un Conto attivo. Il nome perde gli spazi ai bordi ed è unico
+    /// senza distinguere maiuscole e spazi ([`Errore::NomeContoDuplicato`]).
+    pub fn crea_conto(&mut self, nome: &str) -> Result<Conto, Errore> {
+        conto::crea(self.conn_mut()?, nome)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.
