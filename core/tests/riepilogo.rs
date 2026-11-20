@@ -1,5 +1,6 @@
 use pf_core::{
-    Categoria, FiltroCategorie, Finanze, NuovoMovimento, RiepilogoAnnuale, Tipo, VoceCategoria,
+    Categoria, Conto, FiltroCategorie, Finanze, NuovoMovimento, RiepilogoAnnuale, Tipo,
+    VoceCategoria, VoceConto,
 };
 
 fn finanze() -> Finanze {
@@ -17,13 +18,24 @@ fn categoria(finanze: &Finanze, nome: &str) -> Categoria {
 
 /// Registra un Movimento nella Categoria indicata (predefinita o creata nel test).
 fn registra(finanze: &mut Finanze, data: &str, nome_categoria: &str, importo: &str) {
+    registra_su(finanze, data, nome_categoria, None, importo);
+}
+
+/// Registra un Movimento nella Categoria e nel Conto indicati.
+fn registra_su(
+    finanze: &mut Finanze,
+    data: &str,
+    nome_categoria: &str,
+    conto: Option<&Conto>,
+    importo: &str,
+) {
     let categoria = categoria(finanze, nome_categoria);
     finanze
         .crea_movimento(NuovoMovimento {
             data: data.into(),
             tipo: categoria.tipo,
             categoria_id: categoria.id,
-            conto_id: None,
+            conto_id: conto.map(|c| c.id),
             importo: importo.into(),
             descrizione: None,
         })
@@ -296,4 +308,143 @@ fn gli_anni_disponibili_sono_quelli_con_movimenti_dal_piu_recente() {
         finanze.anni_disponibili(2025, 2025).unwrap(),
         [2026, 2025, 2024]
     );
+}
+
+// --- Ripartizione per Conto ---
+
+fn conto(finanze: &mut Finanze, nome: &str) -> Conto {
+    finanze.crea_conto(nome).expect("creazione conto")
+}
+
+/// `(nome del Conto o «Senza conto», entrate, uscite, saldo)` in centesimi,
+/// nell'ordine della ripartizione.
+fn per_conto(finanze: &Finanze, voci: &[VoceConto]) -> Vec<(String, i64, i64, i64)> {
+    let conti = finanze.elenca_conti().expect("elenco conti");
+    voci.iter()
+        .map(|v| {
+            let nome = match v.conto_id {
+                Some(id) => conti
+                    .iter()
+                    .find(|c| c.id == id)
+                    .expect("conto della voce")
+                    .nome
+                    .clone(),
+                None => "Senza conto".into(),
+            };
+            (nome, v.entrate.centesimi(), v.uscite.centesimi(), v.saldo)
+        })
+        .collect()
+}
+
+#[test]
+fn la_ripartizione_per_conto_somma_entrate_uscite_e_saldo_dell_anno() {
+    let mut finanze = finanze();
+    let corrente = conto(&mut finanze, "Conto corrente");
+    registra_su(
+        &mut finanze,
+        "2026-01-27",
+        "Stipendio",
+        Some(&corrente),
+        "2000",
+    );
+    registra_su(
+        &mut finanze,
+        "2026-03-10",
+        "Spesa",
+        Some(&corrente),
+        "150,50",
+    );
+    registra_su(
+        &mut finanze,
+        "2026-12-31",
+        "Svago",
+        Some(&corrente),
+        "49,50",
+    );
+    registra_su(&mut finanze, "2025-12-31", "Spesa", Some(&corrente), "999");
+    registra_su(&mut finanze, "2027-01-01", "Spesa", Some(&corrente), "999");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        per_conto(&finanze, &r.conti),
+        [("Conto corrente".into(), 200_000, 20_000, 180_000)]
+    );
+}
+
+#[test]
+fn i_movimenti_senza_conto_hanno_una_voce_propria_in_fondo() {
+    let mut finanze = finanze();
+    let contanti = conto(&mut finanze, "Contanti");
+    registra(&mut finanze, "2026-02-01", "Spesa", "500");
+    registra(&mut finanze, "2026-02-02", "Stipendio", "100");
+    registra_su(&mut finanze, "2026-02-03", "Svago", Some(&contanti), "20");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        per_conto(&finanze, &r.conti),
+        [
+            ("Contanti".into(), 0, 2_000, -2_000),
+            ("Senza conto".into(), 10_000, 50_000, -40_000),
+        ],
+        "«Senza conto» ultima anche con più Uscite"
+    );
+}
+
+#[test]
+fn senza_movimenti_senza_conto_non_c_e_la_voce_senza_conto() {
+    let mut finanze = finanze();
+    let contanti = conto(&mut finanze, "Contanti");
+    registra_su(&mut finanze, "2026-02-03", "Svago", Some(&contanti), "20");
+    registra(&mut finanze, "2025-02-01", "Spesa", "500");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        per_conto(&finanze, &r.conti),
+        [("Contanti".into(), 0, 2_000, -2_000)]
+    );
+}
+
+#[test]
+fn i_conti_seguono_le_uscite_decrescenti_e_poi_il_nome() {
+    let mut finanze = finanze();
+    let carta = conto(&mut finanze, "carta");
+    let banca = conto(&mut finanze, "Banca");
+    let contanti = conto(&mut finanze, "Contanti");
+    registra_su(&mut finanze, "2026-04-01", "Spesa", Some(&contanti), "30");
+    registra_su(&mut finanze, "2026-04-02", "Spesa", Some(&carta), "30");
+    registra_su(
+        &mut finanze,
+        "2026-04-03",
+        "Stipendio",
+        Some(&banca),
+        "3000",
+    );
+    registra_su(&mut finanze, "2026-04-04", "Spesa", Some(&banca), "10");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert_eq!(
+        per_conto(&finanze, &r.conti),
+        [
+            ("carta".into(), 0, 3_000, -3_000),
+            ("Contanti".into(), 0, 3_000, -3_000),
+            ("Banca".into(), 300_000, 1_000, 299_000),
+        ],
+        "a parità di Uscite il nome, senza distinguere le maiuscole"
+    );
+}
+
+#[test]
+fn i_conti_senza_movimenti_nell_anno_non_compaiono() {
+    let mut finanze = finanze();
+    let vecchio = conto(&mut finanze, "Vecchio conto");
+    conto(&mut finanze, "Mai usato");
+    registra_su(&mut finanze, "2025-06-01", "Spesa", Some(&vecchio), "10");
+
+    let r = riepilogo(&finanze, 2026);
+
+    assert!(r.conti.is_empty());
 }
