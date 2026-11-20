@@ -3,17 +3,14 @@ import { toast } from "sonner";
 
 import type { Conto } from "@/bindings/Conto";
 import { erroreDelNomeConto } from "@/components/conti/errori";
+import { conteggio, RiassegnaConto } from "@/components/conti/RiassegnaConto";
 import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAnnullaEliminazioneConto, useArchiviaConto, useEliminaConto, useRinominaConto } from "@/lib/query";
 
-function conteggio(movimenti: number) {
-  return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
-}
-
 /** Form aperto nella riga al posto delle azioni (uno alla volta nel tab). */
-export type AzioneRigaConto = "rinomina";
+export type AzioneRigaConto = "rinomina" | "riassegna";
 
 type Props = {
   conto: Conto;
@@ -24,13 +21,16 @@ type Props = {
 
 /**
  * Un Conto nell'elenco del tab «Conti»: nome, stato archiviato, n. Movimenti e
- * azioni Rinomina (inline) · Archivia / Riattiva · Elimina (solo se senza
- * Movimenti). Archiviare ed eliminare offrono «Annulla» nel toast.
+ * azioni Rinomina (inline) · Archivia / Riattiva · Riassegna… (inline, solo se
+ * ha Movimenti) · Elimina (solo se senza Movimenti). Archiviare ed eliminare
+ * offrono «Annulla» nel toast.
  */
 export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
   const idSpiegazione = useId();
   const bottoneRinomina = useRef<HTMLButtonElement>(null);
   const bottoneArchivia = useRef<HTMLButtonElement>(null);
+  const bottoneRiassegna = useRef<HTMLButtonElement>(null);
+  const bottoneElimina = useRef<HTMLButtonElement>(null);
   const rinomina = useRinominaConto();
   const archivia = useArchiviaConto();
   const elimina = useEliminaConto();
@@ -105,10 +105,26 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
     );
   }
 
+  function chiudiRiassegna(riassegnati: boolean) {
+    onFine();
+    // Dopo la riassegnazione il Conto è vuoto: «Riassegna…» sparisce e il
+    // focus va su «Elimina», ora attivo (il refetch è già avvenuto).
+    requestAnimationFrame(() =>
+      ((riassegnati ? null : bottoneRiassegna.current) ?? bottoneElimina.current)?.focus(),
+    );
+  }
+
   if (inModifica === "rinomina") {
     return (
       <li className="py-1.5">
         <FormRinomina nome={conto.nome} onSalva={salvaNome} onChiudi={chiudiRinomina} />
+      </li>
+    );
+  }
+  if (inModifica === "riassegna") {
+    return (
+      <li className="py-1.5">
+        <RiassegnaConto conto={conto} onChiudi={chiudiRiassegna} />
       </li>
     );
   }
@@ -142,7 +158,19 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
         >
           {conto.archiviato ? "Riattiva" : "Archivia"}
         </Button>
+        {inUso && (
+          <Button
+            ref={bottoneRiassegna}
+            variant="ghost"
+            size="sm"
+            onClick={() => onAzione("riassegna")}
+            aria-label={`Riassegna i movimenti di «${conto.nome}»`}
+          >
+            Riassegna…
+          </Button>
+        )}
         <Button
+          ref={bottoneElimina}
           variant="ghost"
           size="sm"
           className="text-destructive hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-60 aria-disabled:hover:bg-transparent"
