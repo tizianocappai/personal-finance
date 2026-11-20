@@ -1,9 +1,10 @@
 import type { Categoria } from "@/bindings/Categoria";
+import type { Conto } from "@/bindings/Conto";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Tipo } from "@/bindings/Tipo";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
-import { MESI, filtriAttivi } from "@/lib/filtro";
+import { MESI, contoDaSelect, filtriAttivi, valoreSelectConto } from "@/lib/filtro";
 
 const GRUPPI: { tipo: Tipo; etichetta: string }[] = [
   { tipo: "entrata", etichetta: "Entrate" },
@@ -11,13 +12,15 @@ const GRUPPI: { tipo: Tipo; etichetta: string }[] = [
 ];
 
 /**
- * Select Anno · Mese · Tipo · Categoria del Registro. Le Categorie sono
- * raggruppate per Tipo (solo quello scelto, se c'è), archiviate comprese.
+ * Select Anno · Mese · Tipo · Categoria · Conto del Registro. Le Categorie sono
+ * raggruppate per Tipo (solo quello scelto, se c'è); Categorie e Conti
+ * archiviati compresi.
  */
 export function FiltriRegistro({
   filtro,
   anni,
   categorie,
+  conti,
   onCambia,
   onAzzera,
 }: {
@@ -25,6 +28,8 @@ export function FiltriRegistro({
   /** Anni tra cui scegliere, dal più recente (da `core`: comprendono il corrente e `filtro.anno`). */
   anni: number[];
   categorie: Categoria[];
+  /** Tutti i Conti, archiviati compresi (da `core`: attivi, poi archiviati). */
+  conti: Conto[];
   onCambia: (modifica: Partial<FiltroMovimenti>) => void;
   onAzzera: () => void;
 }) {
@@ -83,6 +88,20 @@ export function FiltriRegistro({
                 </NativeSelectOption>
               ))}
           </NativeSelectOptGroup>
+        ))}
+      </NativeSelect>
+
+      <NativeSelect
+        aria-label="Conto"
+        value={valoreSelectConto(filtro.conto)}
+        onChange={(e) => onCambia({ conto: contoDaSelect(e.target.value) })}
+      >
+        <NativeSelectOption value="">Tutti i conti</NativeSelectOption>
+        <NativeSelectOption value={valoreSelectConto({ tipo: "senzaConto" })}>Senza conto</NativeSelectOption>
+        {conti.map((c) => (
+          <NativeSelectOption key={c.id} value={c.id}>
+            {c.archiviato ? `${c.nome} (archiviato)` : c.nome}
+          </NativeSelectOption>
         ))}
       </NativeSelect>
 

@@ -31,6 +31,7 @@ export function PaginaRegistro() {
             filtro={filtro}
             anni={anni.data ?? [filtro.anno]}
             categorie={categorie.data ?? []}
+            conti={conti.data ?? []}
             onCambia={imposta}
             onAzzera={azzera}
           />
