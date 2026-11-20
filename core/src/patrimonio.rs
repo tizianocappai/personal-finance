@@ -24,18 +24,19 @@ pub struct PatrimonioAnnuale {
     pub periodi: Vec<PeriodoPatrimonio>,
     /// Sempre entrambi: prima le Attività, poi le Passività.
     pub lati: Vec<LatoPatrimonio>,
-    /// I riquadri sopra la tabella; `None` se nessun periodo ha un netto.
-    pub recap: Option<RecapPatrimonio>,
+    /// La sintesi dei riquadri sopra la tabella; `None` se nessun periodo ha
+    /// un netto.
+    pub sintesi: Option<SintesiPatrimonio>,
 }
 
 /// La sintesi dell'anno: il Patrimonio dell'ultimo periodo con un netto.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct RecapPatrimonio {
-    /// Mese di riferimento del periodo mostrato: l'ultimo non futuro con
-    /// almeno un Valore.
-    pub mese: u32,
+pub struct SintesiPatrimonio {
+    /// Posizione in [`PatrimonioAnnuale::periodi`] del periodo di riferimento:
+    /// l'ultimo non futuro con almeno un Valore.
+    pub periodo: u32,
     /// Totale delle Attività nel periodo; `None` se il lato non ha Valori.
     pub attivita: Option<Importo>,
     /// Totale delle Passività nel periodo, positivo; `None` se il lato non ha
@@ -222,13 +223,13 @@ pub(crate) fn annuale(
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
     copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
-    let recap = recap(conn, anno, corrente, &periodi, &lati)?;
+    let sintesi = sintesi(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
         anno,
         vista,
         periodi,
         lati,
-        recap,
+        sintesi,
     })
 }
 
@@ -474,16 +475,16 @@ fn copie_disponibili(
     Ok(())
 }
 
-/// Il recap sull'ultimo periodo con un netto (quindi non futuro e con almeno
-/// un Valore), a pipeline completata, confrontato con dicembre dell'anno
+/// La sintesi sull'ultimo periodo con un netto (quindi non futuro e con almeno
+/// un Valore), a pipeline completata, confrontata con dicembre dell'anno
 /// precedente.
-fn recap(
+fn sintesi(
     conn: &Connection,
     anno: i32,
     corrente: MeseCorrente,
     periodi: &[PeriodoPatrimonio],
     lati: &[LatoPatrimonio],
-) -> Result<Option<RecapPatrimonio>, Errore> {
+) -> Result<Option<SintesiPatrimonio>, Errore> {
     let Some(indice) = periodi.iter().rposition(|p| p.netto.is_some()) else {
         return Ok(None);
     };
@@ -501,8 +502,8 @@ fn recap(
         _ => None,
     };
     let variazione = netto_precedente.map(|precedente| netto - precedente);
-    Ok(Some(RecapPatrimonio {
-        mese: periodo.mese,
+    Ok(Some(SintesiPatrimonio {
+        periodo: u32::try_from(indice).expect("al più 12 periodi"),
         attivita: totale(Lato::Attivita),
         passivita: totale(Lato::Passivita),
         netto,

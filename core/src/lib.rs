@@ -29,7 +29,7 @@ pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
     CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
-    RecapPatrimonio, Vista, VoceMancante, VocePatrimonioAnnuale,
+    SintesiPatrimonio, Vista, VoceMancante, VocePatrimonioAnnuale,
 };
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
 pub use voce_patrimoniale::VocePatrimoniale;
@@ -372,7 +372,7 @@ impl Finanze {
     /// esiste, cioè che ha un Valore in quel mese o prima; le Voci mancanti
     /// sono elencate nell'ordine della tabella.
     ///
-    /// Il `recap` (i riquadri sopra la tabella) riassume l'ultimo periodo con
+    /// La `sintesi` (i riquadri sopra la tabella) riassume l'ultimo periodo con
     /// un netto: totali dei due lati, netto, parziale, il confronto con il
     /// netto di dicembre dell'anno precedente (se ha Valori) e la serie del
     /// netto per periodo. Assente se nessun periodo ha un netto.

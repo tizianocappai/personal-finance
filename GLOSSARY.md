@@ -59,7 +59,7 @@ _Da evitare_: asset (in finanza vuol dire attivo, non vale per i debiti); conto.
 
 ## Voce chiusa
 
-Una **Voce patrimoniale** che non esiste più (es. un mutuo estinto, un'auto venduta): esiste dal primo all'ultimo **Valore**: resta in ogni anno compreso fra quello del primo e quello dell'ultimo Valore (anche in un anno intermedio senza Valori, che rende parziale) e sparisce dagli anni prima e dopo. **Riaprire** una Voce chiusa = riportarla in uso. L'eliminazione è possibile solo per una Voce senza Valori.
+Una **Voce patrimoniale** che non esiste più (es. un mutuo estinto, un'auto venduta). Esiste dal primo all'ultimo **Valore**: compare in ogni anno da quello del primo a quello dell'ultimo Valore, anche in un anno intermedio senza Valori (che rende parziale il netto), e sparisce dagli anni prima e dopo. **Riaprire** una Voce chiusa = riportarla in uso. L'eliminazione è possibile solo per una Voce senza Valori.
 _Da evitare_: Voce archiviata (si archiviano Categorie e Conti, una Voce si chiude).
 
 ## Categoria patrimoniale
@@ -76,12 +76,23 @@ _Da evitare_: attivi/passivi come sostantivi, asset/liability.
 
 Quanto vale una **Voce patrimoniale** alla fine di un mese, in euro e sempre positivo, anche per una Passività. Un mese senza Valore resta vuoto: non vale zero e non eredita il Valore del mese prima. Zero è invece un Valore a tutti gli effetti (es. un conto svuotato ma ancora aperto).
 **Copia dal mese precedente** = riempire le celle vuote di un mese con i Valori del mese prima (dicembre dell'anno prima per gennaio), senza sovrascrivere e mai nelle Voci chiuse: è un'azione esplicita, non un riporto, e i Valori copiati sono Valori a tutti gli effetti.
+**Copia dal trimestre precedente** = la stessa azione nella **Vista** Trimestre: dall'ultimo mese del trimestre prima (dicembre dell'anno prima per il primo trimestre) all'ultimo mese di questo.
 _Da evitare_: saldo (fa pensare al **Conto**, che non ha saldo); importo (è del **Movimento**).
 
 ## Patrimonio netto
 
 Per un periodo, la somma dei **Valori** delle **Attività** meno la somma dei Valori delle **Passività**. Il periodo è un mese o un trimestre; il Valore di un trimestre è quello del suo ultimo mese.
 Il Patrimonio netto è **parziale** quando manca il Valore di una Voce che in quel periodo esiste: cioè dal suo primo Valore in poi e, se è una **Voce chiusa**, fino al suo ultimo Valore.
+
+## Vista (Mese / Trimestre)
+
+Come si leggono i **Valori** nelle colonne del **Patrimonio**: per mese (12 periodi) o per trimestre (4 periodi). Nella vista Trimestre ogni periodo mostra il Valore dell'ultimo mese del trimestre (marzo, giugno, settembre, dicembre). La vista non cambia né perde alcun Valore: i Valori sono sempre mensili.
+_Da evitare_: modalità, granularità.
+
+## Sintesi del Patrimonio
+
+I tre riquadri sopra la tabella del **Patrimonio** (Attività, Passività, **Patrimonio netto**): riassumono l'ultimo periodo non futuro dell'anno con almeno un Valore, con la variazione del netto rispetto a dicembre dell'anno prima e il suo andamento nei periodi della **Vista**.
+_Da evitare_: recap; riepilogo (è il **Riepilogo annuale** dei Movimenti).
 
 ## Backup
 

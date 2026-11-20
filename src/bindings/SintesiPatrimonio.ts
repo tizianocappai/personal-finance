@@ -4,12 +4,12 @@ import type { Importo } from "./Importo";
 /**
  * La sintesi dell'anno: il Patrimonio dell'ultimo periodo con un netto.
  */
-export type RecapPatrimonio = { 
+export type SintesiPatrimonio = { 
 /**
- * Mese di riferimento del periodo mostrato: l'ultimo non futuro con
- * almeno un Valore.
+ * Posizione in [`PatrimonioAnnuale::periodi`] del periodo di riferimento:
+ * l'ultimo non futuro con almeno un Valore.
  */
-mese: number, 
+periodo: number, 
 /**
  * Totale delle Attività nel periodo; `None` se il lato non ha Valori.
  */

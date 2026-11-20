@@ -9,13 +9,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * I tre riquadri sopra la tabella: Attività, Passività e Patrimonio netto
- * dell'ultimo periodo dell'anno con un netto (`recap` di `core`). Il netto
+ * dell'ultimo periodo dell'anno con un netto (`sintesi` di `core`). Il netto
  * porta la variazione da dicembre dell'anno prima, l'avviso se il periodo è
  * parziale e la sparkline dei periodi della vista.
  */
 export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
-  const { recap, anno, periodi } = patrimonio;
-  if (!recap) {
+  const { sintesi, anno, periodi } = patrimonio;
+  if (!sintesi) {
     return (
       <div className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
         <p className="font-medium text-foreground">Nessun valore nel {anno}</p>
@@ -27,7 +27,9 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
     );
   }
 
-  const periodo = periodi.find((p) => p.mese === recap.mese)!;
+  const periodo = periodi[sintesi.periodo];
+  // `core` dà sempre la posizione di un periodo esistente.
+  if (!periodo) return null;
   const nome = nomePeriodo(periodo);
   // «a marzo 2026», ma «al 1° trimestre 2026».
   const riferimento = `${periodo.trimestre === null ? "a" : "al"} ${nome.toLowerCase()} ${anno}`;
@@ -35,27 +37,27 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <Riquadro titolo="Attività" riferimento={riferimento}>
-        <Cifra className="text-entrata">{recap.attivita === null ? <SenzaValori /> : formattaEuro(recap.attivita)}</Cifra>
+        <Cifra className="text-entrata">{sintesi.attivita === null ? <SenzaValori /> : formattaEuro(sintesi.attivita)}</Cifra>
       </Riquadro>
       <Riquadro titolo="Passività" riferimento={riferimento}>
-        <Cifra className="text-uscita">{recap.passivita === null ? <SenzaValori /> : formattaEuro(recap.passivita)}</Cifra>
+        <Cifra className="text-uscita">{sintesi.passivita === null ? <SenzaValori /> : formattaEuro(sintesi.passivita)}</Cifra>
       </Riquadro>
       <Riquadro titolo="Patrimonio netto" riferimento={riferimento}>
         <div className="flex items-center justify-between gap-2">
-          <Cifra className={coloreSaldo(recap.netto)}>{formattaSaldo(recap.netto)}</Cifra>
-          {recap.parziale && <AvvisoParziale nomePeriodo={`${nome} ${anno}`} voci={periodo.vociMancanti} />}
+          <Cifra className={coloreSaldo(sintesi.netto)}>{formattaSaldo(sintesi.netto)}</Cifra>
+          {sintesi.parziale && <AvvisoParziale nomePeriodo={`${nome} ${anno}`} voci={periodo.vociMancanti} />}
         </div>
-        {recap.variazione !== null && (
+        {sintesi.variazione !== null && (
           <p className="text-sm text-muted-foreground">
-            <span className={cn("font-medium tabular-nums", coloreSaldo(recap.variazione))}>
-              {formattaSaldo(recap.variazione)}
-              {recap.variazionePerMille !== null && ` (${formattaPerMilleConSegno(recap.variazionePerMille)})`}
+            <span className={cn("font-medium tabular-nums", coloreSaldo(sintesi.variazione))}>
+              {formattaSaldo(sintesi.variazione)}
+              {sintesi.variazionePerMille !== null && ` (${formattaPerMilleConSegno(sintesi.variazionePerMille)})`}
             </span>{" "}
             rispetto a dicembre {anno - 1}
           </p>
         )}
         <div className="mt-2">
-          <SparklineNetto serie={recap.serie} nomi={periodi.map(nomePeriodo)} />
+          <SparklineNetto serie={sintesi.serie} nomi={periodi.map(nomePeriodo)} />
         </div>
       </Riquadro>
     </dl>
