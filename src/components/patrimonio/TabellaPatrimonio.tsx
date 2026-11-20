@@ -12,6 +12,7 @@ import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { Button } from "@/components/ui/button";
 import { MESI } from "@/lib/filtro";
 import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
+import { ContestoGriglia, useStatoGriglia } from "@/lib/griglia";
 import { apriImpostazioni } from "@/lib/impostazioni";
 import { NOMI_LATO } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
@@ -32,13 +33,23 @@ type Props = {
  * patrimoniale e per lato (prima le Attività); colonne = i periodi. La prima
  * colonna resta fissa mentre i mesi scorrono in orizzontale. Sotto ogni
  * Categoria il subtotale, in fondo a ogni lato il totale (Passività positive),
- * in fondo alla tabella il Patrimonio netto: l'unico con il segno.
+ * in fondo alla tabella il Patrimonio netto: l'unico con il segno. È una
+ * griglia accessibile (`role="grid"`): le celle di Valore sono un solo punto
+ * di Tab e si navigano con le frecce (`src/lib/griglia.ts`, `CellaValore`).
  */
-export function TabellaPatrimonio({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
+export function TabellaPatrimonio(props: Props) {
+  return (
+    <ContestoGriglia value={useStatoGriglia(props.patrimonio)}>
+      <Tabella {...props} />
+    </ContestoGriglia>
+  );
+}
+
+function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   const colonne = patrimonio.periodi.length + 1;
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full border-collapse text-sm tabular-nums">
+      <table role="grid" className="w-full border-collapse text-sm tabular-nums">
         <caption className="sr-only">
           Patrimonio {patrimonio.anno}: Valori di fine mese di ogni voce, in euro.
         </caption>

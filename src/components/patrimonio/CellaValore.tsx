@@ -4,7 +4,15 @@ import { Input } from "@/components/ui/input";
 import { attributiErrore } from "@/components/movimenti/formMovimento";
 import { chiaveCella, evidenziaValore, fineEvidenzaValore, useCellaEvidenziata } from "@/lib/evidenza";
 import { formattaNumero, importoDaDigitare, interpretaValore } from "@/lib/formato";
+import { attributoCella, type Direzione, direzioneDaTasto, useGriglia } from "@/lib/griglia";
 import { useSalvaValore } from "@/lib/query";
+
+/**
+ * Dove va il focus quando il campo si chiude: `resta` sulla cella (Esc), una
+ * `Direzione` verso la cella vicina (Invio, Tab; ai bordi resta sulla cella),
+ * `null` dove l'utente l'ha portato (clic altrove).
+ */
+type Spostamento = "resta" | Direzione | null;
 
 type Props = {
   voceId: number;
@@ -18,26 +26,34 @@ type Props = {
 };
 
 /**
- * Cella del Valore di una Voce in un periodo. Un clic (o Invio/Spazio sul
- * bottone) apre il campo; Invio o uscire dal campo salva, Esc annulla. Campo
- * vuoto + salva cancella il Valore; zero è un Valore. Salvata, la cella si
- * evidenzia come la riga salvata del Registro.
+ * Cella del Valore di una Voce in un periodo, nella griglia della tabella: solo
+ * la cella attiva è raggiungibile con Tab, le frecce (Home/Fine, con Ctrl/⌘
+ * tutta la griglia) spostano la cella attiva senza aprirla. Un clic, Invio o
+ * Spazio apre il campo; Invio salva e scende alla Voce sotto (Maiusc+Invio
+ * sale), Tab salva e va al periodo a destra (Maiusc+Tab a sinistra), uscire dal
+ * campo salva, Esc annulla e torna alla cella. Campo vuoto + salva cancella il
+ * Valore; zero è un Valore. Salvata, la cella si evidenzia come la riga salvata
+ * del Registro.
  */
 export function CellaValore({ voceId, nomeVoce, anno, mese, nomePeriodo, valore }: Props) {
   const [aperta, setAperta] = useState(false);
   const chiave = chiaveCella(voceId, anno, mese);
   const evidenziata = useCellaEvidenziata(chiave);
+  const griglia = useGriglia();
+  const attiva = griglia.attiva?.voceId === voceId && griglia.attiva.mese === mese;
   const bottone = useRef<HTMLButtonElement>(null);
-  // Esc o Invio chiudono con il focus nel campo: torna al bottone. Uscire dal
-  // campo (clic altrove, Tab) lo lascia dove l'utente l'ha portato.
-  const focusAlBottone = useRef(false);
+  // Esc, Invio e Tab chiudono con il focus nel campo: a bottone di nuovo
+  // montato va sulla cella o su quella vicina. Uscire dal campo (clic altrove)
+  // lo lascia dove l'utente l'ha portato.
+  const dopoChiusura = useRef<Spostamento>(null);
 
   useEffect(() => {
-    if (!aperta && focusAlBottone.current) {
-      focusAlBottone.current = false;
-      bottone.current?.focus();
-    }
-  }, [aperta]);
+    const spostamento = dopoChiusura.current;
+    if (aperta || spostamento === null) return;
+    dopoChiusura.current = null;
+    if (spostamento === "resta") bottone.current?.focus();
+    else griglia.onSposta({ voceId, mese }, spostamento);
+  }, [aperta, griglia, voceId, mese]);
 
   const descrizione = `${nomeVoce}, ${nomePeriodo}`;
   return (
@@ -54,8 +70,8 @@ export function CellaValore({ voceId, nomeVoce, anno, mese, nomePeriodo, valore 
           descrizione={descrizione}
           valore={valore}
           onSalvato={() => evidenziaValore(chiave)}
-          onChiudi={(conFocus) => {
-            focusAlBottone.current = conFocus;
+          onChiudi={(spostamento) => {
+            dopoChiusura.current = spostamento;
             setAperta(false);
           }}
         />
@@ -63,9 +79,18 @@ export function CellaValore({ voceId, nomeVoce, anno, mese, nomePeriodo, valore 
         <button
           ref={bottone}
           type="button"
+          tabIndex={attiva ? 0 : -1}
+          data-cella={attributoCella({ voceId, mese })}
           aria-label={`${descrizione}: ${valore === null ? "vuoto" : `${formattaNumero(valore)} €`}`}
-          className="block w-full cursor-text px-3 py-1.5 text-right outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          className="block w-full cursor-text px-3 py-1.5 text-right outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
           onClick={() => setAperta(true)}
+          onFocus={() => griglia.onAttiva({ voceId, mese })}
+          onKeyDown={(evento) => {
+            const direzione = direzioneDaTasto(evento);
+            if (direzione === null || evento.altKey || evento.shiftKey) return;
+            evento.preventDefault();
+            griglia.onSposta({ voceId, mese }, direzione);
+          }}
         >
           {valore === null ? (
             // Vuoto ≠ zero: un trattino tenue, mai «0,00».
@@ -96,8 +121,8 @@ function CampoValore({
   descrizione: string;
   valore: number | null;
   onSalvato: () => void;
-  /** `conFocus`: riportare il focus sul bottone della cella. */
-  onChiudi: (conFocus: boolean) => void;
+  /** Dove portare il focus dopo la chiusura. */
+  onChiudi: (spostamento: Spostamento) => void;
 }) {
   const id = useId();
   const salvaValore = useSalvaValore();
@@ -113,12 +138,12 @@ function CampoValore({
     campo.current?.select();
   }, []);
 
-  function chiudi(conFocus: boolean) {
+  function chiudi(spostamento: Spostamento) {
     chiusa.current = true;
-    onChiudi(conFocus);
+    onChiudi(spostamento);
   }
 
-  function salva(conFocus: boolean) {
+  function salva(spostamento: Spostamento) {
     if (chiusa.current || inCorso.current) return;
     const vuoto = !testo.trim();
     if (!vuoto) {
@@ -127,8 +152,8 @@ function CampoValore({
         setErrore(letto.errore);
         return;
       }
-      if (letto.centesimi === valore) return chiudi(conFocus);
-    } else if (valore === null) return chiudi(conFocus);
+      if (letto.centesimi === valore) return chiudi(spostamento);
+    } else if (valore === null) return chiudi(spostamento);
 
     inCorso.current = true;
     // `mutateAsync`: con il refetch la Voce può sparire (anno di una Voce chiusa) e smontare la cella.
@@ -137,7 +162,7 @@ function CampoValore({
       .then(
         () => {
           onSalvato();
-          chiudi(conFocus);
+          chiudi(spostamento);
         },
         (e: Error) => setErrore(e.message),
       )
@@ -150,10 +175,14 @@ function CampoValore({
     if (evento.nativeEvent.isComposing) return;
     if (evento.key === "Escape") {
       evento.preventDefault();
-      chiudi(true);
+      chiudi("resta");
     } else if (evento.key === "Enter") {
       evento.preventDefault();
-      salva(true);
+      salva(evento.shiftKey ? "su" : "giu");
+    } else if (evento.key === "Tab") {
+      // Come in un foglio di calcolo: Tab resta nella griglia.
+      evento.preventDefault();
+      salva(evento.shiftKey ? "sinistra" : "destra");
     }
   }
 
@@ -174,7 +203,7 @@ function CampoValore({
           setErrore(undefined);
         }}
         onKeyDown={tastiera}
-        onBlur={() => salva(false)}
+        onBlur={() => salva(null)}
         {...attributiErrore(idCampo, errore)}
       />
       {errore && (
