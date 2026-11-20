@@ -3,7 +3,9 @@ import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/
 
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { Lato } from "@/bindings/Lato";
 import type { Tipo } from "@/bindings/Tipo";
+import type { Vista } from "@/bindings/Vista";
 
 import { api } from "@/lib/api";
 
@@ -18,6 +20,16 @@ export const chiavi = {
   categorie: ["categorie"] as const,
   movimenti: ["movimenti"] as const,
   conti: ["conti"] as const,
+  // Ogni scrittura del Patrimonio invalida tutto il prefisso; non tocca i Movimenti, e viceversa.
+  patrimonio: ["patrimonio"] as const,
+};
+
+const chiaviPatrimonio = {
+  categorie: [...chiavi.patrimonio, "categorie"] as const,
+  annuale: (anno: number, annoCorrente: number, meseCorrente: number, vista: Vista) =>
+    [...chiavi.patrimonio, "annuale", anno, annoCorrente, meseCorrente, vista] as const,
+  anni: (annoCorrente: number, annoMostrato: number) =>
+    [...chiavi.patrimonio, "anni", annoCorrente, annoMostrato] as const,
 };
 
 /** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
@@ -216,5 +228,173 @@ export function useRiassegnaMovimenti() {
   return useMutation({
     mutationFn: api.riassegnaMovimenti,
     onSuccess: invalidaDopoScritturaMovimenti,
+  });
+}
+
+// Categorie patrimoniali
+
+function invalidaPatrimonio() {
+  return queryClient.invalidateQueries({ queryKey: chiavi.patrimonio });
+}
+
+/** Tutte le Categorie patrimoniali, archiviate comprese, con il numero di Voci. */
+export function useCategoriePatrimoniali() {
+  return useQuery({ queryKey: chiaviPatrimonio.categorie, queryFn: api.elencaCategoriePatrimoniali });
+}
+
+export function useCreaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ nome, lato }: { nome: string; lato: Lato }) => api.creaCategoriaPatrimoniale(nome, lato),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useRinominaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaCategoriaPatrimoniale(id, nome),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Archivia (`archiviata: true`) o riattiva una Categoria patrimoniale. */
+export function useArchiviaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
+      archiviata ? api.archiviaCategoriaPatrimoniale(id) : api.riattivaCategoriaPatrimoniale(id),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Elimina una Categoria patrimoniale; la restituisce com'era (per «Annulla»). */
+export function useEliminaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: api.eliminaCategoriaPatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` la ricrea com'era (nome, lato, archiviazione, id). */
+export function useAnnullaEliminazioneCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneCategoriaPatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+// Patrimonio
+
+/**
+ * Il modello della pagina Patrimonio per l'anno nella `vista` (unica fonte della tabella).
+ * Il mese corrente della data locale separa i periodi futuri (senza netto né «parziale»).
+ */
+export function usePatrimonioAnnuale(anno: number, vista: Vista) {
+  const oggi = new Date();
+  const annoCorrente = oggi.getFullYear();
+  const meseCorrente = oggi.getMonth() + 1;
+  return useQuery({
+    queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente, vista),
+    queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente, vista),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Anni tra cui scegliere nel Patrimonio: con Valori, l'anno corrente e `annoMostrato`; dal più recente. */
+export function useAnniDisponibiliPatrimonio(annoMostrato: number) {
+  const annoCorrente = new Date().getFullYear();
+  return useQuery({
+    queryKey: chiaviPatrimonio.anni(annoCorrente, annoMostrato),
+    queryFn: () => api.anniDisponibiliPatrimonio(annoCorrente, annoMostrato),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Una cella del Patrimonio: Voce e mese (1–12) dell'anno. */
+export interface CellaValore {
+  voceId: number;
+  anno: number;
+  mese: number;
+}
+
+/**
+ * Salva la cella: testo vuoto (o di soli spazi) cancella il Valore, altrimenti
+ * lo crea o sovrascrive. Invalida solo il Patrimonio.
+ */
+export function useSalvaValore() {
+  return useMutation({
+    mutationFn: async ({ voceId, anno, mese, importo }: CellaValore & { importo: string }) => {
+      if (!importo.trim()) {
+        await api.cancellaValore(voceId, anno, mese);
+        return null;
+      }
+      return api.impostaValore(voceId, anno, mese, importo);
+    },
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** «Copia dal mese precedente»: restituisce gli id delle Voci copiate. Invalida solo il Patrimonio. */
+export function useCopiaDalMesePrecedente() {
+  return useMutation({
+    mutationFn: ({ anno, mese }: { anno: number; mese: number }) => api.copiaDalMesePrecedente(anno, mese),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/**
+ * «Copia dal trimestre precedente» (vista Trimestre; `mese` = ultimo mese del trimestre):
+ * restituisce gli id delle Voci copiate. Invalida solo il Patrimonio.
+ */
+export function useCopiaDalTrimestrePrecedente() {
+  return useMutation({
+    mutationFn: ({ anno, mese }: { anno: number; mese: number }) => api.copiaDalTrimestrePrecedente(anno, mese),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useCreaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ nome, categoriaId }: { nome: string; categoriaId: number }) =>
+      api.creaVocePatrimoniale(nome, categoriaId),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useRinominaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaVocePatrimoniale(id, nome),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useSpostaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, categoriaId }: { id: number; categoriaId: number }) =>
+      api.spostaVocePatrimoniale(id, categoriaId),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Chiude (`chiusa: true`) o riapre una Voce patrimoniale. */
+export function useChiudiVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, chiusa }: { id: number; chiusa: boolean }) =>
+      chiusa ? api.chiudiVocePatrimoniale(id) : api.riapriVocePatrimoniale(id),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Elimina una Voce patrimoniale senza Valori; la restituisce com'era (per «Annulla»). */
+export function useEliminaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: api.eliminaVocePatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` la ricrea com'era (nome, Categoria, chiusura, id). */
+export function useAnnullaEliminazioneVocePatrimoniale() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneVocePatrimoniale,
+    onSuccess: invalidaPatrimonio,
   });
 }

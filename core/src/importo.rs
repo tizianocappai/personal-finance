@@ -3,8 +3,8 @@ use ts_rs::TS;
 
 use crate::Errore;
 
-/// Importo in euro, sempre positivo, in centesimi interi. Il segno lo decide il
-/// Tipo del Movimento.
+/// Importo in euro, mai negativo, in centesimi interi. Il segno lo decide il
+/// Tipo del Movimento o, per un Valore, il lato della Categoria patrimoniale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, TS)]
 #[ts(export)]
 pub struct Importo(i64);
@@ -26,7 +26,18 @@ impl Importo {
     /// - Senza virgola, gruppi da tre dopo il punto sono migliaia (`1.234`),
     ///   altrimenti il punto è il decimale (`1.5`).
     /// - Al massimo due decimali, al massimo [`Importo::MASSIMO`].
+    /// - Zero è rifiutato: un Movimento sposta sempre del denaro.
     pub fn da_testo(testo: &str) -> Result<Self, Errore> {
+        let importo = Self::da_testo_anche_zero(testo)?;
+        if importo.0 == 0 {
+            return Err(Errore::ImportoZero);
+        }
+        Ok(importo)
+    }
+
+    /// Come [`Importo::da_testo`], ma zero è ammesso (il Valore di un conto
+    /// svuotato ma ancora aperto).
+    pub(crate) fn da_testo_anche_zero(testo: &str) -> Result<Self, Errore> {
         let pulito: String = testo
             .chars()
             .filter(|c| !c.is_whitespace() && *c != '€')
@@ -73,9 +84,6 @@ impl Importo {
             .map_err(|_| Errore::ImportoNonValido)?;
         let centesimi = euro * 100 + cent;
 
-        if centesimi == 0 {
-            return Err(Errore::ImportoZero);
-        }
         if centesimi > Self::MASSIMO.0 {
             return Err(Errore::ImportoTroppoGrande);
         }

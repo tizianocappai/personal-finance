@@ -41,7 +41,7 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
   function cambiaArchiviazione() {
     const archiviato = !conto.archiviato;
     const avevaIlFocus = document.activeElement === bottoneArchivia.current;
-    // `mutateAsync`: il toast «Annulla» può scattare a modale chiusa (riga smontata).
+    // `mutateAsync`: il toast «Annulla» può scattare a pagina lasciata (riga smontata).
     archivia.mutateAsync({ id: conto.id, archiviato }).then(
       () => {
         // La riga cambia posto (archiviati in fondo): il focus resta sul bottone.

@@ -6,8 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
-    RiepilogoAnnuale, Tipo, TotaliMovimenti,
+    Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
+    Importo, Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo,
+    TotaliMovimenti, Vista, VocePatrimoniale,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -169,6 +170,182 @@ fn annulla_eliminazione_categoria(
 }
 
 #[tauri::command]
+fn elenca_categorie_patrimoniali(
+    stato: State<'_, Stato>,
+) -> Result<Vec<CategoriaPatrimoniale>, Errore> {
+    stato.finanze().elenca_categorie_patrimoniali()
+}
+
+#[tauri::command]
+fn crea_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    nome: String,
+    lato: Lato,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().crea_categoria_patrimoniale(&nome, lato)
+}
+
+#[tauri::command]
+fn rinomina_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    nome: String,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().rinomina_categoria_patrimoniale(id, &nome)
+}
+
+#[tauri::command]
+fn archivia_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().archivia_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn riattiva_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().riattiva_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn elimina_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().elimina_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    eliminata: CategoriaPatrimoniale,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato
+        .finanze()
+        .annulla_eliminazione_categoria_patrimoniale(&eliminata)
+}
+
+#[tauri::command]
+fn crea_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    nome: String,
+    categoria_id: i64,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().crea_voce_patrimoniale(&nome, categoria_id)
+}
+
+#[tauri::command]
+fn rinomina_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    nome: String,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().rinomina_voce_patrimoniale(id, &nome)
+}
+
+#[tauri::command]
+fn sposta_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    categoria_id: i64,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().sposta_voce_patrimoniale(id, categoria_id)
+}
+
+#[tauri::command]
+fn chiudi_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().chiudi_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn riapri_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().riapri_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn elimina_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().elimina_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    eliminata: VocePatrimoniale,
+) -> Result<VocePatrimoniale, Errore> {
+    stato
+        .finanze()
+        .annulla_eliminazione_voce_patrimoniale(&eliminata)
+}
+
+#[tauri::command]
+fn imposta_valore(
+    stato: State<'_, Stato>,
+    voce_id: i64,
+    anno: i32,
+    mese: u32,
+    importo: String,
+) -> Result<Importo, Errore> {
+    stato
+        .finanze()
+        .imposta_valore(voce_id, anno, mese, &importo)
+}
+
+#[tauri::command]
+fn cancella_valore(
+    stato: State<'_, Stato>,
+    voce_id: i64,
+    anno: i32,
+    mese: u32,
+) -> Result<(), Errore> {
+    stato.finanze().cancella_valore(voce_id, anno, mese)
+}
+
+#[tauri::command]
+fn copia_dal_mese_precedente(
+    stato: State<'_, Stato>,
+    anno: i32,
+    mese: u32,
+) -> Result<Vec<i64>, Errore> {
+    stato.finanze().copia_dal_mese_precedente(anno, mese)
+}
+
+#[tauri::command]
+fn copia_dal_trimestre_precedente(
+    stato: State<'_, Stato>,
+    anno: i32,
+    mese: u32,
+) -> Result<Vec<i64>, Errore> {
+    stato.finanze().copia_dal_trimestre_precedente(anno, mese)
+}
+
+#[tauri::command]
+fn patrimonio_annuale(
+    stato: State<'_, Stato>,
+    anno: i32,
+    anno_corrente: i32,
+    mese_corrente: u32,
+    vista: Vista,
+) -> Result<PatrimonioAnnuale, Errore> {
+    stato
+        .finanze()
+        .patrimonio_annuale(anno, anno_corrente, mese_corrente, vista)
+}
+
+#[tauri::command]
+fn anni_disponibili_patrimonio(
+    stato: State<'_, Stato>,
+    anno_corrente: i32,
+    anno_mostrato: i32,
+) -> Result<Vec<i32>, Errore> {
+    stato
+        .finanze()
+        .anni_disponibili_patrimonio(anno_corrente, anno_mostrato)
+}
+
+#[tauri::command]
 fn elenca_conti(stato: State<'_, Stato>) -> Result<Vec<Conto>, Errore> {
     stato.finanze().elenca_conti()
 }
@@ -321,6 +498,26 @@ pub fn run() {
             elimina_conto,
             annulla_eliminazione_conto,
             riassegna_movimenti_conto,
+            elenca_categorie_patrimoniali,
+            crea_categoria_patrimoniale,
+            rinomina_categoria_patrimoniale,
+            archivia_categoria_patrimoniale,
+            riattiva_categoria_patrimoniale,
+            elimina_categoria_patrimoniale,
+            annulla_eliminazione_categoria_patrimoniale,
+            crea_voce_patrimoniale,
+            rinomina_voce_patrimoniale,
+            sposta_voce_patrimoniale,
+            chiudi_voce_patrimoniale,
+            riapri_voce_patrimoniale,
+            elimina_voce_patrimoniale,
+            annulla_eliminazione_voce_patrimoniale,
+            imposta_valore,
+            cancella_valore,
+            copia_dal_mese_precedente,
+            copia_dal_trimestre_precedente,
+            patrimonio_annuale,
+            anni_disponibili_patrimonio,
             crea_movimento,
             modifica_movimento,
             duplica_movimento,

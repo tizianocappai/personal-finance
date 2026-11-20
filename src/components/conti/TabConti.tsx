@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { AggiungiConto } from "@/components/conti/AggiungiConto";
 import { RigaConto, type AzioneRigaConto } from "@/components/conti/RigaConto";
@@ -10,17 +10,12 @@ type InModifica = { id: number; azione: AzioneRigaConto } | null;
 
 /**
  * Tab «Conti» delle Impostazioni: aggiunta e una sola lista, prima i Conti
- * attivi e poi gli archiviati (ordine di `core`). `onFormRiga` segnala alla
- * modale se una riga ha un form aperto, così Esc chiude solo quello.
+ * attivi e poi gli archiviati (ordine di `core`).
  */
-export function TabConti({ onFormRiga }: { onFormRiga: (aperto: boolean) => void }) {
-  // Come nel tab «Categorie», lo stato vive qui: chiudere la modale o cambiare
+export function TabConti() {
+  // Come nel tab «Categorie», lo stato vive qui: lasciare la pagina o cambiare
   // tab smonta il pannello e chiude il form.
   const [inModifica, setInModifica] = useState<InModifica>(null);
-  useEffect(() => {
-    onFormRiga(inModifica !== null);
-    return () => onFormRiga(false);
-  }, [inModifica, onFormRiga]);
 
   return (
     <div className="flex flex-col gap-4">

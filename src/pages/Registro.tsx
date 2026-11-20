@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
-import { PulsanteImpostazioni } from "@/components/impostazioni/Impostazioni";
 import { FiltriRegistro } from "@/components/movimenti/FiltriRegistro";
 import { NuovoMovimento } from "@/components/movimenti/NuovoMovimento";
 import { TabellaMovimenti } from "@/components/movimenti/TabellaMovimenti";
@@ -36,7 +35,6 @@ export function PaginaRegistro() {
             onCambia={imposta}
             onAzzera={azzera}
           />
-          <PulsanteImpostazioni />
         </div>
         <ElencoMovimenti filtro={filtro} nessunMovimento={nessunMovimento} onAzzera={azzera} />
       </div>

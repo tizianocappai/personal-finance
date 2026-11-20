@@ -1,32 +1,60 @@
-// Stato aperto/chiuso della modale Impostazioni, condiviso da tutti gli
-// ingressi (pulsante del Registro, menu nativo ⌘,). La modale è montata una
-// volta in `App`, quindi si apre da qualunque pagina.
-import { useSyncExternalStore } from "react";
+// Pagina Impostazioni: la sezione aperta sta nella query string
+// (`#/impostazioni?sezione=conti`), solo se diversa da «Categorie».
+import { useCallback } from "react";
+import { useSearchParams } from "react-router";
 
-let aperte = false;
-const ascoltatori = new Set<() => void>();
+/** Le sezioni della pagina nell'ordine dei tab (nomi in `NOMI_SEZIONE`). */
+export const SEZIONI_IMPOSTAZIONI = ["categorie", "conti", "categorie-patrimoniali"] as const;
 
-function imposta(valore: boolean) {
-  if (aperte === valore) return;
-  aperte = valore;
-  for (const ascoltatore of ascoltatori) ascoltatore();
+export type SezioneImpostazioni = (typeof SEZIONI_IMPOSTAZIONI)[number];
+
+export const NOMI_SEZIONE: Record<SezioneImpostazioni, string> = {
+  categorie: "Categorie",
+  conti: "Conti",
+  "categorie-patrimoniali": "Categorie patrimoniali",
+};
+
+const PREDEFINITA: SezioneImpostazioni = "categorie";
+
+const PERCORSO = "/impostazioni";
+
+function sezioneDaRicerca(ricerca: URLSearchParams): SezioneImpostazioni {
+  const valore = ricerca.get("sezione");
+  return SEZIONI_IMPOSTAZIONI.find((s) => s === valore) ?? PREDEFINITA;
 }
 
-function iscrivi(ascoltatore: () => void) {
-  ascoltatori.add(ascoltatore);
-  return () => ascoltatori.delete(ascoltatore);
+/** Percorso della pagina Impostazioni, già sulla `sezione` (default «Categorie»). */
+export function percorsoImpostazioni(sezione: SezioneImpostazioni = PREDEFINITA): string {
+  return sezione === PREDEFINITA ? PERCORSO : `${PERCORSO}?sezione=${sezione}`;
 }
 
-/** Se la modale Impostazioni è aperta (letto da `Impostazioni`). */
-export function useImpostazioniAperte(): boolean {
-  return useSyncExternalStore(iscrivi, () => aperte);
+/**
+ * Sezione aperta (default «Categorie») e funzione per cambiarla sul posto
+ * (`replace`: cambiare tab non aggiunge voci alla cronologia).
+ */
+export function useSezioneImpostazioni() {
+  const [ricerca, setRicerca] = useSearchParams();
+  const imposta = useCallback(
+    (nuova: SezioneImpostazioni) =>
+      setRicerca(
+        (attuale) => {
+          const prossima = new URLSearchParams(attuale);
+          if (nuova === PREDEFINITA) prossima.delete("sezione");
+          else prossima.set("sezione", nuova);
+          return prossima;
+        },
+        { replace: true },
+      ),
+    [setRicerca],
+  );
+  return [sezioneDaRicerca(ricerca), imposta] as const;
 }
 
-/** Apre la modale Impostazioni, sempre sul tab «Categorie». */
+/**
+ * Apre la pagina Impostazioni da fuori dal router (menu nativo ⌘,). Se è già
+ * aperta non fa nulla, così resta sulla sezione scelta.
+ */
 export function apriImpostazioni(): void {
-  imposta(true);
-}
-
-export function chiudiImpostazioni(): void {
-  imposta(false);
+  if (window.location.hash.startsWith(`#${PERCORSO}`)) return;
+  window.location.hash = `#${PERCORSO}`;
 }

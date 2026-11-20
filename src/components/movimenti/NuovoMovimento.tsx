@@ -3,6 +3,7 @@ import { useId, type FormEvent, type KeyboardEvent } from "react";
 import type { Categoria } from "@/bindings/Categoria";
 import type { Conto } from "@/bindings/Conto";
 import type { Tipo } from "@/bindings/Tipo";
+import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
 import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,9 +110,12 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
           etichetta="Categoria"
           errore={errori.categoria}
           aiuto={
-            attive.length === 0
-              ? `Nessuna categoria di ${ETICHETTA_TIPO[bozza.tipo]} attiva: creane una dalle Impostazioni.`
-              : undefined
+            attive.length === 0 ? (
+              <>
+                Nessuna categoria di {ETICHETTA_TIPO[bozza.tipo]} attiva: creane una dalle{" "}
+                <LinkImpostazioni sezione="categorie">Impostazioni</LinkImpostazioni>.
+              </>
+            ) : undefined
           }
         >
           <NativeSelect

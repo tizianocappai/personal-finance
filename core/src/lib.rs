@@ -6,23 +6,33 @@
 
 mod backup;
 mod categoria;
+mod categoria_patrimoniale;
 mod conto;
 mod errore;
 mod importo;
 mod movimento;
+mod patrimonio;
 mod riepilogo;
 mod schema;
+mod valore;
+mod voce_patrimoniale;
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
 pub use categoria::{Categoria, FiltroCategorie, Tipo};
+pub use categoria_patrimoniale::{CategoriaPatrimoniale, Lato};
 pub use conto::Conto;
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
+pub use patrimonio::{
+    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
+    SintesiPatrimonio, Vista, VoceMancante, VocePatrimonioAnnuale,
+};
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
+pub use voce_patrimoniale::VocePatrimoniale;
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -173,6 +183,222 @@ impl Finanze {
     /// Movimenti sono stati spostati.
     pub fn riassegna_movimenti_conto(&mut self, da: i64, a: Option<i64>) -> Result<u32, Errore> {
         conto::riassegna_movimenti(self.conn_mut()?, da, a)
+    }
+
+    /// Tutte le Categorie patrimoniali, archiviate comprese, con il numero di
+    /// Voci: prima le Attività, poi le Passività, ognuna in ordine alfabetico.
+    pub fn elenca_categorie_patrimoniali(&self) -> Result<Vec<CategoriaPatrimoniale>, Errore> {
+        categoria_patrimoniale::elenca(self.conn()?)
+    }
+
+    /// Crea una Categoria patrimoniale attiva del lato indicato. Il nome perde
+    /// gli spazi ai bordi ed è unico tra tutte le Categorie patrimoniali, senza
+    /// distinguere maiuscole e spazi; il lato non si potrà più cambiare.
+    pub fn crea_categoria_patrimoniale(
+        &mut self,
+        nome: &str,
+        lato: Lato,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::crea(self.conn_mut()?, nome, lato)
+    }
+
+    /// Cambia il nome di una Categoria patrimoniale (stesse regole della
+    /// creazione). Il lato non cambia: nessuna operazione lo modifica.
+    pub fn rinomina_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+        nome: &str,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Archivia una Categoria patrimoniale: non si può più scegliere per nuove
+    /// Voci. Archiviarla di nuovo non fa nulla. Con Voci aperte:
+    /// [`Errore::CategoriaPatrimonialeConVociAperte`].
+    pub fn archivia_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::imposta_archiviata(self.conn_mut()?, id, true)
+    }
+
+    /// Riattiva una Categoria patrimoniale archiviata (la riporta in uso).
+    /// Riattivarne una attiva non fa nulla.
+    pub fn riattiva_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::imposta_archiviata(self.conn_mut()?, id, false)
+    }
+
+    /// Elimina definitivamente una Categoria patrimoniale senza Voci e la
+    /// restituisce com'era, per [`Finanze::annulla_eliminazione_categoria_patrimoniale`].
+    /// Con Voci, chiuse comprese: [`Errore::CategoriaPatrimonialeInUso`].
+    pub fn elimina_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_categoria_patrimoniale`]: ricrea, in
+    /// un'unica transazione, la Categoria patrimoniale `eliminata` con nome,
+    /// lato, archiviazione e lo stesso id (uno nuovo solo se nel frattempo
+    /// un'altra l'ha preso). Se nel frattempo il nome è stato preso:
+    /// [`Errore::NomeCategoriaPatrimonialeDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_categoria_patrimoniale(
+        &mut self,
+        eliminata: &CategoriaPatrimoniale,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::annulla_eliminazione(self.conn_mut()?, eliminata)
+    }
+
+    /// Crea una Voce patrimoniale aperta nella Categoria patrimoniale indicata.
+    pub fn crea_voce_patrimoniale(
+        &mut self,
+        nome: &str,
+        categoria_id: i64,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::crea(self.conn_mut()?, nome, categoria_id)
+    }
+
+    /// Cambia il nome di una Voce patrimoniale (stesse regole della
+    /// creazione: unico tra tutte le Voci, chiuse comprese).
+    pub fn rinomina_voce_patrimoniale(
+        &mut self,
+        id: i64,
+        nome: &str,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Sposta una Voce patrimoniale in un'altra Categoria patrimoniale attiva
+    /// dello stesso lato. I suoi Valori restano com'erano, e così i netti.
+    pub fn sposta_voce_patrimoniale(
+        &mut self,
+        id: i64,
+        categoria_id: i64,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::sposta(self.conn_mut()?, id, categoria_id)
+    }
+
+    /// Chiude una Voce patrimoniale (mutuo estinto, auto venduta): resta
+    /// negli anni dal suo primo al suo ultimo Valore, sparisce dagli altri, e
+    /// accetta ancora Valori per correggere la storia.
+    pub fn chiudi_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::imposta_chiusa(self.conn_mut()?, id, true)
+    }
+
+    /// Riapre una Voce chiusa (la riporta in uso).
+    pub fn riapri_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::imposta_chiusa(self.conn_mut()?, id, false)
+    }
+
+    /// Elimina definitivamente una Voce patrimoniale senza Valori e la
+    /// restituisce com'era, per [`Finanze::annulla_eliminazione_voce_patrimoniale`].
+    /// Una Voce con Valori non si elimina: si chiude.
+    pub fn elimina_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_voce_patrimoniale`]: ricrea, in
+    /// un'unica transazione, la Voce `eliminata` con nome, Categoria
+    /// patrimoniale e chiusura, e con il suo id se è ancora libero.
+    pub fn annulla_eliminazione_voce_patrimoniale(
+        &mut self,
+        eliminata: &VocePatrimoniale,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::annulla_eliminazione(self.conn_mut()?, eliminata)
+    }
+
+    /// Imposta il Valore di una Voce patrimoniale in un mese (1–12): lo crea o
+    /// sovrascrive quello che c'era. `importo` è il testo digitato, con le
+    /// regole di [`Importo::da_testo`] tranne che zero è un Valore valido. Il
+    /// Valore è sempre positivo, anche per le Passività: il lato lo decide la
+    /// Categoria patrimoniale. Una Voce chiusa accetta Valori (correzioni).
+    pub fn imposta_valore(
+        &mut self,
+        voce_id: i64,
+        anno: i32,
+        mese: u32,
+        importo: &str,
+    ) -> Result<Importo, Errore> {
+        valore::imposta(self.conn_mut()?, voce_id, anno, mese, importo)
+    }
+
+    /// Cancella il Valore di una Voce patrimoniale in un mese (1–12): il mese
+    /// torna vuoto, che non vale zero. Cancellare un mese vuoto non fa nulla.
+    pub fn cancella_valore(&mut self, voce_id: i64, anno: i32, mese: u32) -> Result<(), Errore> {
+        valore::cancella(self.conn_mut()?, voce_id, anno, mese)
+    }
+
+    /// «Copia dal mese precedente»: riempie il mese (1–12) di destinazione
+    /// con i Valori del mese prima (dicembre dell'anno precedente per
+    /// gennaio). Copia solo nelle Voci senza Valore nel mese di
+    /// destinazione che hanno un Valore nel mese prima: non sovrascrive mai.
+    /// I Valori copiati sono Valori a tutti gli effetti. Restituisce gli id
+    /// delle Voci in cui ha copiato un Valore: tanti quanti i Valori copiati.
+    pub fn copia_dal_mese_precedente(&mut self, anno: i32, mese: u32) -> Result<Vec<i64>, Errore> {
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, Vista::Mese)
+    }
+
+    /// «Copia dal trimestre precedente», la stessa azione nella vista
+    /// Trimestre: `mese` è l'ultimo mese del trimestre di destinazione (3, 6,
+    /// 9 o 12, altrimenti [`Errore::MeseNonFineTrimestre`]) e la sorgente è
+    /// l'ultimo mese del trimestre prima (dicembre dell'anno precedente per
+    /// il primo trimestre). Stesse regole di
+    /// [`Finanze::copia_dal_mese_precedente`].
+    pub fn copia_dal_trimestre_precedente(
+        &mut self,
+        anno: i32,
+        mese: u32,
+    ) -> Result<Vec<i64>, Errore> {
+        valore::copia_dal_precedente(self.conn_mut()?, anno, mese, Vista::Trimestre)
+    }
+
+    /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: i
+    /// periodi della `vista` (12 mesi, oppure 4 trimestri ciascuno con i
+    /// Valori del suo ultimo mese) e, per lato (prima le Attività), le Categorie
+    /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine
+    /// alfabetico. Una Voce è mostrata se è aperta o se l'anno è fra quello del suo primo e
+    /// quello del suo ultimo Valore.
+    /// Per ogni periodo: il Valore di ogni Voce, il subtotale di ogni
+    /// Categoria, il totale di ogni lato (vuoti se non c'è alcun Valore) e il
+    /// Patrimonio netto (Attività − Passività, assente senza Valori).
+    ///
+    /// `anno_corrente` e `mese_corrente` (decisi dal chiamante: la data
+    /// locale) separano i periodi futuri, senza netto e mai parziali. Gli
+    /// altri periodi sono parziali se manca il Valore di una Voce che vi
+    /// esiste, cioè che ha un Valore in quel mese o prima; le Voci mancanti
+    /// sono elencate nell'ordine della tabella.
+    ///
+    /// La `sintesi` (i riquadri sopra la tabella) riassume l'ultimo periodo con
+    /// un netto: totali dei due lati, netto, parziale, il confronto con il
+    /// netto di dicembre dell'anno precedente (se ha Valori) e la serie del
+    /// netto per periodo. Assente se nessun periodo ha un netto.
+    pub fn patrimonio_annuale(
+        &self,
+        anno: i32,
+        anno_corrente: i32,
+        mese_corrente: u32,
+        vista: Vista,
+    ) -> Result<PatrimonioAnnuale, Errore> {
+        let corrente = patrimonio::MeseCorrente {
+            anno: anno_corrente,
+            mese: mese_corrente,
+        };
+        patrimonio::annuale(self.conn()?, anno, corrente, vista)
+    }
+
+    /// Gli anni da offrire nella scelta Anno del Patrimonio: quelli con
+    /// almeno un Valore, più `anno_corrente` e `anno_mostrato`, distinti, dal
+    /// più recente.
+    pub fn anni_disponibili_patrimonio(
+        &self,
+        anno_corrente: i32,
+        anno_mostrato: i32,
+    ) -> Result<Vec<i32>, Errore> {
+        patrimonio::anni(self.conn()?, anno_corrente, anno_mostrato)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.

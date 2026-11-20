@@ -3,11 +3,12 @@ import { HashRouter, Navigate, Route, Routes } from "react-router";
 
 import { BarraSuperiore } from "@/components/BarraSuperiore";
 import { ConfermaImportBackup } from "@/components/ConfermaImportBackup";
-import { Impostazioni } from "@/components/impostazioni/Impostazioni";
 import { Toaster } from "@/components/ui/sonner";
 import { useGenerazioneDati } from "@/lib/backup";
 import { useMenuNativo } from "@/lib/menuNativo";
 import { queryClient } from "@/lib/query";
+import { PaginaImpostazioni } from "@/pages/Impostazioni";
+import { PaginaPatrimonio } from "@/pages/Patrimonio";
 import { PaginaRegistro } from "@/pages/Registro";
 import { PaginaRiepilogoAnnuale } from "@/pages/RiepilogoAnnuale";
 
@@ -36,10 +37,11 @@ export function App() {
             <Route path="/" element={<Navigate to="/registro" replace />} />
             <Route path="/registro" element={<PaginaRegistro />} />
             <Route path="/riepilogo" element={<PaginaRiepilogoAnnuale />} />
+            <Route path="/patrimonio" element={<PaginaPatrimonio />} />
+            <Route path="/impostazioni" element={<PaginaImpostazioni />} />
             <Route path="*" element={<Navigate to="/registro" replace />} />
           </Routes>
         </main>
-        <Impostazioni />
       </HashRouter>
       <ConfermaImportBackup />
       <Toaster />

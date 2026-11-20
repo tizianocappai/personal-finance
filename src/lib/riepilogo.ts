@@ -16,7 +16,8 @@ export function percorsoRiepilogo(anno: number): string {
   return `/riepilogo?anno=${anno}`;
 }
 
-function annoDaRicerca(ricerca: URLSearchParams): number {
+/** Anno del parametro `anno` (default l'anno corrente); lo usa anche il Patrimonio. */
+export function annoDaRicerca(ricerca: URLSearchParams): number {
   const testo = ricerca.get("anno");
   const anno = testo && /^\d{1,4}$/.test(testo) ? Number(testo) : NaN;
   return anno >= 1 ? anno : new Date().getFullYear();
