@@ -9,6 +9,7 @@ import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import { CellaValore } from "@/components/patrimonio/CellaValore";
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
+import { IntestazioneVoce } from "@/components/patrimonio/IntestazioneVoce";
 import { Button } from "@/components/ui/button";
 import { MESI } from "@/lib/filtro";
 import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
@@ -198,6 +199,7 @@ function GruppoLato({
             anno={anno}
             colonne={colonne}
             periodi={periodi}
+            attive={attive}
             aperta={aggiunta !== null && "categoriaId" in aggiunta && aggiunta.categoriaId === categoria.id}
             onAggiunta={onAggiunta}
           />
@@ -220,6 +222,7 @@ function GruppoCategoria({
   anno,
   colonne,
   periodi,
+  attive,
   aperta,
   onAggiunta,
 }: {
@@ -227,6 +230,8 @@ function GruppoCategoria({
   anno: number;
   colonne: number;
   periodi: PeriodoPatrimonio[];
+  /** Categorie patrimoniali attive del lato: le destinazioni di «Sposta in…». */
+  attive: CategoriaPatrimoniale[];
   aperta: boolean;
   onAggiunta: (aggiunta: AggiuntaAperta) => void;
 }) {
@@ -240,7 +245,7 @@ function GruppoCategoria({
       {categoria.voci.map((voce) => (
         <tr key={voce.id} className="hover:bg-muted/30">
           <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-1.5 pl-6 text-left font-normal">
-            <span className={cn(voce.chiusa && "text-muted-foreground")}>{voce.nome}</span>
+            <IntestazioneVoce voce={voce} categoria={categoria} attive={attive} />
           </th>
           {periodi.map((periodo, i) => (
             <CellaValore

@@ -262,6 +262,55 @@ impl Finanze {
         voce_patrimoniale::crea(self.conn_mut()?, nome, categoria_id)
     }
 
+    /// Cambia il nome di una Voce patrimoniale (stesse regole della
+    /// creazione: unico tra tutte le Voci, chiuse comprese).
+    pub fn rinomina_voce_patrimoniale(
+        &mut self,
+        id: i64,
+        nome: &str,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Sposta una Voce patrimoniale in un'altra Categoria patrimoniale attiva
+    /// dello stesso lato. I suoi Valori restano com'erano, e così i netti.
+    pub fn sposta_voce_patrimoniale(
+        &mut self,
+        id: i64,
+        categoria_id: i64,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::sposta(self.conn_mut()?, id, categoria_id)
+    }
+
+    /// Chiude una Voce patrimoniale (mutuo estinto, auto venduta): sparisce
+    /// dagli anni senza suoi Valori ma resta in quelli che ne hanno, e accetta
+    /// ancora Valori per correggere la storia.
+    pub fn chiudi_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::imposta_chiusa(self.conn_mut()?, id, true)
+    }
+
+    /// Riapre una Voce chiusa (la riporta in uso).
+    pub fn riapri_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::imposta_chiusa(self.conn_mut()?, id, false)
+    }
+
+    /// Elimina definitivamente una Voce patrimoniale senza Valori e la
+    /// restituisce com'era, per [`Finanze::annulla_eliminazione_voce_patrimoniale`].
+    /// Una Voce con Valori non si elimina: si chiude.
+    pub fn elimina_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_voce_patrimoniale`]: ricrea, in
+    /// un'unica transazione, la Voce `eliminata` con nome, Categoria
+    /// patrimoniale e chiusura, e con il suo id se è ancora libero.
+    pub fn annulla_eliminazione_voce_patrimoniale(
+        &mut self,
+        eliminata: &VocePatrimoniale,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::annulla_eliminazione(self.conn_mut()?, eliminata)
+    }
+
     /// Imposta il Valore di una Voce patrimoniale in un mese (1–12): lo crea o
     /// sovrascrive quello che c'era. `importo` è il testo digitato, con le
     /// regole di [`Importo::da_testo`] tranne che zero è un Valore valido. Il

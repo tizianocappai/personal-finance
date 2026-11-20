@@ -63,11 +63,14 @@ pub struct CategoriaPatrimonioAnnuale {
 
 /// Una riga della tabella.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct VocePatrimonioAnnuale {
     pub id: i64,
     pub nome: String,
     pub chiusa: bool,
+    /// Ha almeno un Valore in qualunque anno: allora non si elimina, si chiude.
+    pub ha_valori: bool,
     /// Il Valore in ogni periodo, nell'ordine di [`PatrimonioAnnuale::periodi`];
     /// `None` se il mese di riferimento è vuoto (diverso da zero).
     pub valori: Vec<Option<Importo>>,
@@ -103,7 +106,8 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
 
     let mut stmt = conn.prepare(
         "SELECT c.lato, c.id AS categoria_id, c.nome AS categoria_nome, c.archiviata,
-                v.id, v.nome, v.chiusa
+                v.id, v.nome, v.chiusa,
+                EXISTS (SELECT 1 FROM valore x WHERE x.voce_id = v.id) AS ha_valori
          FROM voce_patrimoniale v
          JOIN categoria_patrimoniale c ON c.id = v.categoria_id
          WHERE NOT v.chiusa
@@ -129,6 +133,7 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
             id: riga.get("id")?,
             nome: riga.get("nome")?,
             chiusa: riga.get("chiusa")?,
+            ha_valori: riga.get("ha_valori")?,
             valori: vec![None; periodi],
         });
     }

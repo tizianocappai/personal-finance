@@ -238,6 +238,49 @@ fn crea_voce_patrimoniale(
 }
 
 #[tauri::command]
+fn rinomina_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    nome: String,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().rinomina_voce_patrimoniale(id, &nome)
+}
+
+#[tauri::command]
+fn sposta_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    categoria_id: i64,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().sposta_voce_patrimoniale(id, categoria_id)
+}
+
+#[tauri::command]
+fn chiudi_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().chiudi_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn riapri_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().riapri_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn elimina_voce_patrimoniale(stato: State<'_, Stato>, id: i64) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().elimina_voce_patrimoniale(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    eliminata: VocePatrimoniale,
+) -> Result<VocePatrimoniale, Errore> {
+    stato
+        .finanze()
+        .annulla_eliminazione_voce_patrimoniale(&eliminata)
+}
+
+#[tauri::command]
 fn imposta_valore(
     stato: State<'_, Stato>,
     voce_id: i64,
@@ -437,6 +480,12 @@ pub fn run() {
             elimina_categoria_patrimoniale,
             annulla_eliminazione_categoria_patrimoniale,
             crea_voce_patrimoniale,
+            rinomina_voce_patrimoniale,
+            sposta_voce_patrimoniale,
+            chiudi_voce_patrimoniale,
+            riapri_voce_patrimoniale,
+            elimina_voce_patrimoniale,
+            annulla_eliminazione_voce_patrimoniale,
             imposta_valore,
             cancella_valore,
             patrimonio_annuale,

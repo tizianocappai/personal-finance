@@ -26,6 +26,7 @@ export const CODICI_NOME_CATEGORIA_PATRIMONIALE: ReadonlySet<CodiceErrore> = new
 export const CODICI_NOME_VOCE_PATRIMONIALE: ReadonlySet<CodiceErrore> = new Set([
   "nome_vuoto",
   "nome_voce_patrimoniale_duplicato",
+  "nome_voce_patrimoniale_duplicato_chiusa",
 ]);
 
 /**
