@@ -22,6 +22,12 @@ export const CODICI_NOME_CATEGORIA_PATRIMONIALE: ReadonlySet<CodiceErrore> = new
   "nome_categoria_patrimoniale_duplicato_archiviata",
 ]);
 
+/** Errori sul nome di una Voce patrimoniale: vanno mostrati sotto il campo, non in un toast. */
+export const CODICI_NOME_VOCE_PATRIMONIALE: ReadonlySet<CodiceErrore> = new Set([
+  "nome_vuoto",
+  "nome_voce_patrimoniale_duplicato",
+]);
+
 /**
  * Messaggio da mostrare vicino al campo nome se il codice dell'errore è tra
  * `codici`, oppure `null` se l'errore è di altro tipo.

@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
 const voci = [
   { a: "/registro", etichetta: "Registro" },
   { a: "/riepilogo", etichetta: "Riepilogo annuale" },
+  { a: "/patrimonio", etichetta: "Patrimonio" },
 ] as const;
 
-/** Barra sempre visibile: nome dell'app e le due pagine. */
+/** Barra sempre visibile: nome dell'app e le tre pagine. */
 export function BarraSuperiore() {
   // Dal Riepilogo, il tab Registro apre l'anno del Riepilogo con gli altri filtri azzerati.
   const { pathname, search } = useLocation();

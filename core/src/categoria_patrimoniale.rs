@@ -158,25 +158,46 @@ pub(crate) fn rinomina(
 }
 
 /// Archivia (`true`) o riattiva (`false`) una Categoria patrimoniale. Idempotente.
+/// Si archivia solo quando tutte le sue Voci sono chiuse.
 pub(crate) fn imposta_archiviata(
-    conn: &Connection,
+    conn: &mut Connection,
     id: i64,
     archiviata: bool,
 ) -> Result<CategoriaPatrimoniale, Errore> {
-    if conn.execute(
+    let tx = conn.transaction()?;
+    let categoria = per_id(&tx, id)?;
+    if archiviata {
+        let voci_aperte: u32 = tx.query_row(
+            "SELECT count(*) FROM voce_patrimoniale WHERE categoria_id = ?1 AND NOT chiusa",
+            [id],
+            |r| r.get(0),
+        )?;
+        if voci_aperte > 0 {
+            return Err(Errore::CategoriaPatrimonialeConVociAperte {
+                nome: categoria.nome,
+                voci_aperte,
+            });
+        }
+    }
+    tx.execute(
         "UPDATE categoria_patrimoniale SET archiviata = ?1 WHERE id = ?2",
         params![archiviata, id],
-    )? == 0
-    {
-        return Err(Errore::CategoriaPatrimonialeNonTrovata);
-    }
-    per_id(conn, id)
+    )?;
+    let aggiornata = per_id(&tx, id)?;
+    tx.commit()?;
+    Ok(aggiornata)
 }
 
-/// Elimina una Categoria patrimoniale e la restituisce com'era.
+/// Elimina una Categoria patrimoniale senza Voci e la restituisce com'era.
 pub(crate) fn elimina(conn: &mut Connection, id: i64) -> Result<CategoriaPatrimoniale, Errore> {
     let tx = conn.transaction()?;
     let categoria = per_id(&tx, id)?;
+    if categoria.voci > 0 {
+        return Err(Errore::CategoriaPatrimonialeInUso {
+            nome: categoria.nome,
+            voci: categoria.voci,
+        });
+    }
     tx.execute("DELETE FROM categoria_patrimoniale WHERE id = ?1", [id])?;
     tx.commit()?;
     Ok(categoria)

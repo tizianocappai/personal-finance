@@ -25,6 +25,9 @@ export const chiavi = {
 
 const chiaviPatrimonio = {
   categorie: [...chiavi.patrimonio, "categorie"] as const,
+  annuale: (anno: number) => [...chiavi.patrimonio, "annuale", anno] as const,
+  anni: (annoCorrente: number, annoMostrato: number) =>
+    [...chiavi.patrimonio, "anni", annoCorrente, annoMostrato] as const,
 };
 
 /** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
@@ -272,6 +275,35 @@ export function useEliminaCategoriaPatrimoniale() {
 export function useAnnullaEliminazioneCategoriaPatrimoniale() {
   return useMutation({
     mutationFn: api.annullaEliminazioneCategoriaPatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+// Patrimonio
+
+/** Il modello della pagina Patrimonio per l'anno (unica fonte della tabella). */
+export function usePatrimonioAnnuale(anno: number) {
+  return useQuery({
+    queryKey: chiaviPatrimonio.annuale(anno),
+    queryFn: () => api.patrimonioAnnuale(anno),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Anni tra cui scegliere nel Patrimonio: con Valori, l'anno corrente e `annoMostrato`; dal più recente. */
+export function useAnniDisponibiliPatrimonio(annoMostrato: number) {
+  const annoCorrente = new Date().getFullYear();
+  return useQuery({
+    queryKey: chiaviPatrimonio.anni(annoCorrente, annoMostrato),
+    queryFn: () => api.anniDisponibiliPatrimonio(annoCorrente, annoMostrato),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreaVocePatrimoniale() {
+  return useMutation({
+    mutationFn: ({ nome, categoriaId }: { nome: string; categoriaId: number }) =>
+      api.creaVocePatrimoniale(nome, categoriaId),
     onSuccess: invalidaPatrimonio,
   });
 }

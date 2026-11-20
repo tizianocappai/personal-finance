@@ -43,6 +43,24 @@ pub enum Errore {
         "Esiste già una categoria patrimoniale chiamata «{nome}», archiviata: riattivala invece di ricrearla."
     )]
     NomeCategoriaPatrimonialeDuplicatoArchiviata { nome: String },
+    #[error("Categoria patrimoniale archiviata: scegline una attiva.")]
+    CategoriaPatrimonialeArchiviata,
+    #[error(
+        "«{nome}» ha {}: archiviala quando tutte le sue voci sono chiuse.",
+        conteggio_voci(*voci, "voce", "voci")
+    )]
+    CategoriaPatrimonialeInUso { nome: String, voci: u32 },
+    #[error(
+        "«{nome}» ha {}: archiviala quando tutte le sue voci sono chiuse.",
+        conteggio_voci(*voci_aperte, "voce aperta", "voci aperte")
+    )]
+    CategoriaPatrimonialeConVociAperte { nome: String, voci_aperte: u32 },
+
+    // Voce patrimoniale
+    #[error("Voce patrimoniale non trovata.")]
+    VocePatrimonialeNonTrovata,
+    #[error("Esiste già una voce patrimoniale chiamata «{nome}».")]
+    NomeVocePatrimonialeDuplicato { nome: String },
 
     // Movimento
     #[error("Movimento non trovato.")]
@@ -120,6 +138,15 @@ fn conteggio_movimenti(movimenti: u32) -> String {
     }
 }
 
+/// "1 voce", "3 voci aperte".
+fn conteggio_voci(voci: u32, singolare: &str, plurale: &str) -> String {
+    if voci == 1 {
+        format!("1 {singolare}")
+    } else {
+        format!("{voci} {plurale}")
+    }
+}
+
 /// Codice stabile, su cui il frontend può fare `switch`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -139,6 +166,12 @@ pub enum CodiceErrore {
     CategoriaPatrimonialeNonTrovata,
     NomeCategoriaPatrimonialeDuplicato,
     NomeCategoriaPatrimonialeDuplicatoArchiviata,
+    CategoriaPatrimonialeArchiviata,
+    CategoriaPatrimonialeInUso,
+    CategoriaPatrimonialeConVociAperte,
+    // Voce patrimoniale
+    VocePatrimonialeNonTrovata,
+    NomeVocePatrimonialeDuplicato,
     // Movimento
     MovimentoNonTrovato,
     DataNonValida,
@@ -205,6 +238,18 @@ impl Errore {
             }
             Errore::NomeCategoriaPatrimonialeDuplicatoArchiviata { .. } => {
                 CodiceErrore::NomeCategoriaPatrimonialeDuplicatoArchiviata
+            }
+            Errore::CategoriaPatrimonialeArchiviata => {
+                CodiceErrore::CategoriaPatrimonialeArchiviata
+            }
+            Errore::CategoriaPatrimonialeInUso { .. } => CodiceErrore::CategoriaPatrimonialeInUso,
+            Errore::CategoriaPatrimonialeConVociAperte { .. } => {
+                CodiceErrore::CategoriaPatrimonialeConVociAperte
+            }
+            // Voce patrimoniale
+            Errore::VocePatrimonialeNonTrovata => CodiceErrore::VocePatrimonialeNonTrovata,
+            Errore::NomeVocePatrimonialeDuplicato { .. } => {
+                CodiceErrore::NomeVocePatrimonialeDuplicato
             }
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,

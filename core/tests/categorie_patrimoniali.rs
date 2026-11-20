@@ -374,3 +374,43 @@ fn annullare_l_eliminazione_quando_il_nome_e_stato_preso_non_crea_nulla() {
         10
     );
 }
+
+#[test]
+fn una_categoria_patrimoniale_con_voci_non_si_elimina() {
+    let mut finanze = finanze();
+    let immobili = categoria(&finanze, "Immobili");
+    finanze.crea_voce_patrimoniale("Casa", immobili.id).unwrap();
+
+    let errore = finanze
+        .elimina_categoria_patrimoniale(immobili.id)
+        .unwrap_err();
+
+    assert_eq!(errore.codice(), CodiceErrore::CategoriaPatrimonialeInUso);
+    assert_eq!(
+        errore.to_string(),
+        "«Immobili» ha 1 voce: archiviala quando tutte le sue voci sono chiuse."
+    );
+    assert_eq!(categoria(&finanze, "Immobili").voci, 1);
+}
+
+#[test]
+fn una_categoria_patrimoniale_con_voci_aperte_non_si_archivia() {
+    let mut finanze = finanze();
+    let immobili = categoria(&finanze, "Immobili");
+    finanze.crea_voce_patrimoniale("Casa", immobili.id).unwrap();
+    finanze.crea_voce_patrimoniale("Box", immobili.id).unwrap();
+
+    let errore = finanze
+        .archivia_categoria_patrimoniale(immobili.id)
+        .unwrap_err();
+
+    assert_eq!(
+        errore.codice(),
+        CodiceErrore::CategoriaPatrimonialeConVociAperte
+    );
+    assert_eq!(
+        errore.to_string(),
+        "«Immobili» ha 2 voci aperte: archiviala quando tutte le sue voci sono chiuse."
+    );
+    assert!(!categoria(&finanze, "Immobili").archiviata);
+}

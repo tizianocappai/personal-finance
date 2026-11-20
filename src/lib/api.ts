@@ -14,8 +14,10 @@ import type { Lato } from "@/bindings/Lato";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
+import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import type { Tipo } from "@/bindings/Tipo";
+import type { VocePatrimoniale } from "@/bindings/VocePatrimoniale";
 
 /** Errore restituito da un comando: porta il codice stabile di `core`. */
 export class ErroreComando extends Error {
@@ -79,6 +81,14 @@ export const api = {
   /** «Annulla» dopo `eliminaCategoriaPatrimoniale`: la ricrea com'era, con lo stesso id (un'unica operazione di `core`). */
   annullaEliminazioneCategoriaPatrimoniale: (eliminata: CategoriaPatrimoniale) =>
     comando<CategoriaPatrimoniale>("annulla_eliminazione_categoria_patrimoniale", { eliminata }),
+  // Patrimonio
+  creaVocePatrimoniale: (nome: string, categoriaId: number) =>
+    comando<VocePatrimoniale>("crea_voce_patrimoniale", { nome, categoriaId }),
+  /** Il modello della pagina Patrimonio per l'anno. */
+  patrimonioAnnuale: (anno: number) => comando<PatrimonioAnnuale>("patrimonio_annuale", { anno }),
+  /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */
+  anniDisponibiliPatrimonio: (annoCorrente: number, annoMostrato: number) =>
+    comando<number[]>("anni_disponibili_patrimonio", { annoCorrente, annoMostrato }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

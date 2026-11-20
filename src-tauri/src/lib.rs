@@ -7,7 +7,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
     Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
-    Lato, Movimento, NuovoMovimento, RiepilogoAnnuale, Tipo, TotaliMovimenti,
+    Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo, TotaliMovimenti,
+    VocePatrimoniale,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -228,6 +229,31 @@ fn annulla_eliminazione_categoria_patrimoniale(
 }
 
 #[tauri::command]
+fn crea_voce_patrimoniale(
+    stato: State<'_, Stato>,
+    nome: String,
+    categoria_id: i64,
+) -> Result<VocePatrimoniale, Errore> {
+    stato.finanze().crea_voce_patrimoniale(&nome, categoria_id)
+}
+
+#[tauri::command]
+fn patrimonio_annuale(stato: State<'_, Stato>, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
+    stato.finanze().patrimonio_annuale(anno)
+}
+
+#[tauri::command]
+fn anni_disponibili_patrimonio(
+    stato: State<'_, Stato>,
+    anno_corrente: i32,
+    anno_mostrato: i32,
+) -> Result<Vec<i32>, Errore> {
+    stato
+        .finanze()
+        .anni_disponibili_patrimonio(anno_corrente, anno_mostrato)
+}
+
+#[tauri::command]
 fn elenca_conti(stato: State<'_, Stato>) -> Result<Vec<Conto>, Errore> {
     stato.finanze().elenca_conti()
 }
@@ -387,6 +413,9 @@ pub fn run() {
             riattiva_categoria_patrimoniale,
             elimina_categoria_patrimoniale,
             annulla_eliminazione_categoria_patrimoniale,
+            crea_voce_patrimoniale,
+            patrimonio_annuale,
+            anni_disponibili_patrimonio,
             crea_movimento,
             modifica_movimento,
             duplica_movimento,

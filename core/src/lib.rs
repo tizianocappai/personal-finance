@@ -11,8 +11,10 @@ mod conto;
 mod errore;
 mod importo;
 mod movimento;
+mod patrimonio;
 mod riepilogo;
 mod schema;
+mod voce_patrimoniale;
 
 use std::path::{Path, PathBuf};
 
@@ -24,7 +26,12 @@ pub use conto::Conto;
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
+pub use patrimonio::{
+    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
+    VocePatrimonioAnnuale,
+};
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
+pub use voce_patrimoniale::VocePatrimoniale;
 
 /// Facciata del dominio. Si apre su un file o in memoria.
 pub struct Finanze {
@@ -205,12 +212,13 @@ impl Finanze {
     }
 
     /// Archivia una Categoria patrimoniale: non si può più scegliere per nuove
-    /// Voci. Archiviarla di nuovo non fa nulla.
+    /// Voci. Archiviarla di nuovo non fa nulla. Con Voci aperte:
+    /// [`Errore::CategoriaPatrimonialeConVociAperte`].
     pub fn archivia_categoria_patrimoniale(
         &mut self,
         id: i64,
     ) -> Result<CategoriaPatrimoniale, Errore> {
-        categoria_patrimoniale::imposta_archiviata(self.conn()?, id, true)
+        categoria_patrimoniale::imposta_archiviata(self.conn_mut()?, id, true)
     }
 
     /// Riattiva una Categoria patrimoniale archiviata (la riporta in uso).
@@ -219,11 +227,12 @@ impl Finanze {
         &mut self,
         id: i64,
     ) -> Result<CategoriaPatrimoniale, Errore> {
-        categoria_patrimoniale::imposta_archiviata(self.conn()?, id, false)
+        categoria_patrimoniale::imposta_archiviata(self.conn_mut()?, id, false)
     }
 
-    /// Elimina definitivamente una Categoria patrimoniale e la restituisce
-    /// com'era, per [`Finanze::annulla_eliminazione_categoria_patrimoniale`].
+    /// Elimina definitivamente una Categoria patrimoniale senza Voci e la
+    /// restituisce com'era, per [`Finanze::annulla_eliminazione_categoria_patrimoniale`].
+    /// Con Voci, chiuse comprese: [`Errore::CategoriaPatrimonialeInUso`].
     pub fn elimina_categoria_patrimoniale(
         &mut self,
         id: i64,
@@ -241,6 +250,34 @@ impl Finanze {
         eliminata: &CategoriaPatrimoniale,
     ) -> Result<CategoriaPatrimoniale, Errore> {
         categoria_patrimoniale::annulla_eliminazione(self.conn_mut()?, eliminata)
+    }
+
+    /// Crea una Voce patrimoniale aperta nella Categoria patrimoniale indicata.
+    pub fn crea_voce_patrimoniale(
+        &mut self,
+        nome: &str,
+        categoria_id: i64,
+    ) -> Result<VocePatrimoniale, Errore> {
+        voce_patrimoniale::crea(self.conn_mut()?, nome, categoria_id)
+    }
+
+    /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: 12
+    /// periodi mensili e, per lato (prima le Attività), le Categorie
+    /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine
+    /// alfabetico. Una Voce è mostrata se è aperta o se ha Valori nell'anno.
+    pub fn patrimonio_annuale(&self, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
+        patrimonio::annuale(self.conn()?, anno)
+    }
+
+    /// Gli anni da offrire nella scelta Anno del Patrimonio: quelli con
+    /// almeno un Valore, più `anno_corrente` e `anno_mostrato`, distinti, dal
+    /// più recente.
+    pub fn anni_disponibili_patrimonio(
+        &self,
+        anno_corrente: i32,
+        anno_mostrato: i32,
+    ) -> Result<Vec<i32>, Errore> {
+        patrimonio::anni(self.conn()?, anno_corrente, anno_mostrato)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.
