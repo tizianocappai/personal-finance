@@ -2,7 +2,7 @@
 
 ## Movimento
 
-Una singola registrazione di denaro che entra o esce: ha una data (un giorno, senza ora), un **Tipo**, una **Categoria**, un importo in euro sempre positivo e una descrizione opzionale. Un rimborso è un'**Entrata**, non un'Uscita negativa.
+Una singola registrazione di denaro che entra o esce: ha una data (un giorno, senza ora), un **Tipo**, una **Categoria**, un importo in euro sempre positivo, una descrizione opzionale e un **Conto** opzionale. Un rimborso è un'**Entrata**, non un'Uscita negativa.
 
 ## Tipo
 
@@ -18,16 +18,25 @@ Una **Categoria** ritirata dall'uso: non si può scegliere per nuovi **Movimenti
 _Da evitare_: categoria eliminata (l'eliminazione è un'altra cosa, possibile solo per una Categoria senza Movimenti).
 **Riattivare** una Categoria archiviata = riportarla in uso. _Da evitare_: ripristinare (è «Annulla» dopo un'eliminazione, che ricrea la Categoria).
 
+## Conto
+
+Etichetta che indica da dove esce o dove arriva il denaro di un **Movimento** (es. "Conto corrente", "Carta di credito", "Contanti"). Un Movimento può non avere un Conto. A differenza della **Categoria**, un Conto vale per entrambi i **Tipi**. Un Conto non ha un saldo: l'app non calcola quanto denaro c'è su un Conto.
+_Da evitare_: account (fa pensare a un profilo o a un login); portafoglio.
+
+## Conto archiviato
+
+Un **Conto** ritirato dall'uso: non si può scegliere per nuovi **Movimenti**, ma resta su quelli esistenti e nel **Riepilogo annuale**. Come per la **Categoria archiviata**, **riattivare** = riportarlo in uso; l'eliminazione è possibile solo per un Conto senza Movimenti.
+
 ## Registro
 
 La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.
 
 ## Riepilogo annuale
 
-La pagina che, per un anno scelto, mostra mese per mese i totali di **Entrate** e **Uscite**, suddivisi per **Categoria**.
+La pagina che, per un anno scelto, mostra mese per mese i totali di **Entrate** e **Uscite**, suddivisi per **Categoria**, e i totali dell'anno suddivisi per **Conto** (con i Movimenti senza Conto a parte).
 
 ## Backup
 
-Un file `.sqlite` con tutti i dati dell'app (**Movimenti** e **Categorie**, comprese le archiviate), per passare a un altro device o conservarne una copia.
-**Esportare** un Backup = salvarlo dove sceglie l'utente. **Importare** un Backup = sostituire tutti i dati del device con quelli del Backup (mai unirli). Le preferenze locali (tema) non fanno parte del Backup.
-_Da evitare_: archivio (si confonde con **Categoria archiviata**), sincronizzazione (un device alla volta).
+Un file che contiene tutti i dati dell'app (**Movimenti**, **Categorie** e **Conti**, compresi quelli archiviati), usato per portarli su un altro device o per conservarli al sicuro.
+**Esportare** un Backup = salvarne una copia dei dati attuali. **Importare** un Backup = sostituire tutti i dati del device con quelli del Backup: i dati presenti prima non vengono uniti, ma rimpiazzati.
+_Da evitare_: archivio (si confonde con la **Categoria archiviata**); sincronizzazione (i dati non restano allineati tra device: si passa da uno all'altro).
