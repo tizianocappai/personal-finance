@@ -3,9 +3,9 @@ import { toast } from "sonner";
 
 import type { Categoria } from "@/bindings/Categoria";
 import { erroreDelNome } from "@/components/categorie/errori";
+import { FormRinomina } from "@/components/impostazioni/FormRinomina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   useArchiviaCategoria,
@@ -107,7 +107,7 @@ export function RigaCategoria({ categoria, inModifica, onAzione, onFine }: Props
   if (inModifica === "rinomina") {
     return (
       <li className="py-1.5">
-        <FormRinomina categoria={categoria} onChiudi={() => chiudi("rinomina")} />
+        <RinominaCategoria categoria={categoria} onChiudi={() => chiudi("rinomina")} />
       </li>
     );
   }
@@ -280,65 +280,23 @@ function FormRiassegna({
   );
 }
 
-function FormRinomina({ categoria, onChiudi }: { categoria: Categoria; onChiudi: () => void }) {
-  const id = useId();
-  const [nome, setNome] = useState(categoria.nome);
-  const [errore, setErrore] = useState<string | null>(null);
+function RinominaCategoria({ categoria, onChiudi }: { categoria: Categoria; onChiudi: () => void }) {
   const rinomina = useRinominaCategoria();
 
-  function invia(evento: FormEvent) {
-    evento.preventDefault();
-    rinomina.mutate(
-      { id: categoria.id, nome },
-      {
-        onSuccess: (rinominata) => {
-          if (rinominata.nome !== categoria.nome) toast.success(`Categoria rinominata in «${rinominata.nome}».`);
-          onChiudi();
-        },
-        onError: (e) => {
-          const messaggio = erroreDelNome(e);
-          if (messaggio) setErrore(messaggio);
-          else toast.error(`Impossibile rinominare la categoria: ${e.message}`);
-        },
+  function salvaNome(nome: string) {
+    return rinomina.mutateAsync({ id: categoria.id, nome }).then(
+      (rinominata) => {
+        if (rinominata.nome !== categoria.nome) toast.success(`Categoria rinominata in «${rinominata.nome}».`);
+        onChiudi();
+        return null;
+      },
+      (e: Error) => {
+        const messaggio = erroreDelNome(e);
+        if (!messaggio) toast.error(`Impossibile rinominare la categoria: ${e.message}`);
+        return messaggio;
       },
     );
   }
 
-  return (
-    <form onSubmit={invia} className="flex flex-col gap-1" noValidate>
-      <div className="flex gap-1.5">
-        <label htmlFor={`${id}-nome`} className="sr-only">
-          Nuovo nome per «{categoria.nome}»
-        </label>
-        <Input
-          id={`${id}-nome`}
-          value={nome}
-          autoFocus
-          autoComplete="off"
-          onFocus={(e) => e.currentTarget.select()}
-          aria-invalid={errore ? true : undefined}
-          aria-describedby={errore ? `${id}-errore` : undefined}
-          onChange={(e) => {
-            setNome(e.target.value);
-            setErrore(null);
-          }}
-          onKeyDown={(e) => {
-            // Esc annulla la rinomina; la modale resta aperta (vedi Impostazioni).
-            if (e.key === "Escape") onChiudi();
-          }}
-        />
-        <Button type="submit" size="sm" className="h-8" disabled={rinomina.isPending}>
-          Salva
-        </Button>
-        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={onChiudi}>
-          Annulla
-        </Button>
-      </div>
-      {errore && (
-        <p id={`${id}-errore`} role="alert" className="text-xs text-destructive">
-          {errore}
-        </p>
-      )}
-    </form>
-  );
+  return <FormRinomina nome={categoria.nome} onSalva={salvaNome} onChiudi={onChiudi} />;
 }
