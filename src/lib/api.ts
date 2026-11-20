@@ -10,6 +10,7 @@ import type { Conto } from "@/bindings/Conto";
 import type { ErroreApp } from "@/bindings/ErroreApp";
 import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { Importo } from "@/bindings/Importo";
 import type { Lato } from "@/bindings/Lato";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
@@ -84,6 +85,12 @@ export const api = {
   // Patrimonio
   creaVocePatrimoniale: (nome: string, categoriaId: number) =>
     comando<VocePatrimoniale>("crea_voce_patrimoniale", { nome, categoriaId }),
+  /** Crea o sovrascrive il Valore di una Voce in un mese; `importo` è il testo digitato (zero ammesso). */
+  impostaValore: (voceId: number, anno: number, mese: number, importo: string) =>
+    comando<Importo>("imposta_valore", { voceId, anno, mese, importo }),
+  /** Svuota il mese di una Voce (vuoto non è zero). */
+  cancellaValore: (voceId: number, anno: number, mese: number) =>
+    comando<void>("cancella_valore", { voceId, anno, mese }),
   /** Il modello della pagina Patrimonio per l'anno. */
   patrimonioAnnuale: (anno: number) => comando<PatrimonioAnnuale>("patrimonio_annuale", { anno }),
   /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */

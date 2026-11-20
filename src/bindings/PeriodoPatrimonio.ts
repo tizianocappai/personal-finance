@@ -7,4 +7,9 @@ export type PeriodoPatrimonio = {
 /**
  * Mese di riferimento, 1–12: quello di cui la colonna mostra i Valori.
  */
-mese: number, };
+mese: number, 
+/**
+ * Patrimonio netto (Attività − Passività) in centesimi, negativo se i
+ * debiti superano i beni; `None` se il periodo non ha alcun Valore.
+ */
+netto: number | null, };

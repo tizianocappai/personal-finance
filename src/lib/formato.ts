@@ -70,14 +70,35 @@ export function importoDaDigitare(centesimi: number): string {
 const MAX_CENTESIMI = 99_999_999_999;
 const NON_VALIDO = "Importo non valido: usa il formato 1.234,56";
 
+type Interpretato = { centesimi: number } | { errore: string };
+
 /**
  * Testo digitato → centesimi, con le stesse regole (e gli stessi messaggi) di
  * `Importo::da_testo` in `core`. Inverso di {@link importoDaDigitare}.
  */
-export function interpretaImporto(testo: string): { centesimi: number } | { errore: string } {
+export function interpretaImporto(testo: string): Interpretato {
+  const letto = interpretaAncheZero(testo, "L'importo è sempre positivo: il segno lo decide il Tipo.");
+  if ("centesimi" in letto && letto.centesimi === 0) return { errore: "L'importo deve essere maggiore di zero." };
+  return letto;
+}
+
+/**
+ * Testo digitato nella cella di un Valore patrimoniale → centesimi, con le
+ * regole di `Finanze::imposta_valore` in `core`: come {@link interpretaImporto},
+ * ma zero è un Valore valido. Il testo vuoto qui è un errore: la cella lo
+ * tratta prima come «cancella il Valore».
+ */
+export function interpretaValore(testo: string): Interpretato {
+  return interpretaAncheZero(
+    testo,
+    "Il valore è sempre positivo, anche per le passività: il lato lo decide la categoria patrimoniale.",
+  );
+}
+
+function interpretaAncheZero(testo: string, erroreNegativo: string): Interpretato {
   let s = testo.replace(/[\s€]/g, "");
   if (!s) return { errore: "Inserisci un importo." };
-  if (s.startsWith("-")) return { errore: "L'importo è sempre positivo: il segno lo decide il Tipo." };
+  if (s.startsWith("-")) return { errore: erroreNegativo };
   if (s.includes(",")) {
     if (!/^(\d{1,3}(\.\d{3})+|\d+),\d*$/.test(s)) return { errore: NON_VALIDO };
     s = s.replace(/\./g, "").replace(",", ".");
@@ -91,7 +112,6 @@ export function interpretaImporto(testo: string): { centesimi: number } | { erro
   const cifre = interi.replace(/^0+/, "");
   if (cifre.length > 12) return { errore: "Massimo 999.999.999,99 €." };
   const centesimi = Number(cifre || "0") * 100 + Number(decimali.padEnd(2, "0"));
-  if (centesimi === 0) return { errore: "L'importo deve essere maggiore di zero." };
   if (centesimi > MAX_CENTESIMI) return { errore: "Massimo 999.999.999,99 €." };
   return { centesimi };
 }

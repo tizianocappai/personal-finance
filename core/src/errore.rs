@@ -62,6 +62,12 @@ pub enum Errore {
     #[error("Esiste già una voce patrimoniale chiamata «{nome}».")]
     NomeVocePatrimonialeDuplicato { nome: String },
 
+    // Valore (il mese fuori intervallo è [`Errore::MeseNonValido`])
+    #[error(
+        "Il valore è sempre positivo, anche per le passività: il lato lo decide la categoria patrimoniale."
+    )]
+    ValoreNegativo,
+
     // Movimento
     #[error("Movimento non trovato.")]
     MovimentoNonTrovato,
@@ -88,7 +94,7 @@ pub enum Errore {
     #[error("Massimo 200 caratteri (ora {lunghezza}).")]
     DescrizioneTroppoLunga { lunghezza: usize },
 
-    // Filtri
+    // Filtri e Valori
     #[error("Il mese va da 1 a 12.")]
     MeseNonValido,
 
@@ -172,6 +178,8 @@ pub enum CodiceErrore {
     // Voce patrimoniale
     VocePatrimonialeNonTrovata,
     NomeVocePatrimonialeDuplicato,
+    // Valore
+    ValoreNegativo,
     // Movimento
     MovimentoNonTrovato,
     DataNonValida,
@@ -251,6 +259,8 @@ impl Errore {
             Errore::NomeVocePatrimonialeDuplicato { .. } => {
                 CodiceErrore::NomeVocePatrimonialeDuplicato
             }
+            // Valore
+            Errore::ValoreNegativo => CodiceErrore::ValoreNegativo,
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
             Errore::DataNonValida => CodiceErrore::DataNonValida,

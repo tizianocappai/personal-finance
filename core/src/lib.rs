@@ -14,6 +14,7 @@ mod movimento;
 mod patrimonio;
 mod riepilogo;
 mod schema;
+mod valore;
 mod voce_patrimoniale;
 
 use std::path::{Path, PathBuf};
@@ -261,10 +262,34 @@ impl Finanze {
         voce_patrimoniale::crea(self.conn_mut()?, nome, categoria_id)
     }
 
+    /// Imposta il Valore di una Voce patrimoniale in un mese (1–12): lo crea o
+    /// sovrascrive quello che c'era. `importo` è il testo digitato, con le
+    /// regole di [`Importo::da_testo`] tranne che zero è un Valore valido. Il
+    /// Valore è sempre positivo, anche per le Passività: il lato lo decide la
+    /// Categoria patrimoniale. Una Voce chiusa accetta Valori (correzioni).
+    pub fn imposta_valore(
+        &mut self,
+        voce_id: i64,
+        anno: i32,
+        mese: u32,
+        importo: &str,
+    ) -> Result<Importo, Errore> {
+        valore::imposta(self.conn_mut()?, voce_id, anno, mese, importo)
+    }
+
+    /// Cancella il Valore di una Voce patrimoniale in un mese (1–12): il mese
+    /// torna vuoto, che non vale zero. Cancellare un mese vuoto non fa nulla.
+    pub fn cancella_valore(&mut self, voce_id: i64, anno: i32, mese: u32) -> Result<(), Errore> {
+        valore::cancella(self.conn_mut()?, voce_id, anno, mese)
+    }
+
     /// Il Patrimonio dell'anno, unica fonte della pagina Patrimonio: 12
     /// periodi mensili e, per lato (prima le Attività), le Categorie
     /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine
     /// alfabetico. Una Voce è mostrata se è aperta o se ha Valori nell'anno.
+    /// Per ogni periodo: il Valore di ogni Voce, il subtotale di ogni
+    /// Categoria, il totale di ogni lato (vuoti se non c'è alcun Valore) e il
+    /// Patrimonio netto (Attività − Passività, assente senza Valori).
     pub fn patrimonio_annuale(&self, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
         patrimonio::annuale(self.conn()?, anno)
     }

@@ -300,6 +300,30 @@ export function useAnniDisponibiliPatrimonio(annoMostrato: number) {
   });
 }
 
+/** Una cella del Patrimonio: Voce e mese (1–12) dell'anno. */
+export interface CellaValore {
+  voceId: number;
+  anno: number;
+  mese: number;
+}
+
+/**
+ * Salva la cella: testo vuoto (o di soli spazi) cancella il Valore, altrimenti
+ * lo crea o sovrascrive. Invalida solo il Patrimonio.
+ */
+export function useSalvaValore() {
+  return useMutation({
+    mutationFn: async ({ voceId, anno, mese, importo }: CellaValore & { importo: string }) => {
+      if (!importo.trim()) {
+        await api.cancellaValore(voceId, anno, mese);
+        return null;
+      }
+      return api.impostaValore(voceId, anno, mese, importo);
+    },
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
 export function useCreaVocePatrimoniale() {
   return useMutation({
     mutationFn: ({ nome, categoriaId }: { nome: string; categoriaId: number }) =>

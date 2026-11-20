@@ -7,8 +7,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
     Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
-    Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo, TotaliMovimenti,
-    VocePatrimoniale,
+    Importo, Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo,
+    TotaliMovimenti, VocePatrimoniale,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -238,6 +238,29 @@ fn crea_voce_patrimoniale(
 }
 
 #[tauri::command]
+fn imposta_valore(
+    stato: State<'_, Stato>,
+    voce_id: i64,
+    anno: i32,
+    mese: u32,
+    importo: String,
+) -> Result<Importo, Errore> {
+    stato
+        .finanze()
+        .imposta_valore(voce_id, anno, mese, &importo)
+}
+
+#[tauri::command]
+fn cancella_valore(
+    stato: State<'_, Stato>,
+    voce_id: i64,
+    anno: i32,
+    mese: u32,
+) -> Result<(), Errore> {
+    stato.finanze().cancella_valore(voce_id, anno, mese)
+}
+
+#[tauri::command]
 fn patrimonio_annuale(stato: State<'_, Stato>, anno: i32) -> Result<PatrimonioAnnuale, Errore> {
     stato.finanze().patrimonio_annuale(anno)
 }
@@ -414,6 +437,8 @@ pub fn run() {
             elimina_categoria_patrimoniale,
             annulla_eliminazione_categoria_patrimoniale,
             crea_voce_patrimoniale,
+            imposta_valore,
+            cancella_valore,
             patrimonio_annuale,
             anni_disponibili_patrimonio,
             crea_movimento,

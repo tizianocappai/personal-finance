@@ -3,12 +3,15 @@ import { PlusIcon } from "lucide-react";
 
 import type { CategoriaPatrimoniale } from "@/bindings/CategoriaPatrimoniale";
 import type { CategoriaPatrimonioAnnuale } from "@/bindings/CategoriaPatrimonioAnnuale";
+import type { Importo } from "@/bindings/Importo";
 import type { LatoPatrimonio } from "@/bindings/LatoPatrimonio";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import { CellaValore } from "@/components/patrimonio/CellaValore";
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { Button } from "@/components/ui/button";
 import { MESI } from "@/lib/filtro";
+import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
 import { apriImpostazioni } from "@/lib/impostazioni";
 import { NOMI_LATO } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
@@ -27,7 +30,9 @@ type Props = {
 /**
  * Tabella del Patrimonio di un anno: righe = Voci, raggruppate per Categoria
  * patrimoniale e per lato (prima le Attività); colonne = i periodi. La prima
- * colonna resta fissa mentre i mesi scorrono in orizzontale.
+ * colonna resta fissa mentre i mesi scorrono in orizzontale. Sotto ogni
+ * Categoria il subtotale, in fondo a ogni lato il totale (Passività positive),
+ * in fondo alla tabella il Patrimonio netto: l'unico con il segno.
  */
 export function TabellaPatrimonio({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   const colonne = patrimonio.periodi.length + 1;
@@ -51,6 +56,7 @@ export function TabellaPatrimonio({ patrimonio, categorie, aggiunta, onAggiunta 
           <GruppoLato
             key={lato.lato}
             lato={lato}
+            anno={patrimonio.anno}
             colonne={colonne}
             periodi={patrimonio.periodi}
             attive={categorie.filter((c) => c.lato === lato.lato && !c.archiviata)}
@@ -58,13 +64,69 @@ export function TabellaPatrimonio({ patrimonio, categorie, aggiunta, onAggiunta 
             onAggiunta={onAggiunta}
           />
         ))}
+        <tfoot className="border-t-2">
+          <tr className="font-semibold">
+            <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-2 text-left">
+              Patrimonio netto
+            </th>
+            {patrimonio.periodi.map((periodo) => (
+              <td key={periodo.mese} className={cn("px-3 py-2 text-right", coloreSaldo(periodo.netto ?? 0))}>
+                {periodo.netto === null ? <Vuoto testo="nessun valore" /> : formattaNumeroConSegno(periodo.netto)}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
       </table>
     </div>
   );
 }
 
+/** Nome completo del periodo, per intestazioni e screen reader. */
+function nomePeriodo(periodo: PeriodoPatrimonio): string {
+  return MESI[periodo.mese - 1] ?? String(periodo.mese);
+}
+
+/** Cella senza importo: trattino tenue a schermo, `testo` per lo screen reader. */
+function Vuoto({ testo = "vuoto" }: { testo?: string }) {
+  return (
+    <>
+      <span aria-hidden="true" className="text-muted-foreground/50">
+        –
+      </span>
+      <span className="sr-only">{testo}</span>
+    </>
+  );
+}
+
+/**
+ * Riga di somme per periodo (subtotale di Categoria o totale di lato): sempre
+ * positive, con l'etichetta che dice di cosa sono la somma.
+ */
+function RigaTotale({
+  etichetta,
+  importi,
+  className,
+}: {
+  etichetta: string;
+  importi: (Importo | null)[];
+  className?: string;
+}) {
+  return (
+    <tr className={className}>
+      <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-1.5 text-left [font-weight:inherit]">
+        {etichetta}
+      </th>
+      {importi.map((importo, i) => (
+        <td key={i} className="px-3 py-1.5 text-right">
+          {importo === null ? <Vuoto /> : formattaNumero(importo)}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
 function IntestazionePeriodo({ periodo }: { periodo: PeriodoPatrimonio }) {
-  const nome = MESI[periodo.mese - 1] ?? String(periodo.mese);
+  const nome = nomePeriodo(periodo);
   return (
     <th scope="col" className="min-w-24 px-3 py-2 text-right font-medium">
       <span aria-hidden="true">{nome.slice(0, 3)}</span>
@@ -75,6 +137,7 @@ function IntestazionePeriodo({ periodo }: { periodo: PeriodoPatrimonio }) {
 
 function GruppoLato({
   lato,
+  anno,
   colonne,
   periodi,
   attive,
@@ -82,6 +145,7 @@ function GruppoLato({
   onAggiunta,
 }: {
   lato: LatoPatrimonio;
+  anno: number;
   colonne: number;
   periodi: PeriodoPatrimonio[];
   attive: CategoriaPatrimoniale[];
@@ -131,6 +195,7 @@ function GruppoLato({
           <GruppoCategoria
             key={categoria.id}
             categoria={categoria}
+            anno={anno}
             colonne={colonne}
             periodi={periodi}
             aperta={aggiunta !== null && "categoriaId" in aggiunta && aggiunta.categoriaId === categoria.id}
@@ -138,18 +203,28 @@ function GruppoLato({
           />
         ))
       )}
+      <RigaTotale
+        etichetta={`Totale ${nome}`}
+        importi={lato.totali}
+        className={cn(
+          "border-t font-semibold",
+          lato.lato === "attivita" ? "text-entrata" : "text-uscita",
+        )}
+      />
     </tbody>
   );
 }
 
 function GruppoCategoria({
   categoria,
+  anno,
   colonne,
   periodi,
   aperta,
   onAggiunta,
 }: {
   categoria: CategoriaPatrimonioAnnuale;
+  anno: number;
   colonne: number;
   periodi: PeriodoPatrimonio[];
   aperta: boolean;
@@ -167,13 +242,24 @@ function GruppoCategoria({
           <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-1.5 pl-6 text-left font-normal">
             <span className={cn(voce.chiusa && "text-muted-foreground")}>{voce.nome}</span>
           </th>
-          {periodi.map((periodo) => (
-            <td key={periodo.mese} className="px-3 py-1.5 text-right">
-              <span className="sr-only">vuoto</span>
-            </td>
+          {periodi.map((periodo, i) => (
+            <CellaValore
+              key={periodo.mese}
+              voceId={voce.id}
+              nomeVoce={voce.nome}
+              anno={anno}
+              mese={periodo.mese}
+              nomePeriodo={nomePeriodo(periodo)}
+              valore={voce.valori[i] ?? null}
+            />
           ))}
         </tr>
       ))}
+      <RigaTotale
+        etichetta={`Totale ${categoria.nome}`}
+        importi={categoria.subtotali}
+        className="font-medium text-muted-foreground"
+      />
       {!categoria.archiviata && (
         <tr>
           <td colSpan={colonne} className="p-0">
