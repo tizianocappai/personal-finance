@@ -15,7 +15,8 @@ pub struct VocePatrimoniale {
     pub id: i64,
     pub nome: String,
     pub categoria_id: i64,
-    /// Voce chiusa: non esiste più, ma resta negli anni in cui ha Valori.
+    /// Voce chiusa: non esiste più, ma resta negli anni dal suo primo al suo
+    /// ultimo Valore.
     pub chiusa: bool,
 }
 

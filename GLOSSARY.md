@@ -59,7 +59,7 @@ _Da evitare_: asset (in finanza vuol dire attivo, non vale per i debiti); conto.
 
 ## Voce chiusa
 
-Una **Voce patrimoniale** che non esiste più (es. un mutuo estinto, un'auto venduta): sparisce dagli anni successivi al suo ultimo **Valore**, ma resta negli anni in cui ha Valori. **Riaprire** una Voce chiusa = riportarla in uso. L'eliminazione è possibile solo per una Voce senza Valori.
+Una **Voce patrimoniale** che non esiste più (es. un mutuo estinto, un'auto venduta): esiste dal primo all'ultimo **Valore**: resta in ogni anno compreso fra quello del primo e quello dell'ultimo Valore (anche in un anno intermedio senza Valori, che rende parziale) e sparisce dagli anni prima e dopo. **Riaprire** una Voce chiusa = riportarla in uso. L'eliminazione è possibile solo per una Voce senza Valori.
 _Da evitare_: Voce archiviata (si archiviano Categorie e Conti, una Voce si chiude).
 
 ## Categoria patrimoniale

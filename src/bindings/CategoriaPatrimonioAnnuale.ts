@@ -7,12 +7,13 @@ import type { VocePatrimonioAnnuale } from "./VocePatrimonioAnnuale";
  */
 export type CategoriaPatrimonioAnnuale = { id: number, nome: string, 
 /**
- * Archiviata: nessuna nuova Voce (compare solo per Voci chiuse con Valori nell'anno).
+ * Archiviata: nessuna nuova Voce (compare solo per Voci chiuse che
+ * esistono nell'anno).
  */
 archiviata: boolean, 
 /**
  * Le Voci mostrate nell'anno, in ordine alfabetico: le aperte e le chiuse
- * con almeno un Valore nell'anno.
+ * che esistono nell'anno (fra l'anno del primo e dell'ultimo Valore).
  */
 voci: Array<VocePatrimonioAnnuale>, 
 /**

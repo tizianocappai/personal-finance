@@ -85,7 +85,7 @@ export function IntestazioneVoce({ voce, categoria, attive }: Props) {
 
   function cambiaChiusura() {
     const chiusa = !voce.chiusa;
-    // Una Voce chiusa senza Valori nell'anno sparisce: `mutateAsync`.
+    // Una Voce chiusa fuori dagli anni dei suoi Valori sparisce: `mutateAsync`.
     chiudi.mutateAsync({ id: voce.id, chiusa }).then(
       () => {
         if (!chiusa) {

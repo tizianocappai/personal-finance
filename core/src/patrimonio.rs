@@ -108,10 +108,11 @@ pub struct LatoPatrimonio {
 pub struct CategoriaPatrimonioAnnuale {
     pub id: i64,
     pub nome: String,
-    /// Archiviata: nessuna nuova Voce (compare solo per Voci chiuse con Valori nell'anno).
+    /// Archiviata: nessuna nuova Voce (compare solo per Voci chiuse che
+    /// esistono nell'anno).
     pub archiviata: bool,
     /// Le Voci mostrate nell'anno, in ordine alfabetico: le aperte e le chiuse
-    /// con almeno un Valore nell'anno.
+    /// che esistono nell'anno (fra l'anno del primo e dell'ultimo Valore).
     pub voci: Vec<VocePatrimonioAnnuale>,
     /// Somma dei Valori delle sue Voci in ogni periodo; `None` se nessuna
     /// Voce ha un Valore nel periodo.
@@ -206,7 +207,9 @@ pub(crate) fn annuale(
 }
 
 /// Entrambi i lati con le Categorie e le Voci mostrate nell'anno, tutte le
-/// celle ancora vuote.
+/// celle ancora vuote. Una Voce chiusa è mostrata in ogni anno della sua
+/// esistenza, dall'anno del primo Valore a quello dell'ultimo, anche se in
+/// mezzo c'è un anno senza Valori.
 fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimonio>, Errore> {
     let mut lati: Vec<LatoPatrimonio> = [Lato::Attivita, Lato::Passivita]
         .into_iter()
@@ -224,7 +227,8 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
          FROM voce_patrimoniale v
          JOIN categoria_patrimoniale c ON c.id = v.categoria_id
          WHERE NOT v.chiusa
-            OR EXISTS (SELECT 1 FROM valore x WHERE x.voce_id = v.id AND x.anno = ?1)
+            OR ?1 BETWEEN (SELECT MIN(x.anno) FROM valore x WHERE x.voce_id = v.id)
+                      AND (SELECT MAX(x.anno) FROM valore x WHERE x.voce_id = v.id)
          ORDER BY c.lato = 'passivita', c.nome_chiave, c.id, v.nome_chiave, v.id",
     )?;
     let mut righe = stmt.query(params![anno])?;

@@ -282,9 +282,9 @@ impl Finanze {
         voce_patrimoniale::sposta(self.conn_mut()?, id, categoria_id)
     }
 
-    /// Chiude una Voce patrimoniale (mutuo estinto, auto venduta): sparisce
-    /// dagli anni senza suoi Valori ma resta in quelli che ne hanno, e accetta
-    /// ancora Valori per correggere la storia.
+    /// Chiude una Voce patrimoniale (mutuo estinto, auto venduta): resta
+    /// negli anni dal suo primo al suo ultimo Valore, sparisce dagli altri, e
+    /// accetta ancora Valori per correggere la storia.
     pub fn chiudi_voce_patrimoniale(&mut self, id: i64) -> Result<VocePatrimoniale, Errore> {
         voce_patrimoniale::imposta_chiusa(self.conn_mut()?, id, true)
     }
@@ -363,7 +363,8 @@ impl Finanze {
     /// periodi della `vista` (12 mesi, oppure 4 trimestri ciascuno con i
     /// Valori del suo ultimo mese) e, per lato (prima le Attività), le Categorie
     /// patrimoniali con almeno una Voce mostrata e le loro Voci, in ordine
-    /// alfabetico. Una Voce è mostrata se è aperta o se ha Valori nell'anno.
+    /// alfabetico. Una Voce è mostrata se è aperta o se l'anno è fra quello del suo primo e
+    /// quello del suo ultimo Valore.
     /// Per ogni periodo: il Valore di ogni Voce, il subtotale di ogni
     /// Categoria, il totale di ogni lato (vuoti se non c'è alcun Valore) e il
     /// Patrimonio netto (Attività − Passività, assente senza Valori).

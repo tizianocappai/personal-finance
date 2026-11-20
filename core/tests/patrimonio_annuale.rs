@@ -513,6 +513,39 @@ fn una_voce_chiusa_e_mostrata_solo_negli_anni_in_cui_ha_valori() {
 }
 
 #[test]
+fn una_voce_chiusa_e_mostrata_e_rende_parziali_gli_anni_vuoti_fra_il_primo_e_l_ultimo_valore() {
+    let mut finanze = finanze();
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    finanze.imposta_valore(mutuo, 2025, 12, "90.000").unwrap();
+    finanze.imposta_valore(mutuo, 2027, 1, "80.000").unwrap();
+    finanze.chiudi_voce_patrimoniale(mutuo).unwrap();
+
+    let in_mezzo = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .unwrap();
+    let dopo = finanze
+        .patrimonio_annuale(2028, 2028, 12, Vista::Mese)
+        .unwrap();
+
+    assert_eq!(
+        struttura(&in_mezzo),
+        vec![
+            (Lato::Attivita, vec![]),
+            (
+                Lato::Passivita,
+                vec![("Mutui".into(), vec!["Mutuo casa".into()])]
+            ),
+        ]
+    );
+    let tutti_i_mesi: Vec<(u32, &[&str])> = (1..=12).map(|m| (m, &["Mutuo casa"][..])).collect();
+    assert_eq!(parziali(&in_mezzo), mancanti(&tutti_i_mesi));
+    assert_eq!(
+        struttura(&dopo),
+        vec![(Lato::Attivita, vec![]), (Lato::Passivita, vec![])]
+    );
+}
+
+#[test]
 fn una_voce_chiusa_senza_valori_non_e_mostrata_e_riaprendola_torna() {
     let mut finanze = finanze();
     let auto = crea_voce(&mut finanze, "Auto", "Veicoli");

@@ -6,6 +6,7 @@
  */
 export type VocePatrimoniale = { id: number, nome: string, categoriaId: number, 
 /**
- * Voce chiusa: non esiste più, ma resta negli anni in cui ha Valori.
+ * Voce chiusa: non esiste più, ma resta negli anni dal suo primo al suo
+ * ultimo Valore.
  */
 chiusa: boolean, };
