@@ -63,7 +63,7 @@ function ElencoConti({
   if (conti.length === 0) {
     return (
       <p className="py-8 text-center text-muted-foreground">
-        Nessun conto. Aggiungine uno, ad esempio «Conto corrente» o «Contanti».
+        Ancora nessun conto: aggiungine uno, ad esempio «Conto corrente» o «Contanti».
       </p>
     );
   }
