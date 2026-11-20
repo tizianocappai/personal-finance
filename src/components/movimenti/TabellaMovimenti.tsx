@@ -1,3 +1,4 @@
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { Categoria } from "@/bindings/Categoria";
@@ -10,18 +11,33 @@ import { Badge } from "@/components/ui/badge";
 import { fineEvidenza, useMovimentoEvidenziato } from "@/lib/evidenza";
 import { formattaData, formattaImportoConSegno } from "@/lib/formato";
 import type { CampoMovimento } from "@/lib/movimento";
+import {
+  descriviOrdinamento,
+  ordinaMovimenti,
+  type ColonnaOrdinabile,
+  type Ordinamento,
+} from "@/lib/ordinamento";
 import { cn } from "@/lib/utils";
 
 const COLONNE = 6;
 
 const AIUTO_CELLA = "Doppio clic per modificare";
 
+const INTESTAZIONI: { colonna: ColonnaOrdinabile; etichetta: string; className: string }[] = [
+  { colonna: "data", etichetta: "Data", className: "w-28 pr-3" },
+  { colonna: "categoria", etichetta: "Categoria", className: "w-48 pr-3" },
+  { colonna: "conto", etichetta: "Conto", className: "w-36 pr-3" },
+  { colonna: "descrizione", etichetta: "Descrizione", className: "pr-3" },
+  { colonna: "importo", etichetta: "Importo", className: "w-40 text-right" },
+];
+
 type Attiva =
   | { id: number; azione: "modifica" | "elimina" }
   | { id: number; azione: "cella"; campo: CampoMovimento };
 
 /**
- * Elenco dei Movimenti nell'ordine dato da `core` (dal più recente). Una sola
+ * Elenco dei Movimenti, ordinati secondo `ordinamento` (clic sulle
+ * intestazioni; il predefinito è quello di `core`, dal più recente). Una sola
  * riga alla volta è in modifica (intera o una cella, col doppio clic) o in
  * conferma di eliminazione; alla chiusura il focus torna sul pulsante che l'ha
  * aperta, o sulla tabella. La riga appena salvata viene evidenziata.
@@ -30,10 +46,14 @@ export function TabellaMovimenti({
   movimenti,
   categorie,
   conti,
+  ordinamento,
+  onOrdina,
 }: {
   movimenti: Movimento[];
   categorie: Categoria[];
   conti: Conto[];
+  ordinamento: Ordinamento;
+  onOrdina: (colonna: ColonnaOrdinabile) => void;
 }) {
   const perId = new Map(categorie.map((c) => [c.id, c]));
   const contiPerId = new Map(conti.map((c) => [c.id, c]));
@@ -66,31 +86,27 @@ export function TabellaMovimenti({
 
   return (
     <table ref={tabella} tabIndex={-1} className="w-full table-fixed border-collapse text-sm outline-none">
-      <caption className="sr-only">Movimenti, dal più recente</caption>
+      <caption className="sr-only">Movimenti, {descriviOrdinamento(ordinamento)}</caption>
       <thead>
         <tr className="border-b text-left text-xs text-muted-foreground">
-          <th scope="col" className="w-28 py-2 pr-3 font-medium">
-            Data
-          </th>
-          <th scope="col" className="w-48 py-2 pr-3 font-medium">
-            Categoria
-          </th>
-          <th scope="col" className="w-36 py-2 pr-3 font-medium">
-            Conto
-          </th>
-          <th scope="col" className="py-2 pr-3 font-medium">
-            Descrizione
-          </th>
-          <th scope="col" className="w-40 py-2 text-right font-medium">
-            Importo
-          </th>
+          {INTESTAZIONI.map(({ colonna, etichetta, className }) => (
+            <IntestazioneOrdinabile
+              key={colonna}
+              colonna={colonna}
+              ordinamento={ordinamento}
+              onOrdina={onOrdina}
+              className={className}
+            >
+              {etichetta}
+            </IntestazioneOrdinabile>
+          ))}
           <th scope="col" className="w-44 py-2 pl-3 font-medium">
             <span className="sr-only">Azioni</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        {movimenti.map((m) => {
+        {ordinaMovimenti(movimenti, ordinamento, categorie, conti).map((m) => {
           const categoria = perId.get(m.categoriaId);
           const conto = m.contoId === null ? undefined : contiPerId.get(m.contoId);
           const attivaQui = attiva?.id === m.id ? attiva : null;
@@ -224,5 +240,54 @@ function CellaModificabile({
     >
       {children}
     </td>
+  );
+}
+
+/**
+ * Intestazione con un pulsante che cambia l'ordinamento. Sulla colonna attiva
+ * la freccia indica il verso (e `aria-sort` lo dice agli screen reader); sulle
+ * altre una freccia neutra compare al passaggio o al focus.
+ */
+function IntestazioneOrdinabile({
+  colonna,
+  ordinamento,
+  onOrdina,
+  className,
+  children,
+}: {
+  colonna: ColonnaOrdinabile;
+  ordinamento: Ordinamento;
+  onOrdina: (colonna: ColonnaOrdinabile) => void;
+  className: string;
+  children: string;
+}) {
+  const attiva = ordinamento.colonna === colonna;
+  const Freccia = !attiva ? ArrowUpDownIcon : ordinamento.verso === "asc" ? ArrowUpIcon : ArrowDownIcon;
+  const aDestra = colonna === "importo";
+  return (
+    <th
+      scope="col"
+      aria-sort={attiva ? (ordinamento.verso === "asc" ? "ascending" : "descending") : undefined}
+      className={cn("py-1 font-medium", className)}
+    >
+      <button
+        type="button"
+        onClick={() => onOrdina(colonna)}
+        className={cn(
+          "group -mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+          aDestra && "flex-row-reverse",
+          attiva && "text-foreground",
+        )}
+      >
+        {children}
+        <Freccia
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0",
+            !attiva && "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+          )}
+        />
+      </button>
+    </th>
   );
 }

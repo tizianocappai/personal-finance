@@ -12,6 +12,7 @@ import type { FiltroConto } from "@/bindings/FiltroConto";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { Tipo } from "@/bindings/Tipo";
+import { CHIAVI_ORDINAMENTO } from "@/lib/ordinamento";
 
 export const MESI = [
   "Gennaio",
@@ -139,8 +140,8 @@ export function rispettaFiltro(movimento: Movimento, filtro: FiltroMovimenti): b
 
 /**
  * Filtro corrente del Registro e funzione per cambiarlo (scrive nella query
- * string, senza nuove voci di cronologia). Cambiando Tipo, una Categoria di
- * altro Tipo si azzera.
+ * string, senza nuove voci di cronologia, conservando l'ordinamento della
+ * tabella). Cambiando Tipo, una Categoria di altro Tipo si azzera.
  */
 export function useFiltroRegistro(categorie: Categoria[]) {
   const [ricerca, setRicerca] = useSearchParams();
@@ -151,9 +152,14 @@ export function useFiltroRegistro(categorie: Categoria[]) {
       const nuovo = { ...filtro, ...modifica };
       const scelta = categorie.find((c) => c.id === nuovo.categoriaId);
       if (nuovo.tipo !== null && scelta && scelta.tipo !== nuovo.tipo) nuovo.categoriaId = null;
-      setRicerca(ricercaDaFiltro(nuovo), { replace: true });
+      const nuova = new URLSearchParams(ricercaDaFiltro(nuovo));
+      for (const chiave of CHIAVI_ORDINAMENTO) {
+        const valore = ricerca.get(chiave);
+        if (valore !== null) nuova.set(chiave, valore);
+      }
+      setRicerca(nuova, { replace: true });
     },
-    [filtro, categorie, setRicerca],
+    [filtro, ricerca, categorie, setRicerca],
   );
 
   const azzera = useCallback(

@@ -10,6 +10,7 @@ import { BarraDalRiepilogo } from "@/components/riepilogo/BarraDalRiepilogo";
 import { Button } from "@/components/ui/button";
 import { etichettaFiltro, filtriAttivi, useFiltroRegistro } from "@/lib/filtro";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
+import { useOrdinamentoRegistro } from "@/lib/ordinamento";
 import { useAnniDisponibili, useCategorie, useConti, useMovimentiFiltrati, useTotaliMovimenti } from "@/lib/query";
 
 export function PaginaRegistro() {
@@ -57,6 +58,7 @@ function ElencoMovimenti({
   const totali = useTotaliMovimenti(filtro);
   const categorie = useCategorie();
   const conti = useConti();
+  const { ordinamento, ordinaPer } = useOrdinamentoRegistro();
 
   if (movimenti.isPending || totali.isPending || categorie.isPending || conti.isPending) {
     return (
@@ -90,7 +92,13 @@ function ElencoMovimenti({
     <>
       <RigaTotali totali={totali.data} etichetta={etichetta} />
       {movimenti.data.length > 0 ? (
-        <TabellaMovimenti movimenti={movimenti.data} categorie={categorie.data} conti={conti.data} />
+        <TabellaMovimenti
+          movimenti={movimenti.data}
+          categorie={categorie.data}
+          conti={conti.data}
+          ordinamento={ordinamento}
+          onOrdina={ordinaPer}
+        />
       ) : nessunMovimento ? (
         <StatoVuoto titolo="Nessun movimento registrato">
           <p className="mt-1">Registra il primo con il form qui sopra.</p>
