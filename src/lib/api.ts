@@ -68,4 +68,7 @@ export const api = {
     comando<number>("riassegna_movimenti", { da, a }),
   // Riepilogo annuale
   riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
+  // Backup
+  /** Scrive un Backup di tutti i dati nel file `destinazione` (sostituendolo se esiste). */
+  esportaBackup: (destinazione: string) => comando<void>("esporta_backup", { destinazione }),
 };

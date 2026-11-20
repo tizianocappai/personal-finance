@@ -38,6 +38,7 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 - Logica condivisa dei form di Movimento: `src/components/movimenti/formMovimento.tsx`.
 - Colori degli importi: token `text-entrata` / `text-uscita` in `src/index.css`, sempre accompagnati da segno o etichetta.
 - Tema: `src/lib/tema.ts`, classe `dark` su `<html>`.
+- Backup: i flussi UI (dialog di file, comando, toast) stanno in `src/lib/backup.ts`, unico punto chiamato da ogni ingresso (menu «⋯» `src/components/MenuAltreAzioni.tsx`). I dialog di file usano `tauri-plugin-dialog`: ogni permesso nuovo va in `src-tauri/capabilities/default.json`.
 
 ## shadcn/ui
 
