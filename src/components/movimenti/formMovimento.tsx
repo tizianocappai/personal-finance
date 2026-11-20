@@ -163,11 +163,18 @@ export function Campo({
   );
 }
 
+/** Ordine dei nomi di `core` (`nome_chiave`): senza spazi ai bordi e senza distinguere le maiuscole. */
+function confrontaNomi(a: string, b: string): number {
+  const [x, y] = [a.trim().toLowerCase(), b.trim().toLowerCase()];
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
 /**
  * Select «Conto», dopo la Categoria: prima «Nessun conto» (il default, senza
- * memoria dell'ultimo usato), poi i Conti attivi in ordine alfabetico e, in
+ * memoria dell'ultimo usato), poi in ordine alfabetico i Conti attivi e, in
  * modifica, quello archiviato già `assegnato` al Movimento. Senza Conti da
- * scegliere è disabilitato, con il suggerimento di aggiungerne uno.
+ * scegliere è disabilitato, con il suggerimento di aggiungerne uno (o di
+ * riattivarne uno, se sono tutti archiviati).
  */
 export function CampoConto({
   id,
@@ -189,15 +196,18 @@ export function CampoConto({
   onCambia: (contoId: number | null) => void;
   rif: Ref<HTMLSelectElement>;
 }) {
-  const scelte = conti.filter((c) => !c.archiviato || c.id === assegnato);
+  // Attivi e, in modifica, l'archiviato già assegnato, al suo posto per nome.
+  const scelte = conti
+    .filter((c) => !c.archiviato || c.id === assegnato)
+    .sort((x, y) => confrontaNomi(x.nome, y.nome));
   const nessunaScelta = scelte.length === 0;
+  const aiuto = !nessunaScelta
+    ? undefined
+    : conti.length === 0
+      ? "Aggiungi un conto dalle Impostazioni."
+      : "Riattiva o aggiungi un conto dalle Impostazioni.";
   return (
-    <Campo
-      id={id}
-      etichetta={etichetta}
-      errore={errore}
-      aiuto={nessunaScelta ? "Aggiungi un conto dalle Impostazioni." : undefined}
-    >
+    <Campo id={id} etichetta={etichetta} errore={errore} aiuto={aiuto}>
       <NativeSelect
         ref={rif}
         id={id}
