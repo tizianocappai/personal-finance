@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use pf_core::{
     Categoria, CategoriaPatrimoniale, CodiceErrore, FiltroCategorie, Finanze, Lato, Movimento,
-    NuovoMovimento, PatrimonioAnnuale,
+    NuovoMovimento, PatrimonioAnnuale, Vista,
 };
 
 fn apri(file: &Path) -> Finanze {
@@ -541,7 +541,7 @@ fn annullare_l_import_nel_database_in_memoria_e_un_errore_dedicato() {
 /// Il Patrimonio di un anno: unico punto che legge `patrimonio_annuale`.
 fn patrimonio_dell_anno(finanze: &Finanze, anno: i32) -> PatrimonioAnnuale {
     finanze
-        .patrimonio_annuale(anno, 2026, 12)
+        .patrimonio_annuale(anno, 2026, 12, Vista::Mese)
         .expect("lettura patrimonio")
 }
 

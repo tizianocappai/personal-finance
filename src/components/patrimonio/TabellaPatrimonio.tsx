@@ -54,7 +54,11 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
     <div className="overflow-x-auto rounded-xl border">
       <table role="grid" className="w-full border-collapse text-sm tabular-nums">
         <caption className="sr-only">
-          Patrimonio {patrimonio.anno}: Valori di fine mese di ogni voce, in euro.
+          Patrimonio {patrimonio.anno}:{" "}
+          {patrimonio.periodi[0]?.trimestre != null
+            ? "Valori di fine trimestre (marzo, giugno, settembre, dicembre)"
+            : "Valori di fine mese"}{" "}
+          di ogni voce, in euro.
         </caption>
         <thead>
           <tr className="border-b text-xs text-muted-foreground">
@@ -103,9 +107,14 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   );
 }
 
-/** Nome completo del periodo, per intestazioni e screen reader. */
+/** Nome completo del periodo, per intestazioni e screen reader: il mese, oppure «1° trimestre». */
 function nomePeriodo(periodo: PeriodoPatrimonio): string {
-  return MESI[periodo.mese - 1] ?? String(periodo.mese);
+  if (periodo.trimestre !== null) return `${periodo.trimestre}° trimestre`;
+  return nomeMese(periodo.mese);
+}
+
+function nomeMese(mese: number): string {
+  return MESI[mese - 1] ?? String(mese);
 }
 
 /** Cella senza importo: trattino tenue a schermo, `testo` per lo screen reader. */
@@ -153,9 +162,22 @@ function IntestazionePeriodo({ periodo, anno }: { periodo: PeriodoPatrimonio; an
     // `tabIndex={-1}`: riceve il focus quando «Copia dal mese precedente» sparisce dopo la copia.
     <th scope="col" tabIndex={-1} className="min-w-24 px-3 py-2 text-right font-medium outline-none">
       <div className="flex items-center justify-end gap-1">
-        {periodo.copiaDisponibile && <CopiaDalMesePrecedente anno={anno} mese={periodo.mese} nomePeriodo={nome} />}
-        <span aria-hidden="true">{nome.slice(0, 3)}</span>
-        <span className="sr-only">{nome}</span>
+        {periodo.copiaDisponibile && (
+          <CopiaDalMesePrecedente anno={anno} mese={periodo.mese} trimestre={periodo.trimestre} nomePeriodo={nome} />
+        )}
+        {periodo.trimestre === null ? (
+          <span aria-hidden="true">{nome.slice(0, 3)}</span>
+        ) : (
+          // «T1» e, più tenue, il mese di fine trimestre di cui la colonna mostra i Valori.
+          <span aria-hidden="true">
+            T{periodo.trimestre}{" "}
+            <span className="font-normal text-muted-foreground/70">{nomeMese(periodo.mese).slice(0, 3).toLowerCase()}</span>
+          </span>
+        )}
+        <span className="sr-only">
+          {nome}
+          {periodo.trimestre !== null && `, fine ${nomeMese(periodo.mese).toLowerCase()}`}
+        </span>
       </div>
     </th>
   );

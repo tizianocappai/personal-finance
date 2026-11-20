@@ -10,6 +10,11 @@ export type PeriodoPatrimonio = {
  */
 mese: number, 
 /**
+ * In vista Trimestre, il numero del trimestre (1–4) di cui `mese` è
+ * l'ultimo mese; `None` in vista Mese.
+ */
+trimestre: number | null, 
+/**
  * Patrimonio netto (Attività − Passività) in centesimi, negativo se i
  * debiti superano i beni; `None` se il periodo non ha alcun Valore o è
  * futuro.

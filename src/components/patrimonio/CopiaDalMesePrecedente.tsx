@@ -5,28 +5,35 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { chiaveCella, evidenziaValori } from "@/lib/evidenza";
 import { MESI } from "@/lib/filtro";
-import { useCopiaDalMesePrecedente } from "@/lib/query";
+import { useCopiaDalMesePrecedente, useCopiaDalTrimestrePrecedente } from "@/lib/query";
 
 type Props = {
   anno: number;
-  /** Mese di destinazione (1–12). */
+  /** Mese di destinazione (1–12): in vista Trimestre, l'ultimo mese del trimestre. */
   mese: number;
-  /** Nome del mese di destinazione, per lo screen reader. */
+  /** In vista Trimestre, il trimestre di destinazione (1–4); `null` in vista Mese. */
+  trimestre: number | null;
+  /** Nome del periodo di destinazione, per lo screen reader. */
   nomePeriodo: string;
 };
 
 /**
  * «Copia dal mese precedente» nell'intestazione di un mese: riempie le celle
  * vuote con i Valori del mese prima (dicembre dell'anno prima per gennaio).
- * La tabella lo mostra solo se c'è qualcosa da copiare; dopo la copia le
- * celle copiate si evidenziano e un toast dice quante sono. Il bottone
- * sparisce con la copia: il focus resta sull'intestazione del mese.
+ * In vista Trimestre è «Copia dal trimestre precedente»: dall'ultimo mese del
+ * trimestre prima (dicembre dell'anno prima per il primo) all'ultimo mese di
+ * questo. La tabella lo mostra solo se c'è qualcosa da copiare; dopo la copia
+ * le celle copiate si evidenziano e un toast dice quante sono. Il bottone
+ * sparisce con la copia: il focus resta sull'intestazione del periodo.
  */
-export function CopiaDalMesePrecedente({ anno, mese, nomePeriodo }: Props) {
-  const copia = useCopiaDalMesePrecedente();
+export function CopiaDalMesePrecedente({ anno, mese, trimestre, nomePeriodo }: Props) {
+  const copiaMese = useCopiaDalMesePrecedente();
+  const copiaTrimestre = useCopiaDalTrimestrePrecedente();
+  const copia = trimestre === null ? copiaMese : copiaTrimestre;
   const bottone = useRef<HTMLButtonElement>(null);
-  const sorgente = mese === 1 ? `dicembre ${anno - 1}` : (MESI[mese - 2] ?? String(mese - 1)).toLowerCase();
-  const etichetta = `Copia dal mese precedente (${sorgente}) in ${nomePeriodo.toLowerCase()}`;
+  const { azione, sorgente, daSorgente } =
+    trimestre === null ? descriviMese(anno, mese) : descriviTrimestre(anno, trimestre);
+  const etichetta = `${azione} (${sorgente}) in ${nomePeriodo.toLowerCase()}`;
 
   function copiaValori() {
     const intestazione = bottone.current?.closest<HTMLElement>("th");
@@ -38,9 +45,7 @@ export function CopiaDalMesePrecedente({ anno, mese, nomePeriodo }: Props) {
         if (voci.length === 0) toast.info("Nessun Valore da copiare.");
         else
           toast.success(
-            voci.length === 1
-              ? `1 Valore copiato da ${sorgente}.`
-              : `${voci.length} Valori copiati da ${sorgente}.`,
+            voci.length === 1 ? `1 Valore copiato ${daSorgente}.` : `${voci.length} Valori copiati ${daSorgente}.`,
           );
       },
       (e: Error) => toast.error(`Impossibile copiare i Valori: ${e.message}`),
@@ -62,4 +67,14 @@ export function CopiaDalMesePrecedente({ anno, mese, nomePeriodo }: Props) {
       <CopyIcon aria-hidden="true" />
     </Button>
   );
+}
+
+function descriviMese(anno: number, mese: number) {
+  const sorgente = mese === 1 ? `dicembre ${anno - 1}` : (MESI[mese - 2] ?? String(mese - 1)).toLowerCase();
+  return { azione: "Copia dal mese precedente", sorgente, daSorgente: `da ${sorgente}` };
+}
+
+function descriviTrimestre(anno: number, trimestre: number) {
+  const sorgente = trimestre === 1 ? `4° trimestre ${anno - 1}` : `${trimestre - 1}° trimestre`;
+  return { azione: "Copia dal trimestre precedente", sorgente, daSorgente: `dal ${sorgente}` };
 }
