@@ -5,8 +5,10 @@ import { useEffect } from "react";
 
 import { chiediImportBackup, esportaBackup } from "@/lib/backup";
 
-// Stessi nomi delle costanti `MENU_*` della shell.
-const azioni: Record<string, () => void> = {
+/** Eventi delle voci del menu nativo: stessi nomi delle costanti `MENU_*` della shell. */
+type EventoMenu = "menu-esporta-backup" | "menu-importa-backup";
+
+const azioni: Record<EventoMenu, () => void> = {
   "menu-esporta-backup": () => void esportaBackup(),
   "menu-importa-backup": chiediImportBackup,
 };

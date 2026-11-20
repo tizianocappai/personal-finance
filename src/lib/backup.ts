@@ -82,7 +82,9 @@ export function chiediImportBackup(): void {
   aggiorna({ confermaImport: true });
 }
 
-let importInCorso = false;
+// Una sola sostituzione dei dati alla volta (import o annullamento): un
+// secondo click mentre la prima è in corso non fa nulla.
+let sostituzioneInCorso = false;
 
 /**
  * Dopo la conferma: dialog di apertura del sistema, poi import. Annullare il
@@ -91,8 +93,8 @@ let importInCorso = false;
  */
 export async function importaBackup(): Promise<void> {
   chiudiConfermaImport();
-  if (importInCorso) return;
-  importInCorso = true;
+  if (sostituzioneInCorso) return;
+  sostituzioneInCorso = true;
   try {
     const sorgente = await open({ multiple: false, directory: false, filters: filtroBackup });
     if (sorgente === null) return;
@@ -105,18 +107,22 @@ export async function importaBackup(): Promise<void> {
   } catch (errore) {
     toast.error(messaggioErrore(errore, "Backup non importato: impossibile aprire il dialog di apertura."));
   } finally {
-    importInCorso = false;
+    sostituzioneInCorso = false;
   }
 }
 
 /** «Annulla» sul toast dell'import: `core` ripristina i dati di prima dell'import. */
 async function annullaImport(): Promise<void> {
+  if (sostituzioneInCorso) return;
+  sostituzioneInCorso = true;
   try {
     await api.annullaImport();
     datiSostituiti();
     toast.success("Import annullato", { description: "Ripristinati i dati di prima dell'import." });
   } catch (errore) {
     toast.error(messaggioErrore(errore, "Import non annullato: i dati attuali non sono cambiati."));
+  } finally {
+    sostituzioneInCorso = false;
   }
 }
 
@@ -125,7 +131,7 @@ async function annullaImport(): Promise<void> {
  * pagine rimontate (dialog e form chiusi), Registro senza filtri, tutte le
  * query invalidate. Il tema (localStorage) non cambia.
  */
-export function datiSostituiti(): void {
+function datiSostituiti(): void {
   aggiorna({ generazioneDati: stato.generazioneDati + 1 });
   window.location.hash = "#/registro";
   void queryClient.invalidateQueries();
