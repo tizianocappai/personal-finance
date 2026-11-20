@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use pf_core::{Categoria, CodiceErrore, FiltroCategorie, Finanze, Movimento, NuovoMovimento};
+use pf_core::{
+    Categoria, CategoriaPatrimoniale, CodiceErrore, FiltroCategorie, Finanze, Lato, Movimento,
+    NuovoMovimento, PatrimonioAnnuale,
+};
 
 fn apri(file: &Path) -> Finanze {
     Finanze::apri(file).expect("apertura")
@@ -531,4 +534,162 @@ fn annullare_l_import_nel_database_in_memoria_e_un_errore_dedicato() {
         .expect_err("annullamento rifiutato");
 
     assert_eq!(errore.codice(), CodiceErrore::ImportNonDisponibile);
+}
+
+// Patrimonio
+
+/// Il Patrimonio di un anno: unico punto che legge `patrimonio_annuale`.
+fn patrimonio_dell_anno(finanze: &Finanze, anno: i32) -> PatrimonioAnnuale {
+    finanze
+        .patrimonio_annuale(anno)
+        .expect("lettura patrimonio")
+}
+
+/// Categorie patrimoniali, anni con Valori e Patrimonio di ognuno, per
+/// confrontare i dati del Patrimonio prima e dopo.
+type DatiPatrimonio = (Vec<CategoriaPatrimoniale>, Vec<i32>, Vec<PatrimonioAnnuale>);
+
+fn dati_patrimonio(finanze: &Finanze) -> DatiPatrimonio {
+    let anni = finanze
+        .anni_disponibili_patrimonio(2026, 2026)
+        .expect("anni patrimonio");
+    let patrimoni = anni
+        .iter()
+        .map(|&anno| patrimonio_dell_anno(finanze, anno))
+        .collect();
+    (
+        finanze
+            .elenca_categorie_patrimoniali()
+            .expect("elenco categorie patrimoniali"),
+        anni,
+        patrimoni,
+    )
+}
+
+fn categoria_patrimoniale(finanze: &Finanze, nome: &str) -> CategoriaPatrimoniale {
+    finanze
+        .elenca_categorie_patrimoniali()
+        .expect("elenco categorie patrimoniali")
+        .into_iter()
+        .find(|c| c.nome == nome)
+        .expect("categoria patrimoniale")
+}
+
+/// Crea una Voce nella Categoria patrimoniale indicata e ne imposta i Valori
+/// `(anno, mese, importo)`.
+fn voce_con_valori(
+    finanze: &mut Finanze,
+    nome: &str,
+    nome_categoria: &str,
+    valori: &[(i32, u32, &str)],
+) {
+    let categoria = categoria_patrimoniale(finanze, nome_categoria);
+    let voce = finanze
+        .crea_voce_patrimoniale(nome, categoria.id)
+        .expect("creazione voce");
+    for &(anno, mese, importo) in valori {
+        finanze
+            .imposta_valore(voce.id, anno, mese, importo)
+            .expect("impostazione valore");
+    }
+}
+
+#[test]
+fn export_e_import_conservano_categorie_patrimoniali_voci_e_valori() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    voce_con_valori(
+        &mut origine,
+        "Conto Fineco",
+        "Liquidità",
+        &[
+            (2025, 12, "4.200,00"),
+            (2026, 1, "4.350,50"),
+            (2026, 2, "0"),
+        ],
+    );
+    voce_con_valori(&mut origine, "Mutuo casa", "Mutui", &[(2026, 1, "120.000")]);
+    let arte = origine
+        .crea_categoria_patrimoniale("Arte", Lato::Attivita)
+        .expect("creazione categoria patrimoniale");
+    origine
+        .archivia_categoria_patrimoniale(arte.id)
+        .expect("archiviazione");
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let mut destinazione = apri(&cartella.path().join("destinazione.sqlite"));
+
+    destinazione.importa_backup(&backup).expect("import");
+
+    let dati = dati_patrimonio(&destinazione);
+    assert_eq!(dati, dati_patrimonio(&origine));
+    let (_, anni, patrimoni) = dati;
+    assert_eq!(anni, [2026, 2025]);
+    assert!(categoria_patrimoniale(&destinazione, "Arte").archiviata);
+    let netti: Vec<Option<i64>> = patrimoni[0].periodi.iter().map(|p| p.netto).collect();
+    assert_eq!(netti[..3], [Some(-11_564_950), Some(0), None]);
+}
+
+#[test]
+fn importare_un_backup_sostituisce_anche_il_patrimonio_e_annullare_lo_ripristina() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut origine = apri(&cartella.path().join("origine.sqlite"));
+    voce_con_valori(
+        &mut origine,
+        "Conto Fineco",
+        "Liquidità",
+        &[(2026, 1, "100")],
+    );
+    let backup = cartella.path().join("backup.sqlite");
+    origine.esporta_backup(&backup).expect("export");
+    let mut destinazione = apri(&cartella.path().join("destinazione.sqlite"));
+    voce_con_valori(
+        &mut destinazione,
+        "Appartamento",
+        "Immobili",
+        &[(2024, 6, "250.000")],
+    );
+    destinazione
+        .crea_categoria_patrimoniale("Orologi", Lato::Attivita)
+        .expect("creazione categoria patrimoniale");
+    let prima = dati_patrimonio(&destinazione);
+
+    destinazione.importa_backup(&backup).expect("import");
+
+    assert_eq!(dati_patrimonio(&destinazione), dati_patrimonio(&origine));
+    destinazione.annulla_import().expect("annullamento");
+    assert_eq!(dati_patrimonio(&destinazione), prima);
+}
+
+#[test]
+fn un_backup_della_versione_1_mostra_un_patrimonio_vuoto() {
+    let cartella = tempfile::tempdir().expect("cartella temporanea");
+    let mut finanze = apri(&cartella.path().join("finanze.sqlite"));
+    voce_con_valori(
+        &mut finanze,
+        "Conto Fineco",
+        "Liquidità",
+        &[(2025, 3, "100")],
+    );
+
+    finanze
+        .importa_backup(fixture("backup-versione-1.sqlite"))
+        .expect("import");
+
+    assert_eq!(
+        finanze
+            .anni_disponibili_patrimonio(2026, 2026)
+            .expect("anni patrimonio"),
+        [2026]
+    );
+    let patrimonio = patrimonio_dell_anno(&finanze, 2026);
+    assert!(patrimonio.lati.iter().all(|l| l.categorie.is_empty()));
+    assert!(patrimonio.periodi.iter().all(|p| p.netto.is_none()));
+    assert!(
+        finanze
+            .elenca_categorie_patrimoniali()
+            .expect("elenco categorie patrimoniali")
+            .iter()
+            .all(|c| c.voci == 0 && !c.archiviata)
+    );
 }
