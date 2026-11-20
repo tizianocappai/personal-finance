@@ -34,6 +34,18 @@ export function coloreSaldo(centesimi: number): string {
   return centesimi > 0 ? "text-entrata" : centesimi < 0 ? "text-uscita" : "";
 }
 
+// Variazioni percentuali: un decimale, come le dà `core` (millesimi).
+const percento = new Intl.NumberFormat("it-IT", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** Millesimi con segno: `200` → `+20,0%`, `-5` → `−0,5%`, `0` → `0,0%`. */
+export function formattaPerMilleConSegno(perMille: number): string {
+  return conSegno(perMille, (v) => percento.format(v / 1000));
+}
+
 // Riepilogo annuale: importi senza simbolo (nota «Importi in €» sotto la tabella).
 const numero = new Intl.NumberFormat("it-IT", {
   minimumFractionDigits: 2,

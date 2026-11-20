@@ -104,7 +104,7 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
 }
 
 /** Nome completo del periodo, per intestazioni e screen reader. */
-function nomePeriodo(periodo: PeriodoPatrimonio): string {
+export function nomePeriodo(periodo: PeriodoPatrimonio): string {
   return MESI[periodo.mese - 1] ?? String(periodo.mese);
 }
 

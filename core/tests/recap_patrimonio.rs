@@ -1,0 +1,189 @@
+//! Recap del Patrimonio annuale: i riquadri Attività, Passività e Patrimonio
+//! netto sopra la tabella.
+
+use pf_core::{Finanze, Importo};
+
+fn finanze() -> Finanze {
+    Finanze::in_memoria().expect("apertura in memoria")
+}
+
+/// Crea una Voce nella Categoria patrimoniale predefinita indicata e ne
+/// restituisce l'id.
+fn crea_voce(finanze: &mut Finanze, nome: &str, nome_categoria: &str) -> i64 {
+    let categoria = finanze
+        .elenca_categorie_patrimoniali()
+        .expect("elenco")
+        .into_iter()
+        .find(|c| c.nome == nome_categoria)
+        .expect("categoria patrimoniale presente");
+    finanze
+        .crea_voce_patrimoniale(nome, categoria.id)
+        .expect("creazione voce")
+        .id
+}
+
+fn imposta(finanze: &mut Finanze, voce_id: i64, anno: i32, mese: u32, importo: &str) {
+    finanze
+        .imposta_valore(voce_id, anno, mese, importo)
+        .expect("impostazione valore");
+}
+
+#[test]
+fn un_anno_senza_valori_non_ha_recap() {
+    let mut finanze = finanze();
+    crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+
+    let patrimonio = finanze.patrimonio_annuale(2026, 2026, 12).expect("lettura");
+
+    assert_eq!(patrimonio.recap, None);
+}
+
+#[test]
+fn il_recap_si_riferisce_all_ultimo_periodo_non_futuro_con_almeno_un_valore() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, conto, 2026, 9, "12.300,50");
+    imposta(&mut finanze, mutuo, 2026, 9, "100.000");
+    // Dicembre è futuro a ottobre: il suo Valore non conta.
+    imposta(&mut finanze, conto, 2026, 12, "99.999");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 10)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    assert_eq!(recap.mese, 9);
+    assert_eq!(recap.attivita.map(Importo::centesimi), Some(1_230_050));
+    assert_eq!(recap.passivita.map(Importo::centesimi), Some(10_000_000));
+    assert_eq!(recap.netto, -8_769_950);
+    assert!(!recap.parziale);
+}
+
+#[test]
+fn il_recap_di_un_periodo_con_una_voce_mancante_e_parziale() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let fondo = crea_voce(&mut finanze, "Fondo pensione", "Previdenza");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, fondo, 2026, 1, "500");
+    imposta(&mut finanze, conto, 2026, 2, "1.100");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    assert_eq!(recap.mese, 2);
+    assert_eq!(recap.attivita.map(Importo::centesimi), Some(110_000));
+    assert_eq!(recap.passivita.map(Importo::centesimi), None);
+    assert_eq!(recap.netto, 110_000);
+    assert!(recap.parziale);
+}
+
+// Variazione rispetto a dicembre dell'anno precedente
+
+#[test]
+fn il_recap_confronta_il_netto_con_dicembre_dell_anno_precedente() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2025, 11, "1");
+    imposta(&mut finanze, conto, 2025, 12, "30.000");
+    imposta(&mut finanze, mutuo, 2025, 12, "10.000");
+    imposta(&mut finanze, conto, 2026, 6, "33.000");
+    imposta(&mut finanze, mutuo, 2026, 6, "9.000");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    assert_eq!(recap.netto_precedente, Some(2_000_000));
+    assert_eq!(recap.variazione, Some(400_000));
+    // +20,0 %
+    assert_eq!(recap.variazione_per_mille, Some(200));
+}
+
+#[test]
+fn la_variazione_percentuale_si_arrotonda_al_decimo_di_punto_rispetto_al_valore_assoluto() {
+    let mut finanze = finanze();
+    let prestito = crea_voce(&mut finanze, "Prestito auto", "Prestiti");
+    imposta(&mut finanze, prestito, 2025, 12, "3");
+    imposta(&mut finanze, prestito, 2026, 1, "2");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    // Da −3 a −2: il netto cresce di 1, +33,3 % del debito di partenza.
+    assert_eq!(recap.netto_precedente, Some(-300));
+    assert_eq!(recap.variazione, Some(100));
+    assert_eq!(recap.variazione_per_mille, Some(333));
+}
+
+#[test]
+fn senza_netto_a_dicembre_dell_anno_precedente_la_variazione_e_assente() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    // Un Valore nel 2025, ma non a dicembre.
+    imposta(&mut finanze, conto, 2025, 11, "1.000");
+    imposta(&mut finanze, conto, 2026, 3, "2.000");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    assert_eq!(recap.netto_precedente, None);
+    assert_eq!(recap.variazione, None);
+    assert_eq!(recap.variazione_per_mille, None);
+}
+
+#[test]
+fn con_netto_di_partenza_zero_la_variazione_percentuale_e_assente() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2025, 12, "0");
+    imposta(&mut finanze, conto, 2026, 3, "2.000");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 12)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    assert_eq!(recap.netto_precedente, Some(0));
+    assert_eq!(recap.variazione, Some(200_000));
+    assert_eq!(recap.variazione_per_mille, None);
+}
+
+// Andamento
+
+#[test]
+fn la_serie_del_netto_segue_i_periodi_vuota_nei_periodi_senza_netto() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 1, "100");
+    imposta(&mut finanze, conto, 2026, 3, "300");
+    // Futuro a marzo.
+    imposta(&mut finanze, conto, 2026, 4, "400");
+
+    let recap = finanze
+        .patrimonio_annuale(2026, 2026, 3)
+        .expect("lettura")
+        .recap
+        .expect("recap presente");
+
+    let mut attesa = vec![None; 12];
+    attesa[0] = Some(10_000);
+    attesa[2] = Some(30_000);
+    assert_eq!(recap.serie, attesa);
+}

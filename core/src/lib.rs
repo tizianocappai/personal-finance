@@ -28,8 +28,8 @@ pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
-    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio, VoceMancante,
-    VocePatrimonioAnnuale,
+    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
+    RecapPatrimonio, VoceMancante, VocePatrimonioAnnuale,
 };
 pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
 pub use voce_patrimoniale::VocePatrimoniale;
@@ -355,6 +355,11 @@ impl Finanze {
     /// altri periodi sono parziali se manca il Valore di una Voce che vi
     /// esiste, cioè che ha un Valore in quel mese o prima; le Voci mancanti
     /// sono elencate nell'ordine della tabella.
+    ///
+    /// Il `recap` (i riquadri sopra la tabella) riassume l'ultimo periodo con
+    /// un netto: totali dei due lati, netto, parziale, il confronto con il
+    /// netto di dicembre dell'anno precedente (se ha Valori) e la serie del
+    /// netto per periodo. Assente se nessun periodo ha un netto.
     pub fn patrimonio_annuale(
         &self,
         anno: i32,

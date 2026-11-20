@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { RiquadriPatrimonio } from "@/components/patrimonio/RiquadriPatrimonio";
 import { type AggiuntaAperta, TabellaPatrimonio } from "@/components/patrimonio/TabellaPatrimonio";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@ export function PaginaPatrimonio() {
         </p>
       ) : (
         <>
+          {!senzaVoci && <RiquadriPatrimonio patrimonio={dati} />}
           {senzaVoci && (
             <div className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
               <p className="font-medium text-foreground">Nessuna voce patrimoniale</p>

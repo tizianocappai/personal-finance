@@ -22,6 +22,39 @@ pub struct PatrimonioAnnuale {
     pub periodi: Vec<PeriodoPatrimonio>,
     /// Sempre entrambi: prima le Attività, poi le Passività.
     pub lati: Vec<LatoPatrimonio>,
+    /// I riquadri sopra la tabella; `None` se nessun periodo ha un netto.
+    pub recap: Option<RecapPatrimonio>,
+}
+
+/// La sintesi dell'anno: il Patrimonio dell'ultimo periodo con un netto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RecapPatrimonio {
+    /// Mese di riferimento del periodo mostrato: l'ultimo non futuro con
+    /// almeno un Valore.
+    pub mese: u32,
+    /// Totale delle Attività nel periodo; `None` se il lato non ha Valori.
+    pub attivita: Option<Importo>,
+    /// Totale delle Passività nel periodo, positivo; `None` se il lato non ha
+    /// Valori.
+    pub passivita: Option<Importo>,
+    /// Patrimonio netto del periodo, in centesimi con segno.
+    pub netto: i64,
+    /// Il periodo è parziale: manca il Valore di una Voce che vi esiste.
+    pub parziale: bool,
+    /// Patrimonio netto di dicembre dell'anno precedente, in centesimi con
+    /// segno; `None` se quel dicembre non ha alcun Valore (o è futuro).
+    pub netto_precedente: Option<i64>,
+    /// `netto − netto_precedente`, in centesimi; `None` senza netto precedente.
+    pub variazione: Option<i64>,
+    /// La variazione in millesimi del netto precedente in valore assoluto
+    /// (200 = +20,0 %), arrotondata al più vicino; `None` senza netto
+    /// precedente o se è zero.
+    pub variazione_per_mille: Option<i64>,
+    /// Il netto di ogni periodo, nell'ordine di [`PatrimonioAnnuale::periodi`]:
+    /// i punti della sparkline; `None` dove il periodo non ha netto.
+    pub serie: Vec<Option<i64>>,
 }
 
 /// Una colonna della tabella.
@@ -131,10 +164,12 @@ pub(crate) fn annuale(
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
     copie_disponibili(conn, anno, &mut periodi)?;
+    let recap = recap(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
         anno,
         periodi,
         lati,
+        recap,
     })
 }
 
@@ -360,6 +395,72 @@ fn copie_disponibili(
         )?;
     }
     Ok(())
+}
+
+/// Il recap sull'ultimo periodo con un netto (quindi non futuro e con almeno
+/// un Valore), a pipeline completata, confrontato con dicembre dell'anno
+/// precedente.
+fn recap(
+    conn: &Connection,
+    anno: i32,
+    corrente: MeseCorrente,
+    periodi: &[PeriodoPatrimonio],
+    lati: &[LatoPatrimonio],
+) -> Result<Option<RecapPatrimonio>, Errore> {
+    let Some(indice) = periodi.iter().rposition(|p| p.netto.is_some()) else {
+        return Ok(None);
+    };
+    let periodo = &periodi[indice];
+    let netto = periodo.netto.expect("periodo con netto");
+    let totale = |lato| {
+        lati.iter()
+            .find(|l| l.lato == lato)
+            .and_then(|l| l.totali[indice])
+    };
+    let netto_precedente = if corrente.precede(anno - 1, 12) {
+        None
+    } else {
+        netto_del_mese(conn, anno - 1, 12)?
+    };
+    let variazione = netto_precedente.map(|precedente| netto - precedente);
+    Ok(Some(RecapPatrimonio {
+        mese: periodo.mese,
+        attivita: totale(Lato::Attivita),
+        passivita: totale(Lato::Passivita),
+        netto,
+        parziale: periodo.parziale,
+        netto_precedente,
+        variazione,
+        variazione_per_mille: netto_precedente
+            .zip(variazione)
+            .and_then(|(precedente, variazione)| per_mille(variazione, precedente.abs())),
+        serie: periodi.iter().map(|p| p.netto).collect(),
+    }))
+}
+
+/// Attività − Passività di un mese, in centesimi; `None` senza Valori.
+fn netto_del_mese(conn: &Connection, anno: i32, mese: u32) -> Result<Option<i64>, Errore> {
+    let netto = conn.query_row(
+        "SELECT SUM(CASE c.lato WHEN 'attivita' THEN x.centesimi ELSE -x.centesimi END)
+         FROM valore x
+         JOIN voce_patrimoniale v ON v.id = x.voce_id
+         JOIN categoria_patrimoniale c ON c.id = v.categoria_id
+         WHERE x.anno = ?1 AND x.mese = ?2",
+        params![anno, mese],
+        |riga| riga.get(0),
+    )?;
+    Ok(netto)
+}
+
+/// `parte / base` in millesimi, arrotondato al più vicino (metà lontano da
+/// zero), in aritmetica intera; `None` se `base` è zero.
+fn per_mille(parte: i64, base: i64) -> Option<i64> {
+    if base == 0 {
+        return None;
+    }
+    let (parte, base) = (i128::from(parte) * 1000, i128::from(base));
+    let arrotondato = (parte * 2 + parte.signum() * base) / (base * 2);
+    Some(i64::try_from(arrotondato).expect("millesimi entro i64"))
 }
 
 /// Posizione del periodo che mostra i Valori di `mese`, se c'è.
