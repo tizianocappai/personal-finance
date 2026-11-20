@@ -7,10 +7,11 @@
 use rusqlite::{Connection, Transaction, params};
 
 use crate::categoria::{Tipo, chiave_nome};
+use crate::categoria_patrimoniale::Lato;
 
 type Migrazione = fn(&Transaction<'_>) -> rusqlite::Result<()>;
 
-const MIGRAZIONI: &[Migrazione] = &[schema_iniziale, riconoscimento_backup, conti];
+const MIGRAZIONI: &[Migrazione] = &[schema_iniziale, riconoscimento_backup, conti, patrimonio];
 
 /// `PRAGMA application_id` dei database dell'app ("PFNZ"): riconosce un Backup.
 const APPLICATION_ID: i32 = 0x5046_4E5A;
@@ -138,4 +139,65 @@ fn conti(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 
         CREATE INDEX movimento_per_conto ON movimento (conto_id);",
     )
+}
+
+const CATEGORIE_PATRIMONIALI_PREDEFINITE: &[(&str, Lato)] = &[
+    ("Liquidità", Lato::Attivita),
+    ("Investimenti", Lato::Attivita),
+    ("Previdenza", Lato::Attivita),
+    ("Immobili", Lato::Attivita),
+    ("Veicoli", Lato::Attivita),
+    ("Crediti", Lato::Attivita),
+    ("Mutui", Lato::Passivita),
+    ("Prestiti", Lato::Passivita),
+    ("Carte di credito", Lato::Passivita),
+    ("Altri debiti", Lato::Passivita),
+];
+
+/// Versione 4: Patrimonio. Tabelle Categoria patrimoniale (con le predefinite),
+/// Voce patrimoniale e Valore. Il lato sta solo sulla Categoria patrimoniale:
+/// una Voce è un'Attività o una Passività in base alla sua Categoria. Un
+/// Valore assente (nessuna riga) è vuoto; zero è una riga.
+fn patrimonio(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE categoria_patrimoniale (
+            id          INTEGER PRIMARY KEY,
+            nome        TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
+            -- nome trim + minuscolo, calcolato in Rust (lower() di SQLite è solo ASCII)
+            nome_chiave TEXT    NOT NULL UNIQUE,
+            lato        TEXT    NOT NULL CHECK (lato IN ('attivita', 'passivita')),
+            archiviata  INTEGER NOT NULL DEFAULT 0 CHECK (archiviata IN (0, 1)),
+            creata_il   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        );
+
+        CREATE TABLE voce_patrimoniale (
+            id           INTEGER PRIMARY KEY,
+            nome         TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
+            -- nome trim + minuscolo, calcolato in Rust; unico anche tra le Voci chiuse
+            nome_chiave  TEXT    NOT NULL UNIQUE,
+            categoria_id INTEGER NOT NULL REFERENCES categoria_patrimoniale (id)
+                ON DELETE RESTRICT ON UPDATE RESTRICT,
+            chiusa       INTEGER NOT NULL DEFAULT 0 CHECK (chiusa IN (0, 1)),
+            creata_il    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        );
+
+        CREATE INDEX voce_patrimoniale_per_categoria ON voce_patrimoniale (categoria_id);
+
+        CREATE TABLE valore (
+            voce_id    INTEGER NOT NULL REFERENCES voce_patrimoniale (id)
+                ON DELETE RESTRICT ON UPDATE RESTRICT,
+            anno       INTEGER NOT NULL,
+            mese       INTEGER NOT NULL CHECK (mese BETWEEN 1 AND 12),
+            centesimi  INTEGER NOT NULL CHECK (centesimi >= 0),
+            PRIMARY KEY (voce_id, anno, mese)
+        ) WITHOUT ROWID;",
+    )?;
+
+    let mut inserisci = tx.prepare(
+        "INSERT INTO categoria_patrimoniale (nome, nome_chiave, lato) VALUES (?1, ?2, ?3)",
+    )?;
+    for (nome, lato) in CATEGORIE_PATRIMONIALI_PREDEFINITE {
+        inserisci.execute(params![nome, chiave_nome(nome), lato])?;
+    }
+    Ok(())
 }

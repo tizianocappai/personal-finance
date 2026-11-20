@@ -34,6 +34,16 @@ pub enum Errore {
     #[error("Conto archiviato: scegline uno attivo.")]
     ContoArchiviato,
 
+    // Categoria patrimoniale
+    #[error("Categoria patrimoniale non trovata.")]
+    CategoriaPatrimonialeNonTrovata,
+    #[error("Esiste già una categoria patrimoniale chiamata «{nome}».")]
+    NomeCategoriaPatrimonialeDuplicato { nome: String },
+    #[error(
+        "Esiste già una categoria patrimoniale chiamata «{nome}», archiviata: riattivala invece di ricrearla."
+    )]
+    NomeCategoriaPatrimonialeDuplicatoArchiviata { nome: String },
+
     // Movimento
     #[error("Movimento non trovato.")]
     MovimentoNonTrovato,
@@ -125,6 +135,10 @@ pub enum CodiceErrore {
     NomeContoDuplicato,
     NomeContoDuplicatoArchiviato,
     ContoArchiviato,
+    // Categoria patrimoniale
+    CategoriaPatrimonialeNonTrovata,
+    NomeCategoriaPatrimonialeDuplicato,
+    NomeCategoriaPatrimonialeDuplicatoArchiviata,
     // Movimento
     MovimentoNonTrovato,
     DataNonValida,
@@ -182,6 +196,16 @@ impl Errore {
                 CodiceErrore::NomeContoDuplicatoArchiviato
             }
             Errore::ContoArchiviato => CodiceErrore::ContoArchiviato,
+            // Categoria patrimoniale
+            Errore::CategoriaPatrimonialeNonTrovata => {
+                CodiceErrore::CategoriaPatrimonialeNonTrovata
+            }
+            Errore::NomeCategoriaPatrimonialeDuplicato { .. } => {
+                CodiceErrore::NomeCategoriaPatrimonialeDuplicato
+            }
+            Errore::NomeCategoriaPatrimonialeDuplicatoArchiviata { .. } => {
+                CodiceErrore::NomeCategoriaPatrimonialeDuplicatoArchiviata
+            }
             // Movimento
             Errore::MovimentoNonTrovato => CodiceErrore::MovimentoNonTrovato,
             Errore::DataNonValida => CodiceErrore::DataNonValida,

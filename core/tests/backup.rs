@@ -414,6 +414,14 @@ fn un_backup_di_una_versione_precedente_viene_importato_e_migrato() {
     assert!(movimenti.iter().all(|m| m.conto_id.is_none()));
     assert!(finanze.elenca_conti().expect("elenco conti").is_empty());
     assert!(categoria(&finanze, "Palestra").archiviata);
+    assert_eq!(
+        finanze
+            .elenca_categorie_patrimoniali()
+            .expect("elenco categorie patrimoniali")
+            .len(),
+        10,
+        "il Patrimonio parte dalle Categorie patrimoniali predefinite"
+    );
     registra(&mut finanze, "2026-01-02", "Casa", "700");
     // Un Backup esportato dopo la migrazione si importa a sua volta.
     let riesportato = cartella.path().join("riesportato.sqlite");

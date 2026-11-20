@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze, Movimento, NuovoMovimento,
-    RiepilogoAnnuale, Tipo, TotaliMovimenti,
+    Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
+    Lato, Movimento, NuovoMovimento, RiepilogoAnnuale, Tipo, TotaliMovimenti,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -169,6 +169,65 @@ fn annulla_eliminazione_categoria(
 }
 
 #[tauri::command]
+fn elenca_categorie_patrimoniali(
+    stato: State<'_, Stato>,
+) -> Result<Vec<CategoriaPatrimoniale>, Errore> {
+    stato.finanze().elenca_categorie_patrimoniali()
+}
+
+#[tauri::command]
+fn crea_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    nome: String,
+    lato: Lato,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().crea_categoria_patrimoniale(&nome, lato)
+}
+
+#[tauri::command]
+fn rinomina_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+    nome: String,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().rinomina_categoria_patrimoniale(id, &nome)
+}
+
+#[tauri::command]
+fn archivia_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().archivia_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn riattiva_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().riattiva_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn elimina_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    id: i64,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato.finanze().elimina_categoria_patrimoniale(id)
+}
+
+#[tauri::command]
+fn annulla_eliminazione_categoria_patrimoniale(
+    stato: State<'_, Stato>,
+    eliminata: CategoriaPatrimoniale,
+) -> Result<CategoriaPatrimoniale, Errore> {
+    stato
+        .finanze()
+        .annulla_eliminazione_categoria_patrimoniale(&eliminata)
+}
+
+#[tauri::command]
 fn elenca_conti(stato: State<'_, Stato>) -> Result<Vec<Conto>, Errore> {
     stato.finanze().elenca_conti()
 }
@@ -321,6 +380,13 @@ pub fn run() {
             elimina_conto,
             annulla_eliminazione_conto,
             riassegna_movimenti_conto,
+            elenca_categorie_patrimoniali,
+            crea_categoria_patrimoniale,
+            rinomina_categoria_patrimoniale,
+            archivia_categoria_patrimoniale,
+            riattiva_categoria_patrimoniale,
+            elimina_categoria_patrimoniale,
+            annulla_eliminazione_categoria_patrimoniale,
             crea_movimento,
             modifica_movimento,
             duplica_movimento,

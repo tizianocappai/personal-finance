@@ -6,6 +6,7 @@
 
 mod backup;
 mod categoria;
+mod categoria_patrimoniale;
 mod conto;
 mod errore;
 mod importo;
@@ -18,6 +19,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 pub use categoria::{Categoria, FiltroCategorie, Tipo};
+pub use categoria_patrimoniale::{CategoriaPatrimoniale, Lato};
 pub use conto::Conto;
 pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
@@ -173,6 +175,72 @@ impl Finanze {
     /// Movimenti sono stati spostati.
     pub fn riassegna_movimenti_conto(&mut self, da: i64, a: Option<i64>) -> Result<u32, Errore> {
         conto::riassegna_movimenti(self.conn_mut()?, da, a)
+    }
+
+    /// Tutte le Categorie patrimoniali, archiviate comprese, con il numero di
+    /// Voci: prima le Attività, poi le Passività, ognuna in ordine alfabetico.
+    pub fn elenca_categorie_patrimoniali(&self) -> Result<Vec<CategoriaPatrimoniale>, Errore> {
+        categoria_patrimoniale::elenca(self.conn()?)
+    }
+
+    /// Crea una Categoria patrimoniale attiva del lato indicato. Il nome perde
+    /// gli spazi ai bordi ed è unico tra tutte le Categorie patrimoniali, senza
+    /// distinguere maiuscole e spazi; il lato non si potrà più cambiare.
+    pub fn crea_categoria_patrimoniale(
+        &mut self,
+        nome: &str,
+        lato: Lato,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::crea(self.conn_mut()?, nome, lato)
+    }
+
+    /// Cambia il nome di una Categoria patrimoniale (stesse regole della
+    /// creazione). Il lato non cambia: nessuna operazione lo modifica.
+    pub fn rinomina_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+        nome: &str,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::rinomina(self.conn_mut()?, id, nome)
+    }
+
+    /// Archivia una Categoria patrimoniale: non si può più scegliere per nuove
+    /// Voci. Archiviarla di nuovo non fa nulla.
+    pub fn archivia_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::imposta_archiviata(self.conn()?, id, true)
+    }
+
+    /// Riattiva una Categoria patrimoniale archiviata (la riporta in uso).
+    /// Riattivarne una attiva non fa nulla.
+    pub fn riattiva_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::imposta_archiviata(self.conn()?, id, false)
+    }
+
+    /// Elimina definitivamente una Categoria patrimoniale e la restituisce
+    /// com'era, per [`Finanze::annulla_eliminazione_categoria_patrimoniale`].
+    pub fn elimina_categoria_patrimoniale(
+        &mut self,
+        id: i64,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::elimina(self.conn_mut()?, id)
+    }
+
+    /// «Annulla» dopo [`Finanze::elimina_categoria_patrimoniale`]: ricrea, in
+    /// un'unica transazione, la Categoria patrimoniale `eliminata` con nome,
+    /// lato, archiviazione e lo stesso id (uno nuovo solo se nel frattempo
+    /// un'altra l'ha preso). Se nel frattempo il nome è stato preso:
+    /// [`Errore::NomeCategoriaPatrimonialeDuplicato`] e nulla viene creato.
+    pub fn annulla_eliminazione_categoria_patrimoniale(
+        &mut self,
+        eliminata: &CategoriaPatrimoniale,
+    ) -> Result<CategoriaPatrimoniale, Errore> {
+        categoria_patrimoniale::annulla_eliminazione(self.conn_mut()?, eliminata)
     }
 
     /// Registra un nuovo Movimento, validandone tutti i campi.

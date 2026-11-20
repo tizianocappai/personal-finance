@@ -5,10 +5,12 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { Categoria } from "@/bindings/Categoria";
+import type { CategoriaPatrimoniale } from "@/bindings/CategoriaPatrimoniale";
 import type { Conto } from "@/bindings/Conto";
 import type { ErroreApp } from "@/bindings/ErroreApp";
 import type { FiltroCategorie } from "@/bindings/FiltroCategorie";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { Lato } from "@/bindings/Lato";
 import type { TotaliMovimenti } from "@/bindings/TotaliMovimenti";
 import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
@@ -61,6 +63,22 @@ export const api = {
   /** Sposta i Movimenti dal Conto `da` al Conto `a` (`null`: «Nessun conto»); restituisce quanti. */
   riassegnaMovimentiConto: ({ da, a }: { da: Conto["id"]; a: Conto["id"] | null }) =>
     comando<number>("riassegna_movimenti_conto", { da, a }),
+  // Categorie patrimoniali
+  /** Tutte, archiviate comprese, con il numero di Voci: prima le Attività, poi le Passività, per nome. */
+  elencaCategoriePatrimoniali: () => comando<CategoriaPatrimoniale[]>("elenca_categorie_patrimoniali"),
+  creaCategoriaPatrimoniale: (nome: string, lato: Lato) =>
+    comando<CategoriaPatrimoniale>("crea_categoria_patrimoniale", { nome, lato }),
+  rinominaCategoriaPatrimoniale: (id: number, nome: string) =>
+    comando<CategoriaPatrimoniale>("rinomina_categoria_patrimoniale", { id, nome }),
+  archiviaCategoriaPatrimoniale: (id: number) =>
+    comando<CategoriaPatrimoniale>("archivia_categoria_patrimoniale", { id }),
+  riattivaCategoriaPatrimoniale: (id: number) =>
+    comando<CategoriaPatrimoniale>("riattiva_categoria_patrimoniale", { id }),
+  eliminaCategoriaPatrimoniale: (id: number) =>
+    comando<CategoriaPatrimoniale>("elimina_categoria_patrimoniale", { id }),
+  /** «Annulla» dopo `eliminaCategoriaPatrimoniale`: la ricrea com'era, con lo stesso id (un'unica operazione di `core`). */
+  annullaEliminazioneCategoriaPatrimoniale: (eliminata: CategoriaPatrimoniale) =>
+    comando<CategoriaPatrimoniale>("annulla_eliminazione_categoria_patrimoniale", { eliminata }),
   // Movimenti
   creaMovimento: (nuovo: NuovoMovimento) => comando<Movimento>("crea_movimento", { nuovo }),
   modificaMovimento: (id: number, modificato: NuovoMovimento) =>

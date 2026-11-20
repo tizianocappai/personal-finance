@@ -15,6 +15,13 @@ export const CODICI_NOME_CONTO: ReadonlySet<CodiceErrore> = new Set([
   "nome_conto_duplicato_archiviato",
 ]);
 
+/** Errori sul nome di una Categoria patrimoniale: vanno mostrati sotto il campo, non in un toast. */
+export const CODICI_NOME_CATEGORIA_PATRIMONIALE: ReadonlySet<CodiceErrore> = new Set([
+  "nome_vuoto",
+  "nome_categoria_patrimoniale_duplicato",
+  "nome_categoria_patrimoniale_duplicato_archiviata",
+]);
+
 /**
  * Messaggio da mostrare vicino al campo nome se il codice dell'errore è tra
  * `codici`, oppure `null` se l'errore è di altro tipo.

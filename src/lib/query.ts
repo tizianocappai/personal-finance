@@ -3,6 +3,7 @@ import { QueryClient, keepPreviousData, useMutation, useQuery } from "@tanstack/
 
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { FiltroMovimenti } from "@/bindings/FiltroMovimenti";
+import type { Lato } from "@/bindings/Lato";
 import type { Tipo } from "@/bindings/Tipo";
 
 import { api } from "@/lib/api";
@@ -18,6 +19,12 @@ export const chiavi = {
   categorie: ["categorie"] as const,
   movimenti: ["movimenti"] as const,
   conti: ["conti"] as const,
+  // Ogni scrittura del Patrimonio invalida tutto il prefisso; non tocca i Movimenti, e viceversa.
+  patrimonio: ["patrimonio"] as const,
+};
+
+const chiaviPatrimonio = {
+  categorie: [...chiavi.patrimonio, "categorie"] as const,
 };
 
 /** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
@@ -216,5 +223,55 @@ export function useRiassegnaMovimenti() {
   return useMutation({
     mutationFn: api.riassegnaMovimenti,
     onSuccess: invalidaDopoScritturaMovimenti,
+  });
+}
+
+// Categorie patrimoniali
+
+function invalidaPatrimonio() {
+  return queryClient.invalidateQueries({ queryKey: chiavi.patrimonio });
+}
+
+/** Tutte le Categorie patrimoniali, archiviate comprese, con il numero di Voci. */
+export function useCategoriePatrimoniali() {
+  return useQuery({ queryKey: chiaviPatrimonio.categorie, queryFn: api.elencaCategoriePatrimoniali });
+}
+
+export function useCreaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ nome, lato }: { nome: string; lato: Lato }) => api.creaCategoriaPatrimoniale(nome, lato),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+export function useRinominaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, nome }: { id: number; nome: string }) => api.rinominaCategoriaPatrimoniale(id, nome),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Archivia (`archiviata: true`) o riattiva una Categoria patrimoniale. */
+export function useArchiviaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: ({ id, archiviata }: { id: number; archiviata: boolean }) =>
+      archiviata ? api.archiviaCategoriaPatrimoniale(id) : api.riattivaCategoriaPatrimoniale(id),
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** Elimina una Categoria patrimoniale; la restituisce com'era (per «Annulla»). */
+export function useEliminaCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: api.eliminaCategoriaPatrimoniale,
+    onSuccess: invalidaPatrimonio,
+  });
+}
+
+/** «Annulla» dopo l'eliminazione: `core` la ricrea com'era (nome, lato, archiviazione, id). */
+export function useAnnullaEliminazioneCategoriaPatrimoniale() {
+  return useMutation({
+    mutationFn: api.annullaEliminazioneCategoriaPatrimoniale,
+    onSuccess: invalidaPatrimonio,
   });
 }

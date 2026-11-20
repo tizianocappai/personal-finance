@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { TabCategorie } from "@/components/categorie/TabCategorie";
 import { TabConti } from "@/components/conti/TabConti";
+import { TabPatrimonio } from "@/components/patrimonio/TabPatrimonio";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,7 +21,7 @@ export function PulsanteImpostazioni() {
 }
 
 /**
- * Modale Impostazioni con i tab «Categorie» e «Conti». Montata una volta in
+ * Modale Impostazioni con i tab «Categorie», «Conti» e «Patrimonio». Montata una volta in
  * `App`: si apre dal pulsante del Registro o da ⌘, (menu nativo) su qualunque
  * pagina, sempre sul tab «Categorie» (il contenuto si smonta alla chiusura).
  */
@@ -57,7 +58,7 @@ export function Impostazioni() {
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Impostazioni</DialogTitle>
-          <DialogDescription className="sr-only">Gestione delle Categorie e dei Conti.</DialogDescription>
+          <DialogDescription className="sr-only">Gestione delle Categorie, dei Conti e delle Categorie patrimoniali.</DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="categorie" className="min-h-0">
           <TabsList>
@@ -67,6 +68,9 @@ export function Impostazioni() {
             <TabsTrigger value="conti" className="px-3">
               Conti
             </TabsTrigger>
+            <TabsTrigger value="patrimonio" className="px-3">
+              Patrimonio
+            </TabsTrigger>
           </TabsList>
           {/* Solo il pannello scorre: titolo e tab restano visibili. */}
           <TabsContent value="categorie" className="-mx-4 min-h-0 overflow-y-auto px-4 pt-2">
@@ -74,6 +78,9 @@ export function Impostazioni() {
           </TabsContent>
           <TabsContent value="conti" className="-mx-4 min-h-0 overflow-y-auto px-4 pt-2">
             <TabConti onFormRiga={segnalaFormRiga} />
+          </TabsContent>
+          <TabsContent value="patrimonio" className="-mx-4 min-h-0 overflow-y-auto px-4 pt-2">
+            <TabPatrimonio onFormRiga={segnalaFormRiga} />
           </TabsContent>
         </Tabs>
       </DialogContent>

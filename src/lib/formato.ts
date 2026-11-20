@@ -114,6 +114,11 @@ export function conteggioMovimenti(movimenti: number): string {
   return `${movimenti} ${movimenti === 1 ? "movimento" : "movimenti"}`;
 }
 
+/** "1 voce", "3 voci" (Voci patrimoniali di una Categoria patrimoniale). */
+export function conteggioVoci(voci: number): string {
+  return `${voci} ${voci === 1 ? "voce" : "voci"}`;
+}
+
 /** "1 movimento spostato", "3 movimenti spostati" (esito di una riassegnazione). */
 export function movimentiSpostati(spostati: number): string {
   return spostati === 1 ? "1 movimento spostato" : `${spostati} movimenti spostati`;
