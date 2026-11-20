@@ -17,12 +17,12 @@ pub enum Errore {
     NomeVuoto,
 
     #[error("Esiste già una categoria di {tipo} chiamata «{nome}».")]
-    NomeDuplicato { tipo: Tipo, nome: String },
+    NomeCategoriaDuplicato { tipo: Tipo, nome: String },
 
     #[error(
         "Esiste già una categoria di {tipo} chiamata «{nome}», archiviata: riattivala invece di ricrearla."
     )]
-    NomeDuplicatoArchiviata { tipo: Tipo, nome: String },
+    NomeCategoriaDuplicatoArchiviata { tipo: Tipo, nome: String },
 
     // Conto
     #[error("Conto non trovato.")]
@@ -118,8 +118,8 @@ pub enum CodiceErrore {
     Database,
     CategoriaNonTrovata,
     NomeVuoto,
-    NomeDuplicato,
-    NomeDuplicatoArchiviata,
+    NomeCategoriaDuplicato,
+    NomeCategoriaDuplicatoArchiviata,
     // Conto
     ContoNonTrovato,
     NomeContoDuplicato,
@@ -171,8 +171,10 @@ impl Errore {
             Errore::Database(_) => CodiceErrore::Database,
             Errore::CategoriaNonTrovata => CodiceErrore::CategoriaNonTrovata,
             Errore::NomeVuoto => CodiceErrore::NomeVuoto,
-            Errore::NomeDuplicato { .. } => CodiceErrore::NomeDuplicato,
-            Errore::NomeDuplicatoArchiviata { .. } => CodiceErrore::NomeDuplicatoArchiviata,
+            Errore::NomeCategoriaDuplicato { .. } => CodiceErrore::NomeCategoriaDuplicato,
+            Errore::NomeCategoriaDuplicatoArchiviata { .. } => {
+                CodiceErrore::NomeCategoriaDuplicatoArchiviata
+            }
             // Conto
             Errore::ContoNonTrovato => CodiceErrore::ContoNonTrovato,
             Errore::NomeContoDuplicato { .. } => CodiceErrore::NomeContoDuplicato,

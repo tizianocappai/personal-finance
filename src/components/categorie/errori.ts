@@ -1,7 +1,7 @@
 import { ErroreComando } from "@/lib/api";
 
 /** Errori sul nome di una Categoria: vanno mostrati sotto il campo, non in un toast. */
-const codiciDelNome = new Set(["nome_vuoto", "nome_duplicato", "nome_duplicato_archiviata"]);
+const codiciDelNome = new Set(["nome_vuoto", "nome_categoria_duplicato", "nome_categoria_duplicato_archiviata"]);
 
 /** Messaggio da mostrare vicino al campo nome, oppure `null` se l'errore è di altro tipo. */
 export function erroreDelNome(errore: unknown): string | null {

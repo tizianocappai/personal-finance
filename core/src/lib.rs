@@ -106,7 +106,7 @@ impl Finanze {
     /// «Annulla» dopo [`Finanze::elimina_categoria`]: ricrea, in un'unica
     /// transazione, una Categoria con nome, Tipo e archiviazione di `eliminata`.
     /// Era senza Movimenti, quindi nessuno puntava al vecchio id. Se nel frattempo
-    /// il nome è stato preso: [`Errore::NomeDuplicato`] e nulla viene creato.
+    /// il nome è stato preso: [`Errore::NomeCategoriaDuplicato`] e nulla viene creato.
     pub fn annulla_eliminazione_categoria(
         &mut self,
         eliminata: &Categoria,

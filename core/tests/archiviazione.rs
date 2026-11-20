@@ -102,7 +102,10 @@ fn un_duplicato_archiviato_suggerisce_di_riattivarlo() {
 
     let errore = finanze.crea_categoria("svago", Tipo::Uscita).unwrap_err();
 
-    assert_eq!(errore.codice(), CodiceErrore::NomeDuplicatoArchiviata);
+    assert_eq!(
+        errore.codice(),
+        CodiceErrore::NomeCategoriaDuplicatoArchiviata
+    );
     assert_eq!(
         errore.to_string(),
         "Esiste già una categoria di Uscita chiamata «Svago», archiviata: riattivala invece di ricrearla."
