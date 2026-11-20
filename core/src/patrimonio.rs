@@ -163,7 +163,7 @@ impl Vista {
     /// `mese` è il mese di riferimento di un periodo della vista: ogni mese
     /// 1–12 in vista Mese, solo 3, 6, 9 e 12 in vista Trimestre.
     pub(crate) fn chiude_periodo(self, mese: u32) -> bool {
-        (1..=12).contains(&mese) && mese % self.distanza() == 0
+        (1..=12).contains(&mese) && mese.is_multiple_of(self.distanza())
     }
 
     /// Rifiuta un `mese` che non chiude un periodo della vista:
