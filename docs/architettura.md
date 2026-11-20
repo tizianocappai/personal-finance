@@ -29,7 +29,8 @@ Come è fatto il codice e dove si tocca per aggiungere qualcosa. Il perché dell
 
 ## Frontend
 
-- Due tab, **Registro | Riepilogo annuale** (`src/App.tsx`, HashRouter). Le Categorie si gestiscono nel dialog «Gestisci categorie…» (`src/components/categorie/GestisciCategorie.tsx`), non in una pagina.
+- Due tab, **Registro | Riepilogo annuale** (`src/App.tsx`, HashRouter). Categorie e Conti si gestiscono nella modale **Impostazioni** (`src/components/impostazioni/Impostazioni.tsx`), non in una pagina: tab «Categorie» (`src/components/categorie/TabCategorie.tsx`) e «Conti», si apre sempre su «Categorie». È montata una volta in `App` e il suo stato aperto sta in `src/lib/impostazioni.ts` (`apriImpostazioni()`): la aprono il pulsante «Impostazioni» del Registro e la voce del menu nativo «Impostazioni…» (⌘,, evento `menu-impostazioni`) da qualunque pagina. Un tab con form di riga (rinomina, riassegnazione) li segnala con `onFormRiga`, così Esc chiude solo il form e non la modale.
+- Menu nativo: costruito in `src-tauri/src/lib.rs` dal menu di default di Tauri; ogni voce aggiunta ha una costante `MENU_*` in `VOCI_MENU` ed emette l'evento con lo stesso nome, tipizzato in `EventoMenu` (`src/lib/menuNativo.ts`), che lo inoltra alla stessa funzione dei pulsanti dell'app.
 - I filtri del Registro vivono nell'URL: per aprirlo già filtrato usa `percorsoRegistro({ anno, mese, tipo, categoriaId })` da `src/lib/filtro.ts`. L'anno del Riepilogo è `#/riepilogo?anno=`.
 - Dati con TanStack Query. Le chiavi dei Movimenti hanno prefisso `chiavi.movimenti`: ogni scrittura di Movimento invalida `chiavi.movimenti` **e** `chiavi.categorie` (la Categoria porta il conteggio dei Movimenti).
 - Se il successo di una mutation può smontare il componente (la riga sparisce dopo il refetch), usa `mutateAsync().then(...)`: TanStack salta le callback di `mutate` dopo l'unmount.
