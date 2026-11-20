@@ -27,6 +27,14 @@ _Da evitare_: account (fa pensare a un profilo o a un login); portafoglio.
 
 Un **Conto** ritirato dall'uso: non si può scegliere per nuovi **Movimenti**, ma resta su quelli esistenti e nel **Riepilogo annuale**. Come per la **Categoria archiviata**, **riattivare** = riportarlo in uso; l'eliminazione è possibile solo per un Conto senza Movimenti.
 
+## Nessun conto / Senza conto
+
+Indicano un **Movimento** senza **Conto**, non un Conto. «Nessun conto» è la scelta nei form (nuovo Movimento, modifica, riassegnazione); «Senza conto» è il gruppo dei Movimenti senza Conto nel filtro del **Registro** e nel **Riepilogo annuale**.
+
+## Riassegnare
+
+Spostare tutti i **Movimenti** di una **Categoria** verso un'altra Categoria attiva dello stesso **Tipo**, oppure tutti i Movimenti di un **Conto** verso un altro Conto attivo o verso «Nessun conto». Serve, tra l'altro, a svuotare una Categoria o un Conto per poterli eliminare.
+
 ## Registro
 
 La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.
