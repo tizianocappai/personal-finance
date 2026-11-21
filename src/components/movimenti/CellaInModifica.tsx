@@ -8,10 +8,11 @@ import {
   CampoConto,
   attributiErrore,
   bozzaDaMovimento,
+  suggerimentiCategorie,
   useFormMovimento,
 } from "@/components/movimenti/formMovimento";
+import { SceltaConSuggerimenti } from "@/components/movimenti/SceltaConSuggerimenti";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { interpretaImporto } from "@/lib/formato";
 import type { BozzaMovimento, CampoMovimento } from "@/lib/movimento";
 import { useModificaMovimento } from "@/lib/query";
@@ -38,8 +39,8 @@ function cambiato(campo: CampoMovimento, bozza: BozzaMovimento, movimento: Movim
 
 /**
  * Un solo campo di una riga del Registro in modifica, aperto col doppio clic
- * sulla cella. Invio o uscire dal campo salva (le select salvano appena si
- * sceglie), Esc annulla; senza cambiamenti si chiude e basta. Il testo resta
+ * sulla cella. Invio o uscire dal campo salva (Categoria e Conto salvano appena
+ * si sceglie un suggerimento), Esc annulla; senza cambiamenti si chiude e basta. Il testo resta
  * allineato a quello della cella. Il Tipo qui non si cambia: cambiarlo azzera
  * la Categoria (ADR 0001), serve «Modifica».
  */
@@ -140,25 +141,19 @@ export function CellaInModifica({
         (c) => c.tipo === movimento.tipo && (!c.archiviata || c.id === movimento.categoriaId),
       );
       controllo = (
-        <NativeSelect
+        <SceltaConSuggerimenti
           {...comuni}
-          ref={rif("categoria")}
+          rif={rif("categoria")}
           aria-label="Categoria"
           size="sm"
-          className="w-full"
-          value={bozza.categoriaId ?? ""}
-          onChange={(e) => {
-            const categoriaId = e.target.value ? Number(e.target.value) : null;
+          suggerimenti={suggerimentiCategorie(scelte)}
+          vuoto="Nessuna categoria trovata"
+          valore={bozza.categoriaId}
+          onCambia={(categoriaId) => {
             aggiorna("categoria", { categoriaId });
             salva({ ...bozza, categoriaId });
           }}
-        >
-          {scelte.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
-              {c.archiviata ? `${c.nome} (archiviata)` : c.nome}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       );
       break;
     }

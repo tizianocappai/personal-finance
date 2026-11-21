@@ -9,8 +9,10 @@ import {
   CampoConto,
   attributiErrore,
   bozzaDaMovimento,
+  suggerimentiCategorie,
   useFormMovimento,
 } from "@/components/movimenti/formMovimento";
+import { SceltaConSuggerimenti } from "@/components/movimenti/SceltaConSuggerimenti";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -77,7 +79,7 @@ export function RigaModificaMovimento({
       onChiudi();
       return;
     }
-    // Invio salva anche dalle select (che da sole non inviano il form).
+    // Invio salva anche dal select del Tipo (che da solo non invia il form).
     const bersaglio = evento.target as HTMLElement;
     if (evento.key === "Enter" && bersaglio.tagName === "SELECT") {
       evento.preventDefault();
@@ -121,24 +123,17 @@ export function RigaModificaMovimento({
           </Campo>
 
           <Campo id={`${id}-categoria`} errore={errori.categoria}>
-            <NativeSelect
-              ref={rif("categoria")}
+            <SceltaConSuggerimenti
+              rif={rif("categoria")}
               id={`${id}-categoria`}
               aria-label="Categoria"
-              className="w-full"
-              value={bozza.categoriaId ?? ""}
-              onChange={(e) =>
-                aggiorna("categoria", { categoriaId: e.target.value ? Number(e.target.value) : null })
-              }
+              placeholder="Scegli…"
+              suggerimenti={suggerimentiCategorie(scelte)}
+              vuoto="Nessuna categoria trovata"
+              valore={bozza.categoriaId}
+              onCambia={(categoriaId) => aggiorna("categoria", { categoriaId })}
               {...attributiErrore(`${id}-categoria`, errori.categoria)}
-            >
-              <NativeSelectOption value="">Scegli…</NativeSelectOption>
-              {scelte.map((c) => (
-                <NativeSelectOption key={c.id} value={c.id}>
-                  {c.archiviata ? `${c.nome} (archiviata)` : c.nome}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            />
           </Campo>
 
           <CampoConto

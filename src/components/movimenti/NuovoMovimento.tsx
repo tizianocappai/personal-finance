@@ -4,10 +4,16 @@ import type { Categoria } from "@/bindings/Categoria";
 import type { Conto } from "@/bindings/Conto";
 import type { Tipo } from "@/bindings/Tipo";
 import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
-import { Campo, CampoConto, attributiErrore, useFormMovimento } from "@/components/movimenti/formMovimento";
+import {
+  Campo,
+  CampoConto,
+  attributiErrore,
+  suggerimentiCategorie,
+  useFormMovimento,
+} from "@/components/movimenti/formMovimento";
+import { SceltaConSuggerimenti } from "@/components/movimenti/SceltaConSuggerimenti";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { oggi } from "@/lib/formato";
 import { useCreaMovimento } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -50,7 +56,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
     });
   }
 
-  // Invio in qualsiasi campo aggiunge (anche su select e Tipo, che non lo fanno da soli).
+  // Invio in qualsiasi campo aggiunge (anche sul Tipo, che non lo fa da solo).
   function invioAggiunge(evento: KeyboardEvent<HTMLFormElement>) {
     const bersaglio = evento.target as HTMLElement;
     if (evento.key !== "Enter" || evento.nativeEvent.isComposing || bersaglio.tagName === "BUTTON") return;
@@ -118,21 +124,16 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
             ) : undefined
           }
         >
-          <NativeSelect
-            ref={rif("categoria")}
+          <SceltaConSuggerimenti
+            rif={rif("categoria")}
             id={`${id}-categoria`}
-            className="w-full"
-            value={bozza.categoriaId ?? ""}
-            onChange={(e) => aggiorna("categoria", { categoriaId: e.target.value ? Number(e.target.value) : null })}
+            placeholder="Scegli…"
+            suggerimenti={suggerimentiCategorie(attive)}
+            vuoto="Nessuna categoria trovata"
+            valore={bozza.categoriaId}
+            onCambia={(categoriaId) => aggiorna("categoria", { categoriaId })}
             {...attributiErrore(`${id}-categoria`, errori.categoria, attive.length === 0)}
-          >
-            <NativeSelectOption value="">Scegli…</NativeSelectOption>
-            {attive.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
-                {c.nome}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </Campo>
 
         <CampoConto

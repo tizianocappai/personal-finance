@@ -9,7 +9,7 @@ import type { Movimento } from "@/bindings/Movimento";
 import type { NuovoMovimento } from "@/bindings/NuovoMovimento";
 import type { Tipo } from "@/bindings/Tipo";
 import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SceltaConSuggerimenti, type Suggerimento } from "@/components/movimenti/SceltaConSuggerimenti";
 import { ErroreComando } from "@/lib/api";
 import { evidenziaMovimento } from "@/lib/evidenza";
 import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
@@ -192,12 +192,17 @@ function confrontaNomi(a: string, b: string): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
+/** Suggerimenti di un campo Categoria, nell'ordine dato, con «(archiviata)» se serve. */
+export function suggerimentiCategorie(categorie: Categoria[]): Suggerimento[] {
+  return categorie.map((c) => ({ value: c.id, label: c.archiviata ? `${c.nome} (archiviata)` : c.nome }));
+}
+
 /**
- * Select «Conto», dopo la Categoria: prima «Nessun conto» (il default, senza
- * memoria dell'ultimo usato), poi in ordine alfabetico i Conti attivi e, in
- * modifica, quello archiviato già `assegnato` al Movimento. Senza Conti da
- * scegliere è disabilitato, con il suggerimento di aggiungerne uno (o di
- * riattivarne uno, se sono tutti archiviati).
+ * Campo «Conto» con autocompletamento, dopo la Categoria: prima «Nessun conto»
+ * (il default, senza memoria dell'ultimo usato), poi in ordine alfabetico i
+ * Conti attivi e, in modifica, quello archiviato già `assegnato` al Movimento.
+ * Senza Conti da scegliere è disabilitato, con il suggerimento di aggiungerne
+ * uno (o di riattivarne uno, se sono tutti archiviati).
  */
 export function CampoConto({
   id,
@@ -213,14 +218,14 @@ export function CampoConto({
   size,
 }: {
   id: string;
-  /** Senza (riga in modifica) il select porta `aria-label="Conto"`. */
+  /** Senza (riga in modifica) il campo porta `aria-label="Conto"`. */
   etichetta?: ReactNode;
   conti: Conto[];
   assegnato?: number | null;
   valore: number | null;
   errore?: string;
   onCambia: (contoId: number | null) => void;
-  rif: Ref<HTMLSelectElement>;
+  rif: Ref<HTMLInputElement>;
   onBlur?: () => void;
   disabled?: boolean;
   size?: "sm" | "default";
@@ -238,25 +243,22 @@ export function CampoConto({
   );
   return (
     <Campo id={id} etichetta={etichetta} errore={errore} aiuto={aiuto}>
-      <NativeSelect
-        ref={rif}
+      <SceltaConSuggerimenti
+        rif={rif}
         id={id}
         aria-label={etichetta ? undefined : "Conto"}
         size={size}
-        className="w-full"
+        suggerimenti={[
+          { value: null, label: "Nessun conto" },
+          ...scelte.map((c) => ({ value: c.id, label: c.archiviato ? `${c.nome} (archiviato)` : c.nome })),
+        ]}
+        vuoto="Nessun conto trovato"
         disabled={disabled || nessunaScelta}
-        value={valore ?? ""}
-        onChange={(e) => onCambia(e.target.value ? Number(e.target.value) : null)}
+        valore={valore}
+        onCambia={onCambia}
         onBlur={onBlur}
         {...attributiErrore(id, errore, nessunaScelta)}
-      >
-        <NativeSelectOption value="">Nessun conto</NativeSelectOption>
-        {scelte.map((c) => (
-          <NativeSelectOption key={c.id} value={c.id}>
-            {c.archiviato ? `${c.nome} (archiviato)` : c.nome}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      />
     </Campo>
   );
 }
