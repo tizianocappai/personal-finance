@@ -22,4 +22,4 @@ Regole di giudizio che il revisore applica al diff. Le regole meccaniche stanno 
 
 ## Riferimenti
 
-Struttura e punti di estensione: `docs/architettura.md`. Stack: `docs/adr/0002-stack-tauri-react-rusqlite.md`.
+Struttura e punti di estensione: `docs/architettura.md` e i file per area in `docs/architettura/`. Stack: `docs/adr/0002-stack-tauri-react-rusqlite.md`.
