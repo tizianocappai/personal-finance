@@ -18,7 +18,7 @@ const ETICHETTA_TIPO: Record<Tipo, string> = { uscita: "Uscita", entrata: "Entra
  * Card «Nuovo movimento» in cima al Registro, su una riga. Invio in qualsiasi
  * campo aggiunge; dopo l'aggiunta data, Tipo e Categoria restano, importo e
  * descrizione si svuotano, il Conto torna a «Nessun conto» (nessuna memoria
- * dell'ultimo usato) e il focus torna sull'importo. Il Tipo scelto colora
+ * dell'ultimo usato) e il focus torna sulla data. Il Tipo scelto colora
  * l'interruttore e dà il segno davanti all'importo; la riga aggiunta viene
  * evidenziata nella tabella.
  */
@@ -44,7 +44,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
         form.avvisaSalvato("Aggiunto", movimento);
         form.setBozza((b) => ({ ...b, contoId: null, importo: "", descrizione: "" }));
         form.setErrori({});
-        form.campi.current.importo?.focus();
+        form.campi.current.data?.focus();
       },
       onError: form.mostraErroreSalvataggio,
     });
