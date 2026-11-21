@@ -1,5 +1,5 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
-import { useState, type KeyboardEvent, type Ref } from "react";
+import { useRef, useState, type KeyboardEvent, type Ref } from "react";
 
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,8 @@ function chiave(valore: number | null): Chiave {
  * nessuno corrisponde, e non invia mai il form; un secondo Invio, a popup
  * chiuso, arriva al form. Esc a
  * popup aperto lo chiude e basta; a popup chiuso arriva al form (annulla la
- * modifica) senza svuotare la scelta.
+ * modifica) senza svuotare la scelta. Con `sceglieAllUscita` (cella in
+ * modifica) uscire dal campo dopo aver scritto sceglie il suggerimento evidenziato.
  */
 export function SceltaConSuggerimenti({
   id,
@@ -36,6 +37,7 @@ export function SceltaConSuggerimenti({
   disabled = false,
   size = "default",
   onBlur,
+  sceglieAllUscita = false,
   ...aria
 }: {
   id: string;
@@ -48,7 +50,9 @@ export function SceltaConSuggerimenti({
   placeholder?: string;
   disabled?: boolean;
   size?: "sm" | "default";
+  /** Uscendo dal campo con un suggerimento evidenziato: `onCambia` con quello, al posto di `onBlur`. */
   onBlur?: () => void;
+  sceglieAllUscita?: boolean;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
@@ -60,6 +64,18 @@ export function SceltaConSuggerimenti({
   const etichette = new Map(suggerimenti.map((s) => [chiave(s.value), s.label]));
   const filtro = ComboboxPrimitive.useFilter({ value: chiave(valore) });
   const etichetta = (scelta: Chiave) => etichette.get(scelta) ?? "";
+  // Ref, non stato: servono solo all'uscita dal campo, non al render.
+  const evidenziato = useRef<Chiave | undefined>(undefined);
+  // Testo scritto e non ancora confermato da una scelta. Non basta `aperto`:
+  // Tab e il clic fuori chiudono il popup prima che arrivi il blur.
+  const scritto = useRef(false);
+
+  function uscita() {
+    const scelta = evidenziato.current;
+    if (sceglieAllUscita && scritto.current && scelta !== undefined && scelta !== chiave(valore)) {
+      onCambia(scelta === NESSUNO ? null : scelta);
+    } else onBlur?.();
+  }
 
   function tastiPopup(evento: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler: () => void }) {
     if (evento.key === "Enter" && aperto) {
@@ -79,7 +95,13 @@ export function SceltaConSuggerimenti({
     <Combobox<Chiave>
       items={chiavi}
       value={chiave(valore)}
-      onValueChange={(scelta) => onCambia(scelta === null || scelta === NESSUNO ? null : scelta)}
+      onValueChange={(scelta) => {
+        scritto.current = false;
+        onCambia(scelta === null || scelta === NESSUNO ? null : scelta);
+      }}
+      onInputValueChange={(testo, dettagli) => {
+        if (dettagli.reason === "input-change") scritto.current = testo.trim() !== "";
+      }}
       itemToStringLabel={etichetta}
       // «Nessun conto» solo se si scrive il suo inizio: altrimenti «cont…»
       // evidenzierebbe lui, primo in lista, al posto di «Contanti».
@@ -88,6 +110,9 @@ export function SceltaConSuggerimenti({
       }
       open={aperto}
       onOpenChange={setAperto}
+      onItemHighlighted={(scelta) => {
+        evidenziato.current = scelta;
+      }}
       autoHighlight
       disabled={disabled}
     >
@@ -97,7 +122,7 @@ export function SceltaConSuggerimenti({
         placeholder={placeholder}
         autoComplete="off"
         onKeyDown={tastiPopup}
-        onBlur={onBlur}
+        onBlur={uscita}
         className={cn("w-full", size === "sm" && "h-7")}
         {...aria}
       />

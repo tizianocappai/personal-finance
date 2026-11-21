@@ -40,7 +40,7 @@ function cambiato(campo: CampoMovimento, bozza: BozzaMovimento, movimento: Movim
 /**
  * Un solo campo di una riga del Registro in modifica, aperto col doppio clic
  * sulla cella. Invio o uscire dal campo salva (Categoria e Conto salvano appena
- * si sceglie un suggerimento), Esc annulla; senza cambiamenti si chiude e basta. Il testo resta
+ * si sceglie un suggerimento, anche uscendo con uno evidenziato), Esc annulla; senza cambiamenti si chiude e basta. Il testo resta
  * allineato a quello della cella. Il Tipo qui non si cambia: cambiarlo azzera
  * la Categoria (ADR 0001), serve «Modifica».
  */
@@ -146,6 +146,7 @@ export function CellaInModifica({
           rif={rif("categoria")}
           aria-label="Categoria"
           size="sm"
+          sceglieAllUscita
           suggerimenti={suggerimentiCategorie(scelte)}
           vuoto="Nessuna categoria trovata"
           valore={bozza.categoriaId}
@@ -172,6 +173,7 @@ export function CellaInModifica({
               salva({ ...bozza, contoId });
             }}
             onBlur={() => salva()}
+            sceglieAllUscita
             disabled={modifica.isPending}
             size="sm"
             rif={rif("conto")}
