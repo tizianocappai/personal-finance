@@ -153,13 +153,21 @@ export function useAnniDisponibili(annoMostrato: number) {
   });
 }
 
+/** Anno e mese (1–12) della data locale: decidono mesi chiusi e periodi futuri, e stanno nella query key. */
+function meseCorrenteLocale() {
+  const oggi = new Date();
+  return { annoCorrente: oggi.getFullYear(), meseCorrente: oggi.getMonth() + 1 };
+}
+
 // Riepilogo annuale: sotto `chiavi.movimenti`, così ogni scrittura su un
 // Movimento lo aggiorna. Nomi e stato archiviata delle Categorie arrivano da
-// `useCategorie()` (il riepilogo porta solo `categoriaId`).
+// `useCategorie()` (il riepilogo porta solo `categoriaId`). Il mese corrente
+// della data locale decide i mesi chiusi delle Statistiche mensili.
 export function useRiepilogoAnnuale(anno: number) {
+  const { annoCorrente, meseCorrente } = meseCorrenteLocale();
   return useQuery({
-    queryKey: [...chiavi.movimenti, "riepilogo", anno] as const,
-    queryFn: () => api.riepilogoAnnuale(anno),
+    queryKey: [...chiavi.movimenti, "riepilogo", anno, annoCorrente, meseCorrente] as const,
+    queryFn: () => api.riepilogoAnnuale(anno, annoCorrente, meseCorrente),
     placeholderData: keepPreviousData,
   });
 }
@@ -288,9 +296,7 @@ export function useAnnullaEliminazioneCategoriaPatrimoniale() {
  * Il mese corrente della data locale separa i periodi futuri (senza netto né «parziale»).
  */
 export function usePatrimonioAnnuale(anno: number, vista: Vista) {
-  const oggi = new Date();
-  const annoCorrente = oggi.getFullYear();
-  const meseCorrente = oggi.getMonth() + 1;
+  const { annoCorrente, meseCorrente } = meseCorrenteLocale();
   return useQuery({
     queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente, vista),
     queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente, vista),

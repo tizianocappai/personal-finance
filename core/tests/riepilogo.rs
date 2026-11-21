@@ -1,6 +1,6 @@
 use pf_core::{
-    Categoria, Conto, FiltroCategorie, Finanze, NuovoMovimento, RiepilogoAnnuale, Tipo,
-    VoceCategoria, VoceConto,
+    Categoria, Conto, Estremo, FiltroCategorie, Finanze, NuovoMovimento, RiepilogoAnnuale,
+    Statistica, Tipo, VoceCategoria, VoceConto,
 };
 
 fn finanze() -> Finanze {
@@ -42,8 +42,21 @@ fn registra_su(
         .expect("creazione");
 }
 
+/// Il Riepilogo di `anno` letto a gennaio dell'anno dopo: tutti i mesi chiusi.
 fn riepilogo(finanze: &Finanze, anno: i32) -> RiepilogoAnnuale {
-    finanze.riepilogo_annuale(anno).expect("riepilogo")
+    riepilogo_al(finanze, anno, anno + 1, 1)
+}
+
+/// Il Riepilogo di `anno` letto nel mese corrente indicato.
+fn riepilogo_al(
+    finanze: &Finanze,
+    anno: i32,
+    anno_corrente: i32,
+    mese_corrente: u32,
+) -> RiepilogoAnnuale {
+    finanze
+        .riepilogo_annuale(anno, anno_corrente, mese_corrente)
+        .expect("riepilogo")
 }
 
 /// `(nome Categoria, centesimi, quota %)` di una ripartizione, nell'ordine dato.
@@ -467,4 +480,185 @@ fn i_conti_archiviati_compaiono_se_hanno_movimenti_nell_anno() {
         [("Carta".into(), 0, 1_000, -1_000)],
         "Vecchia carta, archiviata senza Movimenti, esclusa"
     );
+}
+
+// Statistiche mensili
+
+fn estremo(importo: i64, mese: u32) -> Estremo {
+    Estremo { importo, mese }
+}
+
+#[test]
+fn in_un_anno_passato_le_statistiche_mensili_considerano_tutti_e_12_i_mesi() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2025-01-27", "Stipendio", "1.000");
+    registra(&mut finanze, "2025-03-27", "Stipendio", "3.000");
+
+    let statistiche = riepilogo_al(&finanze, 2025, 2026, 5)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.mesi_chiusi, 12);
+    assert_eq!(
+        statistiche.entrate,
+        Statistica {
+            media: 33_333,
+            mediana: 0,
+            massimo: estremo(300_000, 3),
+            minimo: estremo(0, 2),
+        },
+        "a parità di minimo, il primo mese (febbraio)"
+    );
+}
+
+#[test]
+fn nell_anno_corrente_le_statistiche_mensili_escludono_il_mese_in_corso_e_i_futuri() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-27", "Stipendio", "1.000");
+    registra(&mut finanze, "2026-02-27", "Stipendio", "2.000");
+    registra(&mut finanze, "2026-03-27", "Stipendio", "3.000");
+    // Aprile è il mese in corso, dicembre è futuro: non contano.
+    registra(&mut finanze, "2026-04-02", "Stipendio", "10");
+    registra(&mut finanze, "2026-12-01", "Stipendio", "50.000");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 4)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.mesi_chiusi, 3);
+    assert_eq!(
+        statistiche.entrate,
+        Statistica {
+            media: 200_000,
+            mediana: 200_000,
+            massimo: estremo(300_000, 3),
+            minimo: estremo(100_000, 1),
+        }
+    );
+}
+
+#[test]
+fn senza_mesi_chiusi_non_ci_sono_statistiche_mensili() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Stipendio", "1.000");
+
+    assert_eq!(
+        riepilogo_al(&finanze, 2026, 2026, 1).statistiche,
+        None,
+        "gennaio dell'anno in corso"
+    );
+    assert_eq!(
+        riepilogo_al(&finanze, 2027, 2026, 6).statistiche,
+        None,
+        "anno futuro"
+    );
+}
+
+#[test]
+fn un_mese_chiuso_senza_movimenti_conta_come_zero() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Spesa", "300");
+    registra(&mut finanze, "2026-03-10", "Spesa", "600");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 4)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.uscite.media, 30_000);
+    assert_eq!(statistiche.uscite.mediana, 30_000);
+    assert_eq!(statistiche.uscite.minimo, estremo(0, 2));
+}
+
+#[test]
+fn con_un_numero_pari_di_mesi_la_mediana_e_la_media_dei_due_centrali() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Spesa", "100");
+    registra(&mut finanze, "2026-02-10", "Spesa", "400");
+    registra(&mut finanze, "2026-03-10", "Spesa", "200");
+    registra(&mut finanze, "2026-04-10", "Spesa", "1.000");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 5)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.uscite.mediana, 30_000, "(200 + 400) / 2");
+}
+
+#[test]
+fn media_e_mediana_arrotondano_la_meta_del_centesimo_lontano_da_zero() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Spesa", "0,01");
+    registra(&mut finanze, "2026-02-10", "Spesa", "0,02");
+    registra(&mut finanze, "2026-02-10", "Stipendio", "0,04");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 3)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.uscite.media, 2, "1,5 centesimi");
+    assert_eq!(statistiche.uscite.mediana, 2, "1,5 centesimi");
+    // Saldi: gennaio −1, febbraio +2 → media +0,5 → +1.
+    assert_eq!(statistiche.saldo.media, 1);
+}
+
+#[test]
+fn la_media_negativa_a_meta_centesimo_si_arrotonda_lontano_da_zero() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Spesa", "0,03");
+    registra(&mut finanze, "2026-02-10", "Stipendio", "0,02");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 3)
+        .statistiche
+        .expect("statistiche presenti");
+
+    // Saldi: −3 e +2 → media −0,5 → −1.
+    assert_eq!(statistiche.saldo.media, -1);
+    assert_eq!(statistiche.saldo.mediana, -1);
+}
+
+#[test]
+fn a_parita_di_massimo_vale_il_primo_mese() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-02-10", "Stipendio", "500");
+    registra(&mut finanze, "2026-05-10", "Stipendio", "500");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 7)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.entrate.massimo, estremo(50_000, 2));
+    assert_eq!(statistiche.entrate.minimo, estremo(0, 1));
+}
+
+#[test]
+fn il_saldo_minimo_puo_essere_negativo() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-01-10", "Stipendio", "2.000");
+    registra(&mut finanze, "2026-02-10", "Casa", "900");
+    registra(&mut finanze, "2026-02-20", "Stipendio", "100");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 3)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.saldo.massimo, estremo(200_000, 1));
+    assert_eq!(statistiche.saldo.minimo, estremo(-80_000, 2));
+}
+
+#[test]
+fn le_statistiche_mensili_contano_categorie_e_conti_archiviati() {
+    let mut finanze = finanze();
+    let carta = conto(&mut finanze, "Carta");
+    registra_su(&mut finanze, "2026-01-10", "Svago", Some(&carta), "200");
+    let svago = categoria(&finanze, "Svago");
+    finanze
+        .archivia_categoria(svago.id)
+        .expect("archivia Svago");
+    finanze.archivia_conto(carta.id).expect("archivia Carta");
+
+    let statistiche = riepilogo_al(&finanze, 2026, 2026, 2)
+        .statistiche
+        .expect("statistiche presenti");
+
+    assert_eq!(statistiche.uscite.massimo, estremo(20_000, 1));
 }

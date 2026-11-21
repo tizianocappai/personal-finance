@@ -10,6 +10,7 @@ mod categoria_patrimoniale;
 mod conto;
 mod errore;
 mod importo;
+mod mese_corrente;
 mod movimento;
 mod patrimonio;
 mod riepilogo;
@@ -29,9 +30,12 @@ pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
     CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
-    SintesiPatrimonio, Vista, VoceMancante, VocePatrimonioAnnuale,
+    SintesiPatrimonio, Variazione, Vista, VoceMancante, VocePatrimonioAnnuale,
 };
-pub use riepilogo::{MeseRiepilogo, RiepilogoAnnuale, TotaleRiepilogo, VoceCategoria, VoceConto};
+pub use riepilogo::{
+    Estremo, MeseRiepilogo, RiepilogoAnnuale, Statistica, StatisticheMensili, TotaleRiepilogo,
+    VoceCategoria, VoceConto,
+};
 pub use voce_patrimoniale::VocePatrimoniale;
 
 /// Facciata del dominio. Si apre su un file o in memoria.
@@ -383,7 +387,7 @@ impl Finanze {
         mese_corrente: u32,
         vista: Vista,
     ) -> Result<PatrimonioAnnuale, Errore> {
-        let corrente = patrimonio::MeseCorrente {
+        let corrente = mese_corrente::MeseCorrente {
             anno: anno_corrente,
             mese: mese_corrente,
         };
@@ -460,8 +464,21 @@ impl Finanze {
     /// Riepilogo annuale dell'anno: per ognuno dei 12 mesi Entrate, Uscite,
     /// saldo, progressivo, conteggio e ripartizione per Categoria; lo stesso
     /// per l'anno intero. Gli anni disponibili sono [`Finanze::anni_disponibili`].
-    pub fn riepilogo_annuale(&self, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
-        riepilogo::annuale(self.conn()?, anno)
+    ///
+    /// Le `statistiche` (Statistiche mensili) si calcolano sui soli mesi
+    /// chiusi rispetto ad `anno_corrente` e `mese_corrente` (la data locale):
+    /// il mese in corso e i futuri non lo sono. Assenti senza mesi chiusi.
+    pub fn riepilogo_annuale(
+        &self,
+        anno: i32,
+        anno_corrente: i32,
+        mese_corrente: u32,
+    ) -> Result<RiepilogoAnnuale, Errore> {
+        let corrente = mese_corrente::MeseCorrente {
+            anno: anno_corrente,
+            mese: mese_corrente,
+        };
+        riepilogo::annuale(self.conn()?, anno, corrente)
     }
 
     /// Esporta un Backup: scrive in `destinazione` una copia consistente di

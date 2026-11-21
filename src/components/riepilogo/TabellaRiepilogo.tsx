@@ -5,6 +5,7 @@ import type { MeseRiepilogo } from "@/bindings/MeseRiepilogo";
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
 import { ImportoCliccabile, Trattino } from "@/components/riepilogo/ImportoCliccabile";
 import { RigheCategorie } from "@/components/riepilogo/RigheCategorie";
+import { RigheStatistiche } from "@/components/riepilogo/RigheStatistiche";
 import { MESI } from "@/lib/filtro";
 import { coloreSaldo, formattaNumeroConSegno } from "@/lib/formato";
 import { type NomiRiepilogo, statoMese } from "@/lib/riepilogo";
@@ -16,8 +17,9 @@ export const CHIAVE_ANNO = "anno";
 
 /**
  * Estratto dell'anno: una riga per mese (Mese · Entrate · Uscite · Saldo ·
- * Progressivo) e la riga «Totale <anno> per categoria». I mesi con Movimenti e
- * il totale si espandono nella ripartizione per Categoria.
+ * Progressivo), la riga «Totale <anno> per categoria» e le Statistiche
+ * mensili. I mesi con Movimenti e il totale si espandono nella ripartizione per
+ * Categoria.
  */
 export function TabellaRiepilogo({
   id,
@@ -100,6 +102,7 @@ export function TabellaRiepilogo({
               nomi={nomi}
             />
           )}
+          <RigheStatistiche statistiche={riepilogo.statistiche} />
         </tfoot>
       </table>
     </div>

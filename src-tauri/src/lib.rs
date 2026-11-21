@@ -451,8 +451,15 @@ fn riassegna_movimenti(stato: State<'_, Stato>, da: i64, a: i64) -> Result<u32, 
 }
 
 #[tauri::command]
-fn riepilogo_annuale(stato: State<'_, Stato>, anno: i32) -> Result<RiepilogoAnnuale, Errore> {
-    stato.finanze().riepilogo_annuale(anno)
+fn riepilogo_annuale(
+    stato: State<'_, Stato>,
+    anno: i32,
+    anno_corrente: i32,
+    mese_corrente: u32,
+) -> Result<RiepilogoAnnuale, Errore> {
+    stato
+        .finanze()
+        .riepilogo_annuale(anno, anno_corrente, mese_corrente)
 }
 
 #[tauri::command]

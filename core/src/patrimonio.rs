@@ -10,6 +10,7 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::mese_corrente::MeseCorrente;
 use crate::{Errore, Importo, Lato, valore};
 
 /// Il Patrimonio di un anno: i periodi (colonne) e, per lato, le Categorie
@@ -83,6 +84,25 @@ pub struct PeriodoPatrimonio {
     /// aperta vuota nel periodo con un Valore nel periodo precedente. Mai nei
     /// periodi futuri.
     pub copia_disponibile: bool,
+    /// La Variazione del netto rispetto al periodo precedente della vista
+    /// (per il primo, dicembre dell'anno prima); `None` se questo periodo o
+    /// il precedente non ha un netto.
+    pub variazione: Option<Variazione>,
+}
+
+/// Di quanto cambia il Patrimonio netto da un periodo al precedente.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Variazione {
+    /// Netto del periodo − netto del precedente, in centesimi con segno.
+    pub delta: i64,
+    /// Il delta in millesimi del netto precedente in valore assoluto
+    /// (25 = +2,5 %), arrotondato al più vicino; `None` se il netto
+    /// precedente è zero.
+    pub per_mille: Option<i64>,
+    /// Il periodo o il precedente è parziale.
+    pub parziale: bool,
 }
 
 /// Una Voce che esiste nel periodo ma non ne ha il Valore.
@@ -185,19 +205,6 @@ impl Vista {
     }
 }
 
-/// Il mese della data locale: i periodi successivi sono futuri.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct MeseCorrente {
-    pub anno: i32,
-    pub mese: u32,
-}
-
-impl MeseCorrente {
-    fn precede(self, anno: i32, mese: u32) -> bool {
-        (self.anno, self.mese) < (anno, mese)
-    }
-}
-
 pub(crate) fn annuale(
     conn: &Connection,
     anno: i32,
@@ -213,6 +220,7 @@ pub(crate) fn annuale(
             parziale: false,
             voci_mancanti: Vec::new(),
             copia_disponibile: false,
+            variazione: None,
         })
         .collect();
     let mut lati = righe(conn, anno, periodi.len())?;
@@ -222,6 +230,7 @@ pub(crate) fn annuale(
     netti(conn, anno, &mut periodi)?;
     senza_futuri(anno, corrente, &mut periodi);
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
+    variazioni(conn, anno, corrente, &mut periodi)?;
     copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
     let sintesi = sintesi(conn, anno, corrente, &periodi, &lati)?;
     Ok(PatrimonioAnnuale {
@@ -440,6 +449,62 @@ fn parziali(
     Ok(())
 }
 
+/// La Variazione di ogni periodo con un netto rispetto al precedente della
+/// vista. Il precedente del primo periodo è dicembre dell'anno prima, con il
+/// netto e la parzialità letti come in un periodo dell'anno.
+fn variazioni(
+    conn: &Connection,
+    anno: i32,
+    corrente: MeseCorrente,
+    periodi: &mut [PeriodoPatrimonio],
+) -> Result<(), Errore> {
+    let mut precedente = match anno.checked_sub(1) {
+        Some(anno_prima) if !corrente.precede(anno_prima, 12) => {
+            match netto_del_mese(conn, anno_prima, 12)? {
+                Some(netto) => Some((netto, parziale_del_mese(conn, anno_prima, 12)?)),
+                None => None,
+            }
+        }
+        _ => None,
+    };
+    for periodo in periodi {
+        let attuale = periodo.netto.map(|netto| (netto, periodo.parziale));
+        periodo.variazione =
+            attuale
+                .zip(precedente)
+                .map(|((netto, parziale), (netto_prima, parziale_prima))| {
+                    let (delta, per_mille) = delta_e_per_mille(netto, netto_prima);
+                    Variazione {
+                        delta,
+                        per_mille,
+                        parziale: parziale || parziale_prima,
+                    }
+                });
+        precedente = attuale;
+    }
+    Ok(())
+}
+
+/// Manca il Valore di `mese` di almeno una Voce che in quel mese esiste,
+/// con la stessa regola di esistenza di [`parziali`].
+fn parziale_del_mese(conn: &Connection, anno: i32, mese: u32) -> Result<bool, Errore> {
+    let mese_assoluto = i64::from(anno) * 12 + i64::from(mese) - 1;
+    let parziale = conn.query_row(
+        "SELECT EXISTS (
+             SELECT 1
+             FROM (SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio,
+                          MAX(anno * 12 + mese - 1) AS fine
+                   FROM valore GROUP BY voce_id) e
+             JOIN voce_patrimoniale v ON v.id = e.voce_id
+             WHERE e.inizio <= ?3 AND (NOT v.chiusa OR ?3 <= e.fine)
+               AND NOT EXISTS (SELECT 1 FROM valore x
+                               WHERE x.voce_id = e.voce_id AND x.anno = ?1 AND x.mese = ?2))",
+        params![anno, mese, mese_assoluto],
+        |riga| riga.get(0),
+    )?;
+    Ok(parziale)
+}
+
 /// Per ogni periodo, se la copia dal periodo precedente della vista
 /// riempirebbe almeno una cella: stessa regola di
 /// [`valore::copia_dal_precedente`]. Mai nei periodi futuri: non hanno
@@ -501,7 +566,7 @@ fn sintesi(
         }
         _ => None,
     };
-    let variazione = netto_precedente.map(|precedente| netto - precedente);
+    let confronto = netto_precedente.map(|precedente| delta_e_per_mille(netto, precedente));
     Ok(Some(SintesiPatrimonio {
         periodo: u32::try_from(indice).expect("al più 12 periodi"),
         attivita: totale(Lato::Attivita),
@@ -509,10 +574,8 @@ fn sintesi(
         netto,
         parziale: periodo.parziale,
         netto_precedente,
-        variazione,
-        variazione_per_mille: netto_precedente
-            .zip(variazione)
-            .and_then(|(precedente, variazione)| per_mille(variazione, precedente.abs())),
+        variazione: confronto.map(|(delta, _)| delta),
+        variazione_per_mille: confronto.and_then(|(_, per_mille)| per_mille),
         serie: periodi.iter().map(|p| p.netto).collect(),
     }))
 }
@@ -529,6 +592,13 @@ fn netto_del_mese(conn: &Connection, anno: i32, mese: u32) -> Result<Option<i64>
         |riga| riga.get(0),
     )?;
     Ok(netto)
+}
+
+/// `netto − precedente` in centesimi e, in millesimi del precedente in valore
+/// assoluto, la stessa differenza (`None` se il precedente è zero).
+fn delta_e_per_mille(netto: i64, precedente: i64) -> (i64, Option<i64>) {
+    let delta = netto - precedente;
+    (delta, per_mille(delta, precedente.abs()))
 }
 
 /// `parte / base` in millesimi, arrotondato al più vicino (metà lontano da

@@ -7,6 +7,7 @@ import type { Importo } from "@/bindings/Importo";
 import type { LatoPatrimonio } from "@/bindings/LatoPatrimonio";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import type { Variazione } from "@/bindings/Variazione";
 import type { Vista } from "@/bindings/Vista";
 import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
@@ -15,7 +16,7 @@ import { CopiaDalPeriodoPrecedente } from "@/components/patrimonio/CopiaDalPerio
 import { FormAggiungiVoce } from "@/components/patrimonio/FormAggiungiVoce";
 import { IntestazioneVoce } from "@/components/patrimonio/IntestazioneVoce";
 import { Button } from "@/components/ui/button";
-import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
+import { coloreSaldo, formattaNumero, formattaNumeroConSegno, formattaPerMilleConSegno } from "@/lib/formato";
 import { ContestoGriglia, useStatoGriglia } from "@/lib/griglia";
 import { NOMI_LATO, nomeMese, nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
@@ -101,10 +102,56 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
               </td>
             ))}
           </tr>
+          <RigheVariazione periodi={patrimonio.periodi} />
         </tfoot>
       </table>
     </div>
   );
+}
+
+/**
+ * Le due righe della Variazione del netto rispetto al periodo precedente della
+ * Vista (per il primo, dicembre dell'anno prima): in euro e in percentuale,
+ * col colore del segno. L'avviso «parziale» sta sotto l'importo in euro.
+ */
+function RigheVariazione({ periodi }: { periodi: PeriodoPatrimonio[] }) {
+  const righe = [
+    { etichetta: "Variazione €", testo: (v: Variazione) => formattaNumeroConSegno(v.delta), avviso: true },
+    {
+      etichetta: "Variazione %",
+      testo: (v: Variazione) => (v.perMille === null ? null : formattaPerMilleConSegno(v.perMille)),
+      avviso: false,
+    },
+  ];
+  return righe.map(({ etichetta, testo, avviso }) => (
+    <tr key={etichetta} className="text-muted-foreground">
+      <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-1.5 text-left font-normal">
+        {etichetta}
+      </th>
+      {periodi.map((periodo) => {
+        const variazione = periodo.variazione;
+        const valore = variazione && testo(variazione);
+        return (
+          <td
+            key={periodo.mese}
+            className={cn("px-3 py-1.5 text-right align-top", variazione && valore && coloreSaldo(variazione.delta))}
+          >
+            {valore ?? <Vuoto testo="nessuna variazione" />}
+            {avviso && variazione?.parziale && (
+              <div className="mt-0.5">
+                <AvvisoParziale
+                  oggetto="Variazione"
+                  nomePeriodo={nomePeriodo(periodo)}
+                  voci={periodo.vociMancanti}
+                  nota="Il netto di questo periodo o di quello precedente è parziale: la variazione può cambiare quando completi i valori."
+                />
+              </div>
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  ));
 }
 
 /** Cella senza importo: trattino tenue a schermo, `testo` per lo screen reader. */

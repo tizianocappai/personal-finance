@@ -137,7 +137,9 @@ export const api = {
   riassegnaMovimenti: ({ da, a }: { da: Categoria["id"]; a: Categoria["id"] }) =>
     comando<number>("riassegna_movimenti", { da, a }),
   // Riepilogo annuale
-  riepilogoAnnuale: (anno: number) => comando<RiepilogoAnnuale>("riepilogo_annuale", { anno }),
+  /** Il Riepilogo dell'anno; le Statistiche mensili contano solo i mesi prima di `annoCorrente`/`meseCorrente`. */
+  riepilogoAnnuale: (anno: number, annoCorrente: number, meseCorrente: number) =>
+    comando<RiepilogoAnnuale>("riepilogo_annuale", { anno, annoCorrente, meseCorrente }),
   // Backup
   /** Scrive un Backup di tutti i dati nel file `destinazione` (sostituendolo se esiste). */
   esportaBackup: (destinazione: string) => comando<void>("esporta_backup", { destinazione }),

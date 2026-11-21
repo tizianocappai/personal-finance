@@ -48,6 +48,12 @@ La pagina in cui si inseriscono e si consultano i singoli **Movimenti**.
 
 La pagina che, per un anno scelto, mostra mese per mese i totali di **Entrate** e **Uscite**, suddivisi per **Categoria**, e i totali dell'anno suddivisi per **Conto** (con i Movimenti senza Conto a parte).
 
+## Statistiche mensili
+
+Media, mediana, massimo e minimo dei totali mensili di **Entrate**, **Uscite** e saldo nel **Riepilogo annuale**, calcolati sui soli **mesi chiusi** dell'anno. Un mese chiuso senza Movimenti conta come zero. Massimo e minimo indicano anche il mese in cui cadono (a parità, il primo).
+Un **mese chiuso** è un mese già terminato: il mese in corso e i mesi futuri non lo sono. Un anno passato ha 12 mesi chiusi.
+_Da evitare_: KPI, analisi.
+
 ## Patrimonio
 
 La pagina (titolo «Patrimonio personale») in cui si registra, periodo per periodo, quanto vale ciò che si possiede e quanto si deve. È separata dai **Movimenti**: il Patrimonio fotografa uno stato, i Movimenti registrano denaro che passa.
@@ -83,6 +89,10 @@ _Da evitare_: saldo (fa pensare al **Conto**, che non ha saldo); importo (è del
 
 Per un periodo, la somma dei **Valori** delle **Attività** meno la somma dei Valori delle **Passività**. Il periodo è un mese o un trimestre; il Valore di un trimestre è quello del suo ultimo mese.
 Il Patrimonio netto è **parziale** quando manca il Valore di una Voce che in quel periodo esiste: cioè dal suo primo Valore in poi e, se è una **Voce chiusa**, fino al suo ultimo Valore.
+
+## Variazione
+
+Di quanto cambia il **Patrimonio netto** da un periodo al precedente, in euro (delta) e in percentuale sul valore assoluto del netto precedente. Nella tabella il periodo precedente è quello prima nella **Vista** (per il primo periodo, dicembre dell'anno prima); nella **Sintesi del Patrimonio** è sempre dicembre dell'anno prima. Senza un netto nel periodo precedente non c'è Variazione; con un netto precedente pari a zero c'è il delta ma non la percentuale. Se uno dei due periodi è **parziale**, lo è anche la Variazione.
 
 ## Vista (Mese / Trimestre)
 

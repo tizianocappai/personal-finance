@@ -5,11 +5,24 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 
 /**
- * Indicatore «parziale» sotto il Patrimonio netto di un periodo: è un bottone
- * (raggiungibile con Tab) che apre l'elenco delle Voci a cui manca il Valore.
- * Icona e testo, non solo colore: il netto ha già il suo colore di segno.
+ * Indicatore «parziale» sotto il Patrimonio netto (o la Variazione) di un
+ * periodo: è un bottone (raggiungibile con Tab) che apre l'elenco delle Voci a
+ * cui manca il Valore, preceduto dalla `nota` se c'è. Icona e testo, non solo
+ * colore: l'importo ha già il suo colore di segno.
  */
-export function AvvisoParziale({ nomePeriodo, voci }: { nomePeriodo: string; voci: VoceMancante[] }) {
+export function AvvisoParziale({
+  nomePeriodo,
+  voci,
+  oggetto = "Netto",
+  nota,
+}: {
+  nomePeriodo: string;
+  voci: VoceMancante[];
+  /** Che cosa è parziale. */
+  oggetto?: "Netto" | "Variazione";
+  nota?: string;
+}) {
+  const titolo = `${oggetto} di ${nomePeriodo} parziale`;
   const quante = voci.length === 1 ? "1 voce mancante" : `${voci.length} voci mancanti`;
   return (
     <Popover>
@@ -19,7 +32,7 @@ export function AvvisoParziale({ nomePeriodo, voci }: { nomePeriodo: string; voc
             variant="ghost"
             size="xs"
             className="-mr-2 font-normal text-muted-foreground"
-            aria-label={`Netto di ${nomePeriodo} parziale: ${quante}`}
+            aria-label={voci.length > 0 ? `${titolo}: ${quante}` : titolo}
           />
         }
       >
@@ -28,14 +41,21 @@ export function AvvisoParziale({ nomePeriodo, voci }: { nomePeriodo: string; voc
       </PopoverTrigger>
       <PopoverContent side="top" align="end" className="w-64 text-left font-normal">
         <div className="flex flex-col gap-0.5">
-          <PopoverTitle>Netto di {nomePeriodo} parziale</PopoverTitle>
-          <PopoverDescription>Manca il valore di {voci.length === 1 ? "questa voce" : "queste voci"}:</PopoverDescription>
+          <PopoverTitle>{titolo}</PopoverTitle>
+          {nota && <PopoverDescription>{nota}</PopoverDescription>}
+          {voci.length > 0 && (
+            <PopoverDescription>
+              {nota ? "In questo periodo manca" : "Manca"} il valore di {voci.length === 1 ? "questa voce" : "queste voci"}:
+            </PopoverDescription>
+          )}
         </div>
-        <ul className="flex list-disc flex-col gap-0.5 pl-5">
-          {voci.map((voce) => (
-            <li key={voce.id}>{voce.nome}</li>
-          ))}
-        </ul>
+        {voci.length > 0 && (
+          <ul className="flex list-disc flex-col gap-0.5 pl-5">
+            {voci.map((voce) => (
+              <li key={voce.id}>{voce.nome}</li>
+            ))}
+          </ul>
+        )}
       </PopoverContent>
     </Popover>
   );
