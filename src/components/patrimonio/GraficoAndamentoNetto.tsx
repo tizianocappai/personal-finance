@@ -10,11 +10,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { TooltipContentProps } from "recharts";
+import type { TooltipContentProps, XAxisTickContentProps } from "recharts";
 
 import type { MeseAndamento } from "@/bindings/MeseAndamento";
-import { formattaEuroInteri, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
+import { coloreSaldo, formattaEuroInteri, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
 import { nomeMese } from "@/lib/patrimonio";
+import { cn } from "@/lib/utils";
+
+/** Fino a quanti mesi l'asse orizzontale ha una tacca per mese; oltre, una per anno. */
+const MAX_MESI_CON_TACCA = 24;
 
 /** Un mese sull'asse: `indice` è la posizione nella serie continua di `core`. Importi in centesimi. */
 type Punto = { indice: number; mese: MeseAndamento; netto: number | null };
@@ -60,15 +64,19 @@ export function GraficoAndamentoNetto({ mesi, anno }: { mesi: MeseAndamento[]; a
   const attraversaZero = Math.min(...netti) < 0 && Math.max(...netti) > 0;
   const parziali = mesi.some((m) => m.parziale && m.netto !== null);
 
-  // Un'etichetta per anno, al centro dei suoi mesi nella serie.
   const anni = new Map<number, { primo: number; ultimo: number }>();
   dati.forEach(({ indice, mese }) => {
     const estremi = anni.get(mese.anno);
     anni.set(mese.anno, { primo: estremi?.primo ?? indice, ultimo: indice });
   });
-  const tacche = [...anni.values()].map(({ primo, ultimo }) => (primo + ultimo) / 2);
-  const annoDellaTacca = (indice: number) => String(dati[Math.round(indice)]?.mese.anno ?? "");
-  const mostrato = anni.get(anno);
+  // Serie corta: una tacca per mese, con l'anno sotto il primo mese e sotto gennaio.
+  // Serie lunga: un'etichetta per anno, al centro dei suoi mesi.
+  const perMese = dati.length <= MAX_MESI_CON_TACCA;
+  const tacche = perMese
+    ? dati.map((d) => d.indice)
+    : [...anni.values()].map(({ primo, ultimo }) => (primo + ultimo) / 2);
+  // Con un solo anno la banda coprirebbe tutto il grafico: evidenzia solo se c'è altro da cui distinguerlo.
+  const mostrato = anni.size > 1 ? anni.get(anno) : undefined;
 
   return (
     <figure aria-labelledby={idTitolo} className="flex flex-col gap-3 rounded-xl border px-4 py-3">
@@ -76,14 +84,17 @@ export function GraficoAndamentoNetto({ mesi, anno }: { mesi: MeseAndamento[]; a
         <figcaption id={idTitolo} className="text-sm font-medium">
           Andamento del Patrimonio netto
         </figcaption>
-        {parziali && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <svg aria-hidden="true" className="size-3" viewBox="0 0 12 12">
-              <circle cx="6" cy="6" r="4" strokeWidth="2" className="fill-background stroke-muted-foreground" />
-            </svg>
-            Mese parziale
-          </p>
-        )}
+        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          {parziali && (
+            <p className="flex items-center gap-1.5">
+              <svg aria-hidden="true" className="size-3" viewBox="0 0 12 12">
+                <circle cx="6" cy="6" r="4" strokeWidth="2" className="fill-background stroke-muted-foreground" />
+              </svg>
+              Mese parziale
+            </p>
+          )}
+          <p>Importi in €</p>
+        </div>
       </div>
 
       <div role="img" aria-label={descrizione(mesi)} className="h-48 w-full">
@@ -105,13 +116,25 @@ export function GraficoAndamentoNetto({ mesi, anno }: { mesi: MeseAndamento[]; a
               type="number"
               domain={[-0.5, dati.length - 0.5]}
               ticks={tacche}
-              tickFormatter={annoDellaTacca}
               interval="preserveStartEnd"
+              minTickGap={8}
+              height={perMese ? 40 : 30}
               tickLine={false}
               axisLine={{ stroke: "var(--border)" }}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tick={(props: XAxisTickContentProps) => (
+                <TaccaAsse
+                  key={String(props.payload.value)}
+                  x={Number(props.x)}
+                  y={Number(props.y)}
+                  posizione={Number(props.payload.value)}
+                  dati={dati}
+                  perMese={perMese}
+                />
+              )}
             />
             <YAxis
+              // La linea mostra la variazione: l'asse segue minimo e massimo e include lo zero solo se attraversato.
+              domain={["auto", "auto"]}
               tickLine={false}
               axisLine={false}
               width="auto"
@@ -140,6 +163,42 @@ export function GraficoAndamentoNetto({ mesi, anno }: { mesi: MeseAndamento[]; a
         </ResponsiveContainer>
       </div>
     </figure>
+  );
+}
+
+/**
+ * Etichetta dell'asse orizzontale. Per mese: il mese abbreviato (come nel
+ * Riepilogo), con l'anno sotto il primo mese della serie e sotto gennaio. Per
+ * anno: l'anno, al centro dei suoi mesi.
+ */
+function TaccaAsse({
+  x,
+  y,
+  posizione,
+  dati,
+  perMese,
+}: {
+  x?: number;
+  y?: number;
+  posizione?: number;
+  dati: Punto[];
+  perMese: boolean;
+}) {
+  const punto = posizione === undefined ? undefined : dati[Math.round(posizione)];
+  if (!punto || x === undefined || y === undefined) return <g />;
+  const { anno, mese } = punto.mese;
+  const conAnno = perMese && (punto.indice === 0 || mese === 1);
+  return (
+    <text x={x} y={y} textAnchor="middle" fill="var(--muted-foreground)" fontSize={12}>
+      <tspan x={x} dy="0.9em">
+        {perMese ? nomeMese(mese).slice(0, 3) : anno}
+      </tspan>
+      {conAnno && (
+        <tspan x={x} dy="1.3em">
+          {anno}
+        </tspan>
+      )}
+    </text>
   );
 }
 
@@ -173,12 +232,12 @@ function ContenutoTooltip({ active, payload }: TooltipContentProps) {
         <dt className="text-muted-foreground">Patrimonio netto</dt>
         <dd className="text-right">{mese.netto === null ? "nessun valore" : formattaSaldo(mese.netto)}</dd>
         <dt className="text-muted-foreground">Variazione €</dt>
-        <dd className="text-right">
+        <dd className={cn("text-right", variazione && coloreSaldo(variazione.delta))}>
           {variazione ? formattaSaldo(variazione.delta) : "–"}
           {variazione?.parziale && <span className="ml-1.5 text-muted-foreground">(parziale)</span>}
         </dd>
         <dt className="text-muted-foreground">Variazione %</dt>
-        <dd className="text-right">
+        <dd className={cn("text-right", variazione?.perMille != null && coloreSaldo(variazione.delta))}>
           {variazione?.perMille == null ? "–" : formattaPerMilleConSegno(variazione.perMille)}
         </dd>
       </dl>
