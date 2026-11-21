@@ -214,7 +214,6 @@ export function CampoConto({
   onCambia,
   rif,
   onBlur,
-  sceglieAllUscita,
   disabled = false,
   size,
 }: {
@@ -228,8 +227,6 @@ export function CampoConto({
   onCambia: (contoId: number | null) => void;
   rif: Ref<HTMLInputElement>;
   onBlur?: () => void;
-  /** Cella in modifica: uscire dal campo sceglie il suggerimento evidenziato. */
-  sceglieAllUscita?: boolean;
   disabled?: boolean;
   size?: "sm" | "default";
 }) {
@@ -260,7 +257,6 @@ export function CampoConto({
         valore={valore}
         onCambia={onCambia}
         onBlur={onBlur}
-        sceglieAllUscita={sceglieAllUscita}
         {...attributiErrore(id, errore, nessunaScelta)}
       />
     </Campo>

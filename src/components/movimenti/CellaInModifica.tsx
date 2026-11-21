@@ -146,7 +146,6 @@ export function CellaInModifica({
           rif={rif("categoria")}
           aria-label="Categoria"
           size="sm"
-          sceglieAllUscita
           suggerimenti={suggerimentiCategorie(scelte)}
           vuoto="Nessuna categoria trovata"
           valore={bozza.categoriaId}
@@ -173,7 +172,6 @@ export function CellaInModifica({
               salva({ ...bozza, contoId });
             }}
             onBlur={() => salva()}
-            sceglieAllUscita
             disabled={modifica.isPending}
             size="sm"
             rif={rif("conto")}

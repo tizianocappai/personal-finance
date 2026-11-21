@@ -23,8 +23,8 @@ function chiave(valore: number | null): Chiave {
  * nessuno corrisponde, e non invia mai il form; un secondo Invio, a popup
  * chiuso, arriva al form. Esc a
  * popup aperto lo chiude e basta; a popup chiuso arriva al form (annulla la
- * modifica) senza svuotare la scelta. Con `sceglieAllUscita` (cella in
- * modifica) uscire dal campo dopo aver scritto sceglie il suggerimento evidenziato.
+ * modifica) senza svuotare la scelta. Uscire dal campo (Tab, clic fuori) dopo
+ * aver scritto sceglie il suggerimento evidenziato, come Invio.
  */
 export function SceltaConSuggerimenti({
   id,
@@ -37,7 +37,6 @@ export function SceltaConSuggerimenti({
   disabled = false,
   size = "default",
   onBlur,
-  sceglieAllUscita = false,
   ...aria
 }: {
   id: string;
@@ -52,7 +51,6 @@ export function SceltaConSuggerimenti({
   size?: "sm" | "default";
   /** Uscendo dal campo con un suggerimento evidenziato: `onCambia` con quello, al posto di `onBlur`. */
   onBlur?: () => void;
-  sceglieAllUscita?: boolean;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
@@ -69,12 +67,24 @@ export function SceltaConSuggerimenti({
   // Testo scritto e non ancora confermato da una scelta. Non basta `aperto`:
   // Tab e il clic fuori chiudono il popup prima che arrivi il blur.
   const scritto = useRef(false);
+  // Cambia per rimontare il Combobox: Base UI lascia nel campo il testo
+  // scritto anche quando all'uscita non si sceglie nulla.
+  const [generazione, setGenerazione] = useState(0);
 
   function uscita() {
     const scelta = evidenziato.current;
-    if (sceglieAllUscita && scritto.current && scelta !== undefined && scelta !== chiave(valore)) {
+    const daScegliere = scritto.current;
+    scritto.current = false;
+    if (daScegliere && scelta !== undefined && scelta !== chiave(valore)) {
       onCambia(scelta === NESSUNO ? null : scelta);
-    } else onBlur?.();
+      return;
+    }
+    // Il campo torna a mostrare la scelta attuale, non il testo scritto.
+    if (daScegliere) {
+      setAperto(false);
+      setGenerazione((g) => g + 1);
+    }
+    onBlur?.();
   }
 
   function tastiPopup(evento: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler: () => void }) {
@@ -93,6 +103,7 @@ export function SceltaConSuggerimenti({
 
   return (
     <Combobox<Chiave>
+      key={generazione}
       items={chiavi}
       value={chiave(valore)}
       onValueChange={(scelta) => {
