@@ -4,6 +4,7 @@
 // `src/bindings/` (generati da ts-rs con `pnpm bindings`, mai scritti a mano).
 import { invoke } from "@tauri-apps/api/core";
 
+import type { AndamentoPatrimonio } from "@/bindings/AndamentoPatrimonio";
 import type { Categoria } from "@/bindings/Categoria";
 import type { CategoriaPatrimoniale } from "@/bindings/CategoriaPatrimoniale";
 import type { Conto } from "@/bindings/Conto";
@@ -113,6 +114,9 @@ export const api = {
   /** Il modello della pagina Patrimonio per l'anno nella `vista`; i mesi dopo `annoCorrente`/`meseCorrente` sono futuri. */
   patrimonioAnnuale: (anno: number, annoCorrente: number, meseCorrente: number, vista: Vista) =>
     comando<PatrimonioAnnuale>("patrimonio_annuale", { anno, annoCorrente, meseCorrente, vista }),
+  /** Il netto di ogni mese su tutti gli anni, dal primo con un Valore a `annoCorrente`/`meseCorrente`. */
+  andamentoPatrimonio: (annoCorrente: number, meseCorrente: number) =>
+    comando<AndamentoPatrimonio>("andamento_patrimonio", { annoCorrente, meseCorrente }),
   /** Anni con Valori più `annoCorrente` e `annoMostrato`, dal più recente. */
   anniDisponibiliPatrimonio: (annoCorrente: number, annoMostrato: number) =>
     comando<number[]>("anni_disponibili_patrimonio", { annoCorrente, annoMostrato }),

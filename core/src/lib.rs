@@ -29,8 +29,9 @@ pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
-    CategoriaPatrimonioAnnuale, LatoPatrimonio, PatrimonioAnnuale, PeriodoPatrimonio,
-    SintesiPatrimonio, Variazione, Vista, VoceMancante, VocePatrimonioAnnuale,
+    AndamentoPatrimonio, CategoriaPatrimonioAnnuale, LatoPatrimonio, MeseAndamento,
+    PatrimonioAnnuale, PeriodoPatrimonio, SintesiPatrimonio, Variazione, Vista, VoceMancante,
+    VocePatrimonioAnnuale,
 };
 pub use riepilogo::{
     Estremo, MeseRiepilogo, RiepilogoAnnuale, Statistica, StatisticheMensili, TotaleRiepilogo,
@@ -392,6 +393,23 @@ impl Finanze {
             mese: mese_corrente,
         };
         patrimonio::annuale(self.conn()?, anno, corrente, vista)
+    }
+
+    /// L'Andamento del Patrimonio netto: il netto di ogni mese, dal primo
+    /// mese con un Valore al mese corrente compreso, su tutti gli anni e
+    /// indipendente dalla Vista. Ogni mese porta parzialità e Variazione
+    /// rispetto al mese prima, con le stesse regole di
+    /// [`Finanze::patrimonio_annuale`]; i mesi futuri non compaiono.
+    pub fn andamento_patrimonio(
+        &self,
+        anno_corrente: i32,
+        mese_corrente: u32,
+    ) -> Result<AndamentoPatrimonio, Errore> {
+        let corrente = mese_corrente::MeseCorrente {
+            anno: anno_corrente,
+            mese: mese_corrente,
+        };
+        patrimonio::andamento(self.conn()?, corrente)
     }
 
     /// Gli anni da offrire nella scelta Anno del Patrimonio: quelli con

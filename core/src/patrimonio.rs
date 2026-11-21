@@ -157,6 +157,34 @@ pub struct VocePatrimonioAnnuale {
     pub valori: Vec<Option<Importo>>,
 }
 
+/// L'Andamento del Patrimonio netto: il netto di ogni mese su tutti gli
+/// anni, sempre mensile, indipendente dalla [`Vista`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct AndamentoPatrimonio {
+    /// Mesi consecutivi dal primo con un Valore al mese corrente compreso;
+    /// vuoto se nessun mese non futuro ha un Valore.
+    pub mesi: Vec<MeseAndamento>,
+}
+
+/// Un mese dell'[`AndamentoPatrimonio`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct MeseAndamento {
+    pub anno: i32,
+    /// 1–12.
+    pub mese: u32,
+    /// Patrimonio netto in centesimi con segno; `None` se il mese non ha
+    /// alcun Valore (un mese vuoto non vale zero, ADR 0004).
+    pub netto: Option<i64>,
+    /// Manca il Valore di almeno una Voce che nel mese esiste, con la stessa
+    /// regola della tabella.
+    pub parziale: bool,
+    /// La Variazione rispetto al mese prima; `None` se questo mese o il
+    /// precedente non ha un netto.
+    pub variazione: Option<Variazione>,
+}
+
 /// Come si leggono i Valori nelle colonne: per mese o per trimestre. Il
 /// trimestre è solo una vista sui Valori mensili (ADR 0004): non cambia né
 /// perde alcun Valore.
@@ -240,6 +268,64 @@ pub(crate) fn annuale(
         lati,
         sintesi,
     })
+}
+
+pub(crate) fn andamento(
+    conn: &Connection,
+    corrente: MeseCorrente,
+) -> Result<AndamentoPatrimonio, Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT x.anno * 12 + x.mese - 1 AS mese_assoluto,
+                SUM(CASE c.lato WHEN 'attivita' THEN x.centesimi ELSE -x.centesimi END) AS netto,
+                COUNT(*) AS valori
+         FROM valore x
+         JOIN voce_patrimoniale v ON v.id = x.voce_id
+         JOIN categoria_patrimoniale c ON c.id = v.categoria_id
+         WHERE x.anno * 12 + x.mese - 1 <= ?1
+         GROUP BY x.anno, x.mese",
+    )?;
+    let fine = mese_assoluto(corrente.anno, corrente.mese);
+    // Per mese assoluto: il netto e quante Voci vi hanno un Valore.
+    let netti: HashMap<i64, (i64, i64)> = stmt
+        .query_map(params![fine], |riga| {
+            Ok((
+                riga.get("mese_assoluto")?,
+                (riga.get("netto")?, riga.get("valori")?),
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    let Some(&inizio) = netti.keys().min() else {
+        return Ok(AndamentoPatrimonio { mesi: Vec::new() });
+    };
+    let esistenze = esistenze(conn)?;
+    let mut mesi: Vec<MeseAndamento> = (inizio..=fine)
+        .map(|assoluto| {
+            let (netto, valori) = netti
+                .get(&assoluto)
+                .map_or((None, 0), |&(netto, valori)| (Some(netto), valori));
+            MeseAndamento {
+                anno: i32::try_from(assoluto.div_euclid(12)).expect("anno di un Valore"),
+                mese: u32::try_from(assoluto.rem_euclid(12) + 1).expect("mese 1–12"),
+                netto,
+                parziale: voci_esistenti(&esistenze, assoluto) > valori,
+                variazione: None,
+            }
+        })
+        .collect();
+    // Il primo mese non ha un precedente con netto: è il primo con un Valore.
+    let mut precedente = None;
+    for mese in &mut mesi {
+        let attuale = mese.netto.map(|netto| (netto, mese.parziale));
+        mese.variazione = variazione(attuale, precedente);
+        precedente = attuale;
+    }
+    Ok(AndamentoPatrimonio { mesi })
+}
+
+/// Il mese contato dall'anno zero (gennaio dell'anno 0 = 0): due mesi
+/// consecutivi differiscono di 1 anche a cavallo d'anno.
+fn mese_assoluto(anno: i32, mese: u32) -> i64 {
+    i64::from(anno) * 12 + i64::from(mese) - 1
 }
 
 /// Entrambi i lati con le Categorie e le Voci mostrate nell'anno, tutte le
@@ -413,32 +499,16 @@ fn parziali(
     lati: &[LatoPatrimonio],
     periodi: &mut [PeriodoPatrimonio],
 ) -> Result<(), Errore> {
-    let mut stmt = conn.prepare(
-        "SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio, MAX(anno * 12 + mese - 1) AS fine
-         FROM valore GROUP BY voce_id",
-    )?;
-    let esistenze: HashMap<i64, (i64, i64)> = stmt
-        .query_map([], |riga| {
-            Ok((
-                riga.get("voce_id")?,
-                (riga.get("inizio")?, riga.get("fine")?),
-            ))
-        })?
-        .collect::<Result<_, _>>()?;
-
+    let esistenze = esistenze(conn)?;
     let voci = || lati.iter().flat_map(|l| &l.categorie).flat_map(|c| &c.voci);
     for (indice, periodo) in periodi.iter_mut().enumerate() {
         if corrente.precede(anno, periodo.mese) {
             continue;
         }
-        let mese_assoluto = i64::from(anno) * 12 + i64::from(periodo.mese) - 1;
+        let mese = mese_assoluto(anno, periodo.mese);
         periodo.voci_mancanti = voci()
             .filter(|v| v.valori[indice].is_none())
-            .filter(|v| {
-                esistenze.get(&v.id).is_some_and(|&(inizio, fine)| {
-                    inizio <= mese_assoluto && (!v.chiusa || mese_assoluto <= fine)
-                })
-            })
+            .filter(|v| esistenze.get(&v.id).is_some_and(|e| e.esiste_in(mese)))
             .map(|v| VoceMancante {
                 id: v.id,
                 nome: v.nome.clone(),
@@ -447,6 +517,47 @@ fn parziali(
         periodo.parziale = !periodo.voci_mancanti.is_empty();
     }
     Ok(())
+}
+
+/// Da quale a quale mese (assoluti, compresi) esiste una Voce con Valori.
+struct Esistenza {
+    /// Il mese del primo Valore.
+    inizio: i64,
+    /// Il mese dell'ultimo Valore.
+    fine: i64,
+    chiusa: bool,
+}
+
+impl Esistenza {
+    /// La Voce esiste nel mese: dal suo primo Valore in poi, se chiusa solo
+    /// fino al suo ultimo Valore compreso.
+    fn esiste_in(&self, mese_assoluto: i64) -> bool {
+        self.inizio <= mese_assoluto && (!self.chiusa || mese_assoluto <= self.fine)
+    }
+}
+
+/// L'[`Esistenza`] di ogni Voce con almeno un Valore, per id; una Voce senza
+/// Valori non esiste mai.
+fn esistenze(conn: &Connection) -> Result<HashMap<i64, Esistenza>, Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT x.voce_id, MIN(x.anno * 12 + x.mese - 1) AS inizio,
+                MAX(x.anno * 12 + x.mese - 1) AS fine, v.chiusa
+         FROM valore x JOIN voce_patrimoniale v ON v.id = x.voce_id
+         GROUP BY x.voce_id",
+    )?;
+    let esistenze = stmt
+        .query_map([], |riga| {
+            Ok((
+                riga.get("voce_id")?,
+                Esistenza {
+                    inizio: riga.get("inizio")?,
+                    fine: riga.get("fine")?,
+                    chiusa: riga.get("chiusa")?,
+                },
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(esistenze)
 }
 
 /// La Variazione di ogni periodo con un netto rispetto al precedente della
@@ -469,40 +580,43 @@ fn variazioni(
     };
     for periodo in periodi {
         let attuale = periodo.netto.map(|netto| (netto, periodo.parziale));
-        periodo.variazione =
-            attuale
-                .zip(precedente)
-                .map(|((netto, parziale), (netto_prima, parziale_prima))| {
-                    let (delta, per_mille) = delta_e_per_mille(netto, netto_prima);
-                    Variazione {
-                        delta,
-                        per_mille,
-                        parziale: parziale || parziale_prima,
-                    }
-                });
+        periodo.variazione = variazione(attuale, precedente);
         precedente = attuale;
     }
     Ok(())
 }
 
+/// La Variazione fra due periodi dati come `(netto, parziale)`; `None` se uno
+/// dei due non ha netto.
+fn variazione(attuale: Option<(i64, bool)>, precedente: Option<(i64, bool)>) -> Option<Variazione> {
+    let ((netto, parziale), (netto_prima, parziale_prima)) = attuale.zip(precedente)?;
+    let (delta, per_mille) = delta_e_per_mille(netto, netto_prima);
+    Some(Variazione {
+        delta,
+        per_mille,
+        parziale: parziale || parziale_prima,
+    })
+}
+
 /// Manca il Valore di `mese` di almeno una Voce che in quel mese esiste,
 /// con la stessa regola di esistenza di [`parziali`].
 fn parziale_del_mese(conn: &Connection, anno: i32, mese: u32) -> Result<bool, Errore> {
-    let mese_assoluto = i64::from(anno) * 12 + i64::from(mese) - 1;
-    let parziale = conn.query_row(
-        "SELECT EXISTS (
-             SELECT 1
-             FROM (SELECT voce_id, MIN(anno * 12 + mese - 1) AS inizio,
-                          MAX(anno * 12 + mese - 1) AS fine
-                   FROM valore GROUP BY voce_id) e
-             JOIN voce_patrimoniale v ON v.id = e.voce_id
-             WHERE e.inizio <= ?3 AND (NOT v.chiusa OR ?3 <= e.fine)
-               AND NOT EXISTS (SELECT 1 FROM valore x
-                               WHERE x.voce_id = e.voce_id AND x.anno = ?1 AND x.mese = ?2))",
-        params![anno, mese, mese_assoluto],
+    let valori: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM valore WHERE anno = ?1 AND mese = ?2",
+        params![anno, mese],
         |riga| riga.get(0),
     )?;
-    Ok(parziale)
+    Ok(voci_esistenti(&esistenze(conn)?, mese_assoluto(anno, mese)) > valori)
+}
+
+/// Quante Voci esistono nel mese. Ogni Voce con un Valore nel mese vi
+/// esiste: il mese è parziale se ne esistono più di quante hanno un Valore.
+fn voci_esistenti(esistenze: &HashMap<i64, Esistenza>, mese_assoluto: i64) -> i64 {
+    let esistenti = esistenze
+        .values()
+        .filter(|e| e.esiste_in(mese_assoluto))
+        .count();
+    i64::try_from(esistenti).expect("Voci entro i64")
 }
 
 /// Per ogni periodo, se la copia dal periodo precedente della vista

@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use pf_core::{
-    Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie, FiltroMovimenti, Finanze,
-    Importo, Lato, Movimento, NuovoMovimento, PatrimonioAnnuale, RiepilogoAnnuale, Tipo,
-    TotaliMovimenti, Vista, VocePatrimoniale,
+    AndamentoPatrimonio, Categoria, CategoriaPatrimoniale, Conto, Errore, FiltroCategorie,
+    FiltroMovimenti, Finanze, Importo, Lato, Movimento, NuovoMovimento, PatrimonioAnnuale,
+    RiepilogoAnnuale, Tipo, TotaliMovimenti, Vista, VocePatrimoniale,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -335,6 +335,17 @@ fn patrimonio_annuale(
 }
 
 #[tauri::command]
+fn andamento_patrimonio(
+    stato: State<'_, Stato>,
+    anno_corrente: i32,
+    mese_corrente: u32,
+) -> Result<AndamentoPatrimonio, Errore> {
+    stato
+        .finanze()
+        .andamento_patrimonio(anno_corrente, mese_corrente)
+}
+
+#[tauri::command]
 fn anni_disponibili_patrimonio(
     stato: State<'_, Stato>,
     anno_corrente: i32,
@@ -524,6 +535,7 @@ pub fn run() {
             copia_dal_mese_precedente,
             copia_dal_trimestre_precedente,
             patrimonio_annuale,
+            andamento_patrimonio,
             anni_disponibili_patrimonio,
             crea_movimento,
             modifica_movimento,

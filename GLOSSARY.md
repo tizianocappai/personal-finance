@@ -104,6 +104,12 @@ _Da evitare_: modalità, granularità.
 I tre riquadri sopra la tabella del **Patrimonio** (Attività, Passività, **Patrimonio netto**): riassumono l'ultimo periodo non futuro dell'anno con almeno un Valore, con la variazione del netto rispetto a dicembre dell'anno prima e il suo andamento nei periodi della **Vista**.
 _Da evitare_: recap; riepilogo (è il **Riepilogo annuale** dei Movimenti).
 
+## Andamento del Patrimonio netto
+
+Il **Patrimonio netto** di ogni mese, dal primo mese con un **Valore** al mese corrente, su tutti gli anni. È sempre mensile, indipendente dalla **Vista**; un mese senza Valori non ha netto (non vale zero e non eredita il mese prima), i mesi futuri non ne fanno parte. Ogni mese porta la sua parzialità e la **Variazione** rispetto al mese prima.
+Da non confondere con la sparkline della **Sintesi del Patrimonio**, che copre solo i periodi dell'anno nella Vista.
+_Da evitare_: storico, trend.
+
 ## Backup
 
 Un file che contiene tutti i dati dell'app (**Movimenti**, **Categorie** e **Conti**, compresi quelli archiviati, e il **Patrimonio**: **Voci patrimoniali**, anche chiuse, **Categorie patrimoniali** e **Valori**), usato per portarli su un altro device o per conservarli al sicuro.

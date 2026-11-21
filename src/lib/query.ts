@@ -30,6 +30,8 @@ const chiaviPatrimonio = {
     [...chiavi.patrimonio, "annuale", anno, annoCorrente, meseCorrente, vista] as const,
   anni: (annoCorrente: number, annoMostrato: number) =>
     [...chiavi.patrimonio, "anni", annoCorrente, annoMostrato] as const,
+  andamento: (annoCorrente: number, meseCorrente: number) =>
+    [...chiavi.patrimonio, "andamento", annoCorrente, meseCorrente] as const,
 };
 
 /** Tutte le Categorie, archiviate comprese (servono i loro nomi su Movimenti e Riepilogo). */
@@ -301,6 +303,18 @@ export function usePatrimonioAnnuale(anno: number, vista: Vista) {
     queryKey: chiaviPatrimonio.annuale(anno, annoCorrente, meseCorrente, vista),
     queryFn: () => api.patrimonioAnnuale(anno, annoCorrente, meseCorrente, vista),
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * L'Andamento del Patrimonio netto: un mese per voce su tutti gli anni, indipendente da anno e vista
+ * della pagina (unica lettura separata dal modello annuale). Il mese corrente esclude i mesi futuri.
+ */
+export function useAndamentoPatrimonio() {
+  const { annoCorrente, meseCorrente } = meseCorrenteLocale();
+  return useQuery({
+    queryKey: chiaviPatrimonio.andamento(annoCorrente, meseCorrente),
+    queryFn: () => api.andamentoPatrimonio(annoCorrente, meseCorrente),
   });
 }
 
