@@ -3,7 +3,7 @@
 ## Codebase
 
 - Aggiungere un'operazione, una pagina o un componente shadcn: `docs/architettura.md`.
-- Prima di dichiarare finito un lavoro: `pnpm check` (lint, build, fmt, clippy, test, binding aggiornati).
+- Prima di dichiarare finito un lavoro: `pnpm fix` (cargo fmt + eslint --fix; non c'è Prettier), poi `pnpm check` (lint, build, fmt, clippy, test, binding aggiornati e tracciati da git).
 - Review: `CODING_STANDARDS.md`.
 
 ## Agent skills

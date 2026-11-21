@@ -11,7 +11,8 @@
     "tauri": "tauri",
     "bindings": "cargo test -p pf-core export_bindings",
     "lint": "eslint --max-warnings 0 src",
-    "check": "pnpm lint && pnpm build && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && git diff --exit-code -- src/bindings",
+    "fix": "cargo fmt --all && eslint --fix src",
+    "check": "pnpm lint && pnpm build && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace -q && test -z \"$(git status --porcelain -- src/bindings)\"",
     "prepare": "husky"
   },
   "dependencies": {
