@@ -92,7 +92,7 @@ Il Patrimonio netto è **parziale** quando manca il Valore di una Voce che in qu
 
 ## Variazione
 
-Di quanto cambia il **Patrimonio netto** da un periodo al precedente, in euro (delta) e in percentuale sul valore assoluto del netto precedente. Nella tabella il periodo precedente è quello prima nella **Vista** (per il primo periodo, dicembre dell'anno prima); nella **Sintesi del Patrimonio** è dicembre dell'anno prima o, se non ha Valori, il primo periodo dell'anno con un netto (variazione da inizio anno). Senza un netto nel periodo precedente non c'è Variazione; con un netto precedente pari a zero c'è il delta ma non la percentuale. Se uno dei due periodi è **parziale**, lo è anche la Variazione.
+Di quanto cambia il **Patrimonio netto** da un periodo al precedente, in euro (delta) e in percentuale sul valore assoluto del netto precedente. Nella **Sintesi del Patrimonio** c'è anche la Variazione del totale delle Attività e delle Passività, con la stessa partenza del netto; un lato senza Valori alla partenza o nel periodo non ha Variazione. Nella tabella il periodo precedente è quello prima nella **Vista** (per il primo periodo, dicembre dell'anno prima); nella **Sintesi del Patrimonio** è dicembre dell'anno prima o, se non ha Valori, il primo periodo dell'anno con un netto (variazione da inizio anno). Senza un netto nel periodo precedente non c'è Variazione; con un netto precedente pari a zero c'è il delta ma non la percentuale. Se uno dei due periodi è **parziale**, lo è anche la Variazione.
 
 ## Vista (Mese / Trimestre)
 
@@ -101,7 +101,7 @@ _Da evitare_: modalità, granularità.
 
 ## Sintesi del Patrimonio
 
-I quattro riquadri sopra la tabella del **Patrimonio** (Attività, Passività, **Patrimonio netto**, Variazione da inizio anno): riassumono l'ultimo periodo non futuro dell'anno con almeno un Valore, con la variazione del netto da inizio anno (rispetto a dicembre dell'anno prima o, se non ha Valori, al primo periodo dell'anno con un netto) e il suo andamento nei periodi della **Vista**.
+I tre riquadri sopra la tabella del **Patrimonio** (Attività, Passività, **Patrimonio netto**): riassumono l'ultimo periodo non futuro dell'anno con almeno un Valore, ognuno con la sua variazione da inizio anno (rispetto a dicembre dell'anno prima o, se non ha Valori, al primo periodo dell'anno con un netto) e l'andamento del netto nei periodi della **Vista**.
 _Da evitare_: recap; riepilogo (è il **Riepilogo annuale** dei Movimenti).
 
 ## Andamento del Patrimonio netto

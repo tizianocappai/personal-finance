@@ -57,12 +57,16 @@ pub struct SintesiPatrimonio {
     /// periodo dell'anno con un netto, se precede quello di riferimento;
     /// `None` altrimenti.
     pub netto_di_partenza: Option<i64>,
-    /// `netto − netto_di_partenza`, in centesimi; `None` senza partenza.
-    pub variazione: Option<i64>,
-    /// La variazione in millesimi del netto di partenza in valore assoluto
-    /// (200 = +20,0 %), arrotondata al più vicino; `None` senza partenza o
-    /// se è zero.
-    pub variazione_per_mille: Option<i64>,
+    /// La Variazione del netto da `netto_di_partenza`; `None` senza partenza.
+    /// Parziale se lo è il periodo o la partenza.
+    pub variazione: Option<Variazione>,
+    /// La Variazione del totale delle Attività dalla stessa partenza del
+    /// netto; `None` senza partenza o se il lato non ha Valori alla partenza
+    /// o nel periodo.
+    pub variazione_attivita: Option<Variazione>,
+    /// Come [`Self::variazione_attivita`], sul totale delle Passività
+    /// (un totale positivo: un delta positivo è debito che cresce).
+    pub variazione_passivita: Option<Variazione>,
     /// Il netto di ogni periodo, nell'ordine di [`PatrimonioAnnuale::periodi`]:
     /// i punti della sparkline; `None` dove il periodo non ha netto.
     pub serie: Vec<Option<i64>>,
@@ -97,15 +101,16 @@ pub struct PeriodoPatrimonio {
     pub variazione: Option<Variazione>,
 }
 
-/// Di quanto cambia il Patrimonio netto da un periodo al precedente.
+/// Di quanto cambia il Patrimonio netto (o, nella Sintesi, il totale di un
+/// lato) da un periodo al precedente.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Variazione {
-    /// Netto del periodo − netto del precedente, in centesimi con segno.
+    /// Valore del periodo − valore del precedente, in centesimi con segno.
     pub delta: i64,
-    /// Il delta in millesimi del netto precedente in valore assoluto
-    /// (25 = +2,5 %), arrotondato al più vicino; `None` se il netto
+    /// Il delta in millesimi del valore precedente in valore assoluto
+    /// (25 = +2,5 %), arrotondato al più vicino; `None` se il valore
     /// precedente è zero.
     pub per_mille: Option<i64>,
     /// Il periodo o il precedente è parziale.
@@ -677,38 +682,98 @@ fn sintesi(
     };
     let periodo = &periodi[indice];
     let netto = periodo.netto.expect("periodo con netto");
-    let totale = |lato| {
+    let totale = |lato, indice: usize| {
         lati.iter()
             .find(|l| l.lato == lato)
             .and_then(|l| l.totali[indice])
+            .map(Importo::centesimi)
     };
     let dicembre_precedente = match anno.checked_sub(1) {
         Some(precedente) if !corrente.precede(precedente, 12) => {
-            netto_del_mese(conn, precedente, 12)?
+            netto_del_mese(conn, precedente, 12)?.map(|netto| (precedente, netto))
         }
         _ => None,
     };
-    let (periodo_di_partenza, netto_di_partenza) = match dicembre_precedente {
-        Some(netto) => (None, Some(netto)),
-        None => match periodi.iter().position(|p| p.netto.is_some()) {
-            Some(primo) if primo < indice => (Some(primo), periodi[primo].netto),
-            _ => (None, None),
-        },
+    let primo = periodi
+        .iter()
+        .position(|p| p.netto.is_some())
+        .filter(|&primo| primo < indice);
+    let partenza = match (dicembre_precedente, primo) {
+        (Some((precedente, netto)), _) => Some(Partenza {
+            periodo: None,
+            netto,
+            attivita: totale_del_mese(conn, precedente, 12, Lato::Attivita)?,
+            passivita: totale_del_mese(conn, precedente, 12, Lato::Passivita)?,
+            parziale: parziale_del_mese(conn, precedente, 12)?,
+        }),
+        (None, Some(primo)) => Some(Partenza {
+            periodo: Some(primo),
+            netto: periodi[primo].netto.expect("periodo con netto"),
+            attivita: totale(Lato::Attivita, primo),
+            passivita: totale(Lato::Passivita, primo),
+            parziale: periodi[primo].parziale,
+        }),
+        (None, None) => None,
     };
-    let confronto = netto_di_partenza.map(|partenza| delta_e_per_mille(netto, partenza));
+    let variazione_lato = |lato| {
+        let partenza = partenza.as_ref()?;
+        let prima = match lato {
+            Lato::Attivita => partenza.attivita,
+            Lato::Passivita => partenza.passivita,
+        };
+        variazione(
+            totale(lato, indice).map(|t| (t, periodo.parziale)),
+            prima.map(|t| (t, partenza.parziale)),
+        )
+    };
     Ok(Some(SintesiPatrimonio {
         periodo: u32::try_from(indice).expect("al più 12 periodi"),
-        attivita: totale(Lato::Attivita),
-        passivita: totale(Lato::Passivita),
+        attivita: totale(Lato::Attivita, indice).map(Importo::da_centesimi),
+        passivita: totale(Lato::Passivita, indice).map(Importo::da_centesimi),
         netto,
         parziale: periodo.parziale,
-        periodo_di_partenza: periodo_di_partenza
+        periodo_di_partenza: partenza
+            .as_ref()
+            .and_then(|p| p.periodo)
             .map(|primo| u32::try_from(primo).expect("al più 12 periodi")),
-        netto_di_partenza,
-        variazione: confronto.map(|(delta, _)| delta),
-        variazione_per_mille: confronto.and_then(|(_, per_mille)| per_mille),
+        netto_di_partenza: partenza.as_ref().map(|p| p.netto),
+        variazione: partenza
+            .as_ref()
+            .and_then(|p| variazione(Some((netto, periodo.parziale)), Some((p.netto, p.parziale)))),
+        variazione_attivita: variazione_lato(Lato::Attivita),
+        variazione_passivita: variazione_lato(Lato::Passivita),
         serie: periodi.iter().map(|p| p.netto).collect(),
     }))
+}
+
+/// Da dove parte la variazione della Sintesi: dicembre dell'anno precedente
+/// (`periodo` `None`) o il primo periodo dell'anno con un netto.
+struct Partenza {
+    periodo: Option<usize>,
+    netto: i64,
+    attivita: Option<i64>,
+    passivita: Option<i64>,
+    parziale: bool,
+}
+
+/// Il totale di un lato in un mese, in centesimi; `None` se il lato non ha
+/// Valori nel mese.
+fn totale_del_mese(
+    conn: &Connection,
+    anno: i32,
+    mese: u32,
+    lato: Lato,
+) -> Result<Option<i64>, Errore> {
+    let totale = conn.query_row(
+        "SELECT SUM(x.centesimi)
+         FROM valore x
+         JOIN voce_patrimoniale v ON v.id = x.voce_id
+         JOIN categoria_patrimoniale c ON c.id = v.categoria_id
+         WHERE x.anno = ?1 AND x.mese = ?2 AND c.lato = ?3",
+        params![anno, mese, lato],
+        |riga| riga.get(0),
+    )?;
+    Ok(totale)
 }
 
 /// Attività − Passività di un mese, in centesimi; `None` senza Valori.

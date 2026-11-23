@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import type { Variazione } from "@/bindings/Variazione";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { SparklineNetto } from "@/components/patrimonio/SparklineNetto";
 import { coloreSaldo, formattaEuro, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
@@ -9,12 +10,11 @@ import { nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
 /**
- * I quattro riquadri sopra la tabella: Attività, Passività, Patrimonio netto e
- * Variazione da inizio anno dell'ultimo periodo dell'anno con un netto
- * (`sintesi` di `core`). Il netto porta anche la variazione, l'avviso se il
- * periodo è parziale e la sparkline dei periodi della vista. La variazione
- * parte da dicembre dell'anno prima o, se non ha Valori, dal primo periodo
- * dell'anno con un netto.
+ * I tre riquadri sopra la tabella: Attività, Passività e Patrimonio netto
+ * dell'ultimo periodo dell'anno con un netto (`sintesi` di `core`). Ognuno
+ * porta la variazione da inizio anno: da dicembre dell'anno prima o, se non ha
+ * Valori, dal primo periodo dell'anno con un netto. Il netto porta anche
+ * l'avviso se il periodo è parziale e la sparkline dei periodi della vista.
  */
 export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
   const { sintesi, anno, periodi } = patrimonio;
@@ -28,73 +28,57 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
   const primo = sintesi.periodoDiPartenza === null ? undefined : periodi[sintesi.periodoDiPartenza];
   // Senza un primo periodo, la partenza è dicembre dell'anno prima.
   const partenza = primo ? aPeriodo(primo, anno) : `a dicembre ${anno - 1}`;
-  // La parzialità di dicembre dell'anno prima non arriva da `core`: conta solo quella del primo periodo.
-  const parziale = sintesi.parziale || (primo?.parziale ?? false);
 
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <Riquadro titolo="Attività" riferimento={riferimento}>
         <Cifra className="text-entrata">{sintesi.attivita === null ? <SenzaValori /> : formattaEuro(sintesi.attivita)}</Cifra>
+        <RigaVariazione variazione={sintesi.variazioneAttivita} partenza={partenza} />
       </Riquadro>
       <Riquadro titolo="Passività" riferimento={riferimento}>
         <Cifra className="text-uscita">{sintesi.passivita === null ? <SenzaValori /> : formattaEuro(sintesi.passivita)}</Cifra>
+        {/* Debito che cresce: in rosso. */}
+        <RigaVariazione variazione={sintesi.variazionePassivita} partenza={partenza} invertiColore />
       </Riquadro>
       <Riquadro titolo="Patrimonio netto" riferimento={riferimento}>
         <div className="flex items-center justify-between gap-2">
           <Cifra className={coloreSaldo(sintesi.netto)}>{formattaSaldo(sintesi.netto)}</Cifra>
           {sintesi.parziale && <AvvisoParziale nomePeriodo={`${nome} ${anno}`} voci={periodo.vociMancanti} />}
         </div>
-        {sintesi.variazione !== null && (
-          <p className="text-sm text-muted-foreground">
-            <span className={cn("font-medium tabular-nums", coloreSaldo(sintesi.variazione))}>
-              {formattaSaldo(sintesi.variazione)}
-              {sintesi.variazionePerMille !== null && ` (${formattaPerMilleConSegno(sintesi.variazionePerMille)})`}
-            </span>{" "}
-            rispetto {partenza}
-          </p>
-        )}
+        <RigaVariazione variazione={sintesi.variazione} partenza={partenza} />
         <div className="mt-2">
           <SparklineNetto serie={sintesi.serie} nomi={periodi.map(nomePeriodo)} />
         </div>
       </Riquadro>
-      <Riquadro titolo="Variazione da inizio anno" riferimento={riferimento}>
-        {sintesi.variazione === null ? (
-          <>
-            <Cifra>
-              <SenzaValori />
-            </Cifra>
-            <p className="text-sm text-muted-foreground">
-              Serve un netto a dicembre {anno - 1} o in un {periodo.trimestre === null ? "mese" : "trimestre"}{" "}
-              precedente del {anno}.
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <Cifra className={coloreSaldo(sintesi.variazione)}>{formattaSaldo(sintesi.variazione)}</Cifra>
-              {parziale && (
-                <AvvisoParziale
-                  nomePeriodo={`${nome} ${anno}`}
-                  voci={periodo.vociMancanti}
-                  oggetto="Variazione"
-                  nota="Il netto di questo periodo o di quello di partenza è parziale: la variazione può cambiare quando completi i valori."
-                />
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {sintesi.variazionePerMille !== null && (
-                <>
-                  <span className={cn("font-medium tabular-nums", coloreSaldo(sintesi.variazione))}>
-                    {formattaPerMilleConSegno(sintesi.variazionePerMille)}
-                  </span>{" "}
-                </>
-              )}
-              rispetto {partenza}
-            </p>
-          </>
-        )}
-      </Riquadro>
     </dl>
+  );
+}
+
+/**
+ * «+1.000,00 € (+10,0 %) rispetto a dicembre 2025», col colore del segno
+ * (`invertiColore` per le Passività) e «(parziale)» se lo è il periodo o la
+ * partenza. Niente senza Variazione.
+ */
+function RigaVariazione({
+  variazione,
+  partenza,
+  invertiColore = false,
+}: {
+  variazione: Variazione | null;
+  partenza: string;
+  invertiColore?: boolean;
+}) {
+  if (variazione === null) return null;
+  const { delta, perMille, parziale } = variazione;
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className={cn("font-medium tabular-nums", coloreSaldo(invertiColore ? -delta : delta))}>
+        {formattaSaldo(delta)}
+        {perMille !== null && ` (${formattaPerMilleConSegno(perMille)})`}
+      </span>{" "}
+      rispetto {partenza}
+      {parziale && " (parziale)"}
+    </p>
   );
 }
 
