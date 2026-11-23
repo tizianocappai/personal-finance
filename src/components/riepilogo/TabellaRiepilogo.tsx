@@ -37,7 +37,7 @@ export function TabellaRiepilogo({
   const { anno, totale } = riepilogo;
   const totaleAperto = aperti.has(CHIAVE_ANNO);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table id={id} className="w-full min-w-xl border-collapse text-sm tabular-nums">
         <caption className="sr-only">
           Riepilogo {anno} per mese, importi in euro. Espandi un mese per la ripartizione per categoria.

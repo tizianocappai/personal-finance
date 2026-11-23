@@ -52,7 +52,8 @@ export function TabellaPatrimonio(props: Props) {
 function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   const colonne = patrimonio.periodi.length + 1;
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    // `relative`: i figli `sr-only` (absolute) restano nello scroll invece di allargare la pagina.
+    <div className="relative overflow-x-auto rounded-xl border">
       <table role="grid" className="w-full border-collapse text-sm tabular-nums">
         <caption className="sr-only">
           Patrimonio {patrimonio.anno}:{" "}

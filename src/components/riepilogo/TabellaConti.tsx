@@ -27,7 +27,7 @@ export function TabellaConti({
       <h2 id={ID_TITOLO} className="text-lg font-semibold tracking-tight">
         Per conto
       </h2>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-md border-collapse text-sm tabular-nums">
           <caption className="sr-only">Totali {anno} per conto, importi in euro.</caption>
           <thead>
