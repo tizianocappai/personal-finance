@@ -11,4 +11,9 @@ export type VoceCategoria = { categoriaId: number, tipo: Tipo, importo: Importo,
 /**
  * Percentuale (0–100, arrotondata) sul totale del suo Tipo nel periodo.
  */
-quota: number, };
+quota: number, 
+/**
+ * Solo per le Uscite: percentuale (arrotondata, anche oltre 100) sulle
+ * Entrate del periodo; assente senza Entrate nel periodo.
+ */
+quotaEntrate: number | null, };

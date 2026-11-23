@@ -104,6 +104,9 @@ pub struct VoceCategoria {
     pub importo: Importo,
     /// Percentuale (0–100, arrotondata) sul totale del suo Tipo nel periodo.
     pub quota: u32,
+    /// Solo per le Uscite: percentuale (arrotondata, anche oltre 100) sulle
+    /// Entrate del periodo; assente senza Entrate nel periodo.
+    pub quota_entrate: Option<u32>,
 }
 
 /// Quanto è passato da un Conto nell'anno. Nella ripartizione compaiono solo i
@@ -334,15 +337,19 @@ impl Periodo {
         righe
             .iter()
             .map(|s| {
-                let totale = match s.tipo {
-                    Tipo::Entrata => self.entrate,
-                    Tipo::Uscita => self.uscite,
+                let (totale, quota_entrate) = match s.tipo {
+                    Tipo::Entrata => (self.entrate, None),
+                    Tipo::Uscita => (
+                        self.uscite,
+                        (self.entrate > 0).then(|| percentuale(s.centesimi, self.entrate)),
+                    ),
                 };
                 VoceCategoria {
                     categoria_id: s.categoria_id,
                     tipo: s.tipo,
                     importo: Importo::da_centesimi(s.centesimi),
                     quota: percentuale(s.centesimi, totale),
+                    quota_entrate,
                 }
             })
             .collect()

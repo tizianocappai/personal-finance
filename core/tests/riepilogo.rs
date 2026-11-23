@@ -228,6 +228,36 @@ fn la_ripartizione_del_mese_ha_solo_le_categorie_con_movimenti_prima_le_entrate_
 }
 
 #[test]
+fn ogni_uscita_ha_anche_la_quota_sulle_entrate_del_periodo() {
+    let mut finanze = finanze();
+    registra(&mut finanze, "2026-03-27", "Stipendio", "2000");
+    registra(&mut finanze, "2026-03-01", "Casa", "850");
+    registra(&mut finanze, "2026-03-09", "Trasporti", "39");
+    registra(&mut finanze, "2026-04-02", "Svago", "20");
+    registra(&mut finanze, "2026-05-27", "Stipendio", "100");
+    registra(&mut finanze, "2026-05-02", "Casa", "250");
+
+    let r = riepilogo(&finanze, 2026);
+
+    let quote = |voci: &[VoceCategoria]| -> Vec<Option<u32>> {
+        voci.iter().map(|v| v.quota_entrate).collect()
+    };
+    // Entrate: nessuna quota sulle entrate (coinciderebbe con `quota`).
+    // 850/2000 = 42,5% → 43; 39/2000 = 1,95% → 2.
+    assert_eq!(quote(&r.mesi[2].categorie), [None, Some(43), Some(2)]);
+    // Senza Entrate nel periodo la quota non c'è.
+    assert_eq!(quote(&r.mesi[3].categorie), [None]);
+    // Uscite oltre le Entrate: la quota supera 100.
+    assert_eq!(quote(&r.mesi[4].categorie), [None, Some(250)]);
+    // Anno: Casa 1100/2100 = 52,4% → 52; Trasporti 39/2100 = 1,86% → 2;
+    // Svago 20/2100 = 0,95% → 1.
+    assert_eq!(
+        quote(&r.totale.categorie),
+        [None, Some(52), Some(2), Some(1)]
+    );
+}
+
+#[test]
 fn a_parita_di_importo_le_categorie_seguono_il_nome() {
     let mut finanze = finanze();
     registra(&mut finanze, "2026-06-01", "Trasporti", "10");

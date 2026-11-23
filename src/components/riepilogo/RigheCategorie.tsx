@@ -8,7 +8,8 @@ const TIPI: Tipo[] = ["entrata", "uscita"];
 
 /**
  * Ripartizione per Categoria di un periodo (un mese o l'anno, `mese` null),
- * sotto la riga che la apre. Ordine, importi e quote arrivano già da `core`;
+ * sotto la riga che la apre. Ordine, importi e quote (anche quella delle
+ * Uscite sulle Entrate) arrivano già da `core`;
  * qui si raggruppa solo per Tipo e si disegna la barretta (relativa alla
  * Categoria più grande dello stesso Tipo).
  */
@@ -67,6 +68,13 @@ export function RigheCategorie({
             <td className="px-3 py-1.5 text-right">{tipo === "uscita" && importo}</td>
             <td colSpan={2} className="px-3 py-1.5 text-left text-xs whitespace-nowrap text-muted-foreground">
               {voce.quota}% delle {ETICHETTA_TIPO[tipo].toLowerCase()}
+              {voce.quotaEntrate !== null && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="sr-only">, </span>
+                  {voce.quotaEntrate}% delle {ETICHETTA_TIPO.entrata.toLowerCase()}
+                </>
+              )}
             </td>
           </tr>
         );
