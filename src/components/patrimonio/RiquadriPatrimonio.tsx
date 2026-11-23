@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
+import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { SparklineNetto } from "@/components/patrimonio/SparklineNetto";
 import { coloreSaldo, formattaEuro, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
@@ -8,10 +9,12 @@ import { nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
 /**
- * I tre riquadri sopra la tabella: Attività, Passività e Patrimonio netto
- * dell'ultimo periodo dell'anno con un netto (`sintesi` di `core`). Il netto
- * porta la variazione da dicembre dell'anno prima, l'avviso se il periodo è
- * parziale e la sparkline dei periodi della vista.
+ * I quattro riquadri sopra la tabella: Attività, Passività, Patrimonio netto e
+ * Variazione da inizio anno dell'ultimo periodo dell'anno con un netto
+ * (`sintesi` di `core`). Il netto porta anche la variazione, l'avviso se il
+ * periodo è parziale e la sparkline dei periodi della vista. La variazione
+ * parte da dicembre dell'anno prima o, se non ha Valori, dal primo periodo
+ * dell'anno con un netto.
  */
 export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
   const { sintesi, anno, periodi } = patrimonio;
@@ -21,11 +24,15 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
   // `core` dà sempre la posizione di un periodo esistente.
   if (!periodo) return null;
   const nome = nomePeriodo(periodo);
-  // «a marzo 2026», ma «al 1° trimestre 2026».
-  const riferimento = `${periodo.trimestre === null ? "a" : "al"} ${nome.toLowerCase()} ${anno}`;
+  const riferimento = aPeriodo(periodo, anno);
+  const primo = sintesi.periodoDiPartenza === null ? undefined : periodi[sintesi.periodoDiPartenza];
+  // Senza un primo periodo, la partenza è dicembre dell'anno prima.
+  const partenza = primo ? aPeriodo(primo, anno) : `a dicembre ${anno - 1}`;
+  // La parzialità di dicembre dell'anno prima non arriva da `core`: conta solo quella del primo periodo.
+  const parziale = sintesi.parziale || (primo?.parziale ?? false);
 
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Riquadro titolo="Attività" riferimento={riferimento}>
         <Cifra className="text-entrata">{sintesi.attivita === null ? <SenzaValori /> : formattaEuro(sintesi.attivita)}</Cifra>
       </Riquadro>
@@ -43,12 +50,49 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
               {formattaSaldo(sintesi.variazione)}
               {sintesi.variazionePerMille !== null && ` (${formattaPerMilleConSegno(sintesi.variazionePerMille)})`}
             </span>{" "}
-            rispetto a dicembre {anno - 1}
+            rispetto {partenza}
           </p>
         )}
         <div className="mt-2">
           <SparklineNetto serie={sintesi.serie} nomi={periodi.map(nomePeriodo)} />
         </div>
+      </Riquadro>
+      <Riquadro titolo="Variazione da inizio anno" riferimento={riferimento}>
+        {sintesi.variazione === null ? (
+          <>
+            <Cifra>
+              <SenzaValori />
+            </Cifra>
+            <p className="text-sm text-muted-foreground">
+              Serve un netto a dicembre {anno - 1} o in un {periodo.trimestre === null ? "mese" : "trimestre"}{" "}
+              precedente del {anno}.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <Cifra className={coloreSaldo(sintesi.variazione)}>{formattaSaldo(sintesi.variazione)}</Cifra>
+              {parziale && (
+                <AvvisoParziale
+                  nomePeriodo={`${nome} ${anno}`}
+                  voci={periodo.vociMancanti}
+                  oggetto="Variazione"
+                  nota="Il netto di questo periodo o di quello di partenza è parziale: la variazione può cambiare quando completi i valori."
+                />
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {sintesi.variazionePerMille !== null && (
+                <>
+                  <span className={cn("font-medium tabular-nums", coloreSaldo(sintesi.variazione))}>
+                    {formattaPerMilleConSegno(sintesi.variazionePerMille)}
+                  </span>{" "}
+                </>
+              )}
+              rispetto {partenza}
+            </p>
+          </>
+        )}
       </Riquadro>
     </dl>
   );
@@ -84,6 +128,11 @@ function SenzaSintesi({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
       <p className="mx-auto mt-1 max-w-prose">{testo}</p>
     </div>
   );
+}
+
+/** «a marzo 2026», ma «al 1° trimestre 2026». */
+function aPeriodo(periodo: PeriodoPatrimonio, anno: number) {
+  return `${periodo.trimestre === null ? "a" : "al"} ${nomePeriodo(periodo).toLowerCase()} ${anno}`;
 }
 
 function Riquadro({ titolo, riferimento, children }: { titolo: string; riferimento: string; children: ReactNode }) {

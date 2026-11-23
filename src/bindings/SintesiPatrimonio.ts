@@ -28,18 +28,27 @@ netto: number,
  */
 parziale: boolean, 
 /**
- * Patrimonio netto di dicembre dell'anno precedente, in centesimi con
- * segno; `None` se quel dicembre non ha alcun Valore (o è futuro).
+ * Il periodo da cui parte la variazione da inizio anno: `None` se è
+ * dicembre dell'anno precedente (o se non c'è partenza); altrimenti la
+ * posizione in [`PatrimonioAnnuale::periodi`] del primo periodo con un
+ * netto, quando quel dicembre non ha Valori.
  */
-nettoPrecedente: number | null, 
+periodoDiPartenza: number | null, 
 /**
- * `netto − netto_precedente`, in centesimi; `None` senza netto precedente.
+ * Patrimonio netto della partenza, in centesimi con segno: dicembre
+ * dell'anno precedente o, se non ha alcun Valore (o è futuro), il primo
+ * periodo dell'anno con un netto, se precede quello di riferimento;
+ * `None` altrimenti.
+ */
+nettoDiPartenza: number | null, 
+/**
+ * `netto − netto_di_partenza`, in centesimi; `None` senza partenza.
  */
 variazione: number | null, 
 /**
- * La variazione in millesimi del netto precedente in valore assoluto
- * (200 = +20,0 %), arrotondata al più vicino; `None` senza netto
- * precedente o se è zero.
+ * La variazione in millesimi del netto di partenza in valore assoluto
+ * (200 = +20,0 %), arrotondata al più vicino; `None` senza partenza o
+ * se è zero.
  */
 variazionePerMille: number | null, 
 /**

@@ -105,7 +105,7 @@ fn la_sintesi_confronta_il_netto_con_dicembre_dell_anno_precedente() {
         .sintesi
         .expect("sintesi presente");
 
-    assert_eq!(sintesi.netto_precedente, Some(2_000_000));
+    assert_eq!(sintesi.netto_di_partenza, Some(2_000_000));
     assert_eq!(sintesi.variazione, Some(400_000));
     // +20,0 %
     assert_eq!(sintesi.variazione_per_mille, Some(200));
@@ -125,13 +125,72 @@ fn la_variazione_percentuale_si_arrotonda_al_decimo_di_punto_rispetto_al_valore_
         .expect("sintesi presente");
 
     // Da −3 a −2: il netto cresce di 1, +33,3 % del debito di partenza.
-    assert_eq!(sintesi.netto_precedente, Some(-300));
+    assert_eq!(sintesi.netto_di_partenza, Some(-300));
     assert_eq!(sintesi.variazione, Some(100));
     assert_eq!(sintesi.variazione_per_mille, Some(333));
 }
 
 #[test]
-fn senza_netto_a_dicembre_dell_anno_precedente_la_variazione_e_assente() {
+fn con_netto_a_dicembre_dell_anno_precedente_la_partenza_e_dicembre() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2025, 12, "1.000");
+    imposta(&mut finanze, conto, 2026, 1, "5.000");
+    imposta(&mut finanze, conto, 2026, 4, "2.000");
+
+    let sintesi = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura")
+        .sintesi
+        .expect("sintesi presente");
+
+    assert_eq!(sintesi.periodo_di_partenza, None, "dicembre 2025");
+    assert_eq!(sintesi.netto_di_partenza, Some(100_000));
+}
+
+#[test]
+fn senza_netto_a_dicembre_dell_anno_precedente_si_parte_dal_primo_periodo_con_un_netto() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2025, 11, "1");
+    imposta(&mut finanze, conto, 2026, 2, "1.000");
+    imposta(&mut finanze, conto, 2026, 5, "1.500");
+    imposta(&mut finanze, conto, 2026, 7, "1.250");
+
+    let sintesi = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura")
+        .sintesi
+        .expect("sintesi presente");
+
+    assert_eq!(sintesi.periodo_di_partenza, Some(1), "febbraio");
+    assert_eq!(sintesi.netto_di_partenza, Some(100_000));
+    assert_eq!(sintesi.variazione, Some(25_000));
+    // +25,0 %
+    assert_eq!(sintesi.variazione_per_mille, Some(250));
+}
+
+#[test]
+fn in_vista_trimestre_senza_dicembre_precedente_si_parte_dal_primo_trimestre_con_un_netto() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    // Febbraio non è fine trimestre: non conta.
+    imposta(&mut finanze, conto, 2026, 2, "1");
+    imposta(&mut finanze, conto, 2026, 6, "1.000");
+    imposta(&mut finanze, conto, 2026, 9, "1.100");
+
+    let sintesi = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Trimestre)
+        .expect("lettura")
+        .sintesi
+        .expect("sintesi presente");
+
+    assert_eq!(sintesi.periodo_di_partenza, Some(1), "2° trimestre");
+    assert_eq!(sintesi.variazione, Some(10_000));
+}
+
+#[test]
+fn senza_dicembre_precedente_con_un_solo_periodo_con_netto_la_variazione_e_assente() {
     let mut finanze = finanze();
     let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
     // Un Valore nel 2025, ma non a dicembre.
@@ -144,7 +203,8 @@ fn senza_netto_a_dicembre_dell_anno_precedente_la_variazione_e_assente() {
         .sintesi
         .expect("sintesi presente");
 
-    assert_eq!(sintesi.netto_precedente, None);
+    assert_eq!(sintesi.periodo_di_partenza, None);
+    assert_eq!(sintesi.netto_di_partenza, None);
     assert_eq!(sintesi.variazione, None);
     assert_eq!(sintesi.variazione_per_mille, None);
 }
@@ -162,7 +222,7 @@ fn con_netto_di_partenza_zero_la_variazione_percentuale_e_assente() {
         .sintesi
         .expect("sintesi presente");
 
-    assert_eq!(sintesi.netto_precedente, Some(0));
+    assert_eq!(sintesi.netto_di_partenza, Some(0));
     assert_eq!(sintesi.variazione, Some(200_000));
     assert_eq!(sintesi.variazione_per_mille, None);
 }
@@ -191,7 +251,7 @@ fn la_serie_del_netto_segue_i_periodi_vuota_nei_periodi_senza_netto() {
 }
 
 #[test]
-fn al_primo_anno_rappresentabile_la_sintesi_non_ha_netto_precedente() {
+fn al_primo_anno_rappresentabile_la_sintesi_non_ha_netto_di_partenza() {
     let mut finanze = finanze();
     let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
     imposta(&mut finanze, conto, i32::MIN, 1, "100");
@@ -202,7 +262,7 @@ fn al_primo_anno_rappresentabile_la_sintesi_non_ha_netto_precedente() {
         .sintesi
         .expect("sintesi");
 
-    assert_eq!((sintesi.netto, sintesi.netto_precedente), (10_000, None));
+    assert_eq!((sintesi.netto, sintesi.netto_di_partenza), (10_000, None));
 }
 
 #[test]

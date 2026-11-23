@@ -47,14 +47,21 @@ pub struct SintesiPatrimonio {
     pub netto: i64,
     /// Il periodo è parziale: manca il Valore di una Voce che vi esiste.
     pub parziale: bool,
-    /// Patrimonio netto di dicembre dell'anno precedente, in centesimi con
-    /// segno; `None` se quel dicembre non ha alcun Valore (o è futuro).
-    pub netto_precedente: Option<i64>,
-    /// `netto − netto_precedente`, in centesimi; `None` senza netto precedente.
+    /// Il periodo da cui parte la variazione da inizio anno: `None` se è
+    /// dicembre dell'anno precedente (o se non c'è partenza); altrimenti la
+    /// posizione in [`PatrimonioAnnuale::periodi`] del primo periodo con un
+    /// netto, quando quel dicembre non ha Valori.
+    pub periodo_di_partenza: Option<u32>,
+    /// Patrimonio netto della partenza, in centesimi con segno: dicembre
+    /// dell'anno precedente o, se non ha alcun Valore (o è futuro), il primo
+    /// periodo dell'anno con un netto, se precede quello di riferimento;
+    /// `None` altrimenti.
+    pub netto_di_partenza: Option<i64>,
+    /// `netto − netto_di_partenza`, in centesimi; `None` senza partenza.
     pub variazione: Option<i64>,
-    /// La variazione in millesimi del netto precedente in valore assoluto
-    /// (200 = +20,0 %), arrotondata al più vicino; `None` senza netto
-    /// precedente o se è zero.
+    /// La variazione in millesimi del netto di partenza in valore assoluto
+    /// (200 = +20,0 %), arrotondata al più vicino; `None` senza partenza o
+    /// se è zero.
     pub variazione_per_mille: Option<i64>,
     /// Il netto di ogni periodo, nell'ordine di [`PatrimonioAnnuale::periodi`]:
     /// i punti della sparkline; `None` dove il periodo non ha netto.
@@ -656,7 +663,8 @@ fn copie_disponibili(
 
 /// La sintesi sull'ultimo periodo con un netto (quindi non futuro e con almeno
 /// un Valore), a pipeline completata, confrontata con dicembre dell'anno
-/// precedente.
+/// precedente o, se quel dicembre non ha Valori, col primo periodo dell'anno
+/// con un netto.
 fn sintesi(
     conn: &Connection,
     anno: i32,
@@ -674,20 +682,29 @@ fn sintesi(
             .find(|l| l.lato == lato)
             .and_then(|l| l.totali[indice])
     };
-    let netto_precedente = match anno.checked_sub(1) {
+    let dicembre_precedente = match anno.checked_sub(1) {
         Some(precedente) if !corrente.precede(precedente, 12) => {
             netto_del_mese(conn, precedente, 12)?
         }
         _ => None,
     };
-    let confronto = netto_precedente.map(|precedente| delta_e_per_mille(netto, precedente));
+    let (periodo_di_partenza, netto_di_partenza) = match dicembre_precedente {
+        Some(netto) => (None, Some(netto)),
+        None => match periodi.iter().position(|p| p.netto.is_some()) {
+            Some(primo) if primo < indice => (Some(primo), periodi[primo].netto),
+            _ => (None, None),
+        },
+    };
+    let confronto = netto_di_partenza.map(|partenza| delta_e_per_mille(netto, partenza));
     Ok(Some(SintesiPatrimonio {
         periodo: u32::try_from(indice).expect("al più 12 periodi"),
         attivita: totale(Lato::Attivita),
         passivita: totale(Lato::Passivita),
         netto,
         parziale: periodo.parziale,
-        netto_precedente,
+        periodo_di_partenza: periodo_di_partenza
+            .map(|primo| u32::try_from(primo).expect("al più 12 periodi")),
+        netto_di_partenza,
         variazione: confronto.map(|(delta, _)| delta),
         variazione_per_mille: confronto.and_then(|(_, per_mille)| per_mille),
         serie: periodi.iter().map(|p| p.netto).collect(),
