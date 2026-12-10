@@ -2,7 +2,7 @@ import type { Statistica } from "@/bindings/Statistica";
 import type { StatisticheMensili } from "@/bindings/StatisticheMensili";
 import { Trattino } from "@/components/riepilogo/ImportoCliccabile";
 import { MESI } from "@/lib/filtro";
-import { coloreSaldo, formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
+import { formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 /** Il valore di una riga: l'importo e, per Max e Min, il mese (1–12) in cui cade. */
@@ -47,7 +47,7 @@ export function RigheStatistiche({ statistiche }: { statistiche: StatisticheMens
             </th>
             <Cella className="text-entrata" valore={statistiche && valore(statistiche.entrate)} formatta={formattaNumero} />
             <Cella className="text-uscita" valore={statistiche && valore(statistiche.uscite)} formatta={formattaNumero} />
-            <Cella className={saldo ? coloreSaldo(saldo.importo) : undefined} valore={saldo} formatta={formattaNumeroConSegno} />
+            <Cella valore={saldo} formatta={formattaNumeroConSegno} />
             <td />
           </tr>
         );

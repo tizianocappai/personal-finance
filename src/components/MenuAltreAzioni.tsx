@@ -9,14 +9,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { chiediImportBackup, esportaBackup } from "@/lib/backup";
 
-/** Menu «⋯» della barra superiore: azioni sull'intera app (Backup). */
+/** Menu «⋯» della barra laterale: azioni sull'intera app (Backup). */
 export function MenuAltreAzioni() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Altre azioni" />}>
         <EllipsisIcon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
+      <DropdownMenuContent side="top" align="start" className="w-auto">
         <DropdownMenuItem onClick={() => void esportaBackup()}>
           <DownloadIcon aria-hidden />
           Esporta backup…

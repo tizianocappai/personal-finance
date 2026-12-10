@@ -59,7 +59,7 @@ Si crea al primo avvio, con le Categorie e le Categorie patrimoniali predefinite
 
 ## Uso
 
-La barra in alto porta alle tre pagine (**Registro**, **Riepilogo annuale**, **Patrimonio**). A destra ci sono il tema chiaro/scuro, le **Impostazioni** e il menu «⋯» con le altre azioni.
+La barra laterale porta alle tre pagine (**Registro**, **Riepilogo annuale**, **Patrimonio**). In fondo ci sono le **Impostazioni**, il tema chiaro/scuro e il menu «⋯» con le altre azioni. Con la finestra stretta restano solo le icone.
 
 ### Registro
 
@@ -83,13 +83,13 @@ Registra quanto vale, alla fine di ogni mese, ciò che possiedi (Attività) e ci
 2. Inserisci i Valori nelle celle della tabella, sempre positivi anche per le Passività. Una cella vuota non vale zero: zero è un Valore vero.
 3. A inizio mese usa «Copia dal mese precedente» per riempire le celle vuote con i Valori del mese prima (nella Vista Trimestre: «Copia dal trimestre precedente»). Non sovrascrive e salta le Voci chiuse.
 
-La **Vista** Mese / Trimestre cambia solo la lettura: nel Trimestre ogni colonna mostra il Valore dell'ultimo mese del trimestre. I riquadri in alto (Attività, Passività, Patrimonio netto) riassumono l'ultimo periodo con almeno un Valore. Il netto è *parziale* se manca il Valore di una Voce che in quel periodo esiste.
+La **Vista** Mese / Trimestre cambia solo la lettura: nel Trimestre ogni colonna mostra il Valore dell'ultimo mese del trimestre. I totali in alto (Attività, Passività, Patrimonio netto) riassumono l'ultimo periodo con almeno un Valore. Il netto è *parziale* se manca il Valore di una Voce che in quel periodo esiste.
 
 Una Voce che non esiste più (mutuo estinto, auto venduta) si **chiude**: resta negli anni in cui ha Valori e sparisce dagli altri. Si elimina solo una Voce senza Valori.
 
 ### Impostazioni
 
-Si aprono dalla barra in alto o con ⌘, / Ctrl+,. Tre tab: **Categorie**, **Conti** e **Categorie patrimoniali**.
+Si aprono dalla barra laterale o con ⌘, / Ctrl+,. Tre tab: **Categorie**, **Conti** e **Categorie patrimoniali**.
 
 - **Aggiungere e rinominare** Categorie, Conti e Categorie patrimoniali.
 - **Archiviare**: ritira dall'uso per i nuovi inserimenti, ma lascia intatti i dati esistenti. **Riattivare** la riporta in uso.

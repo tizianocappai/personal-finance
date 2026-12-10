@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { IntestazionePagina } from "@/components/pagina/IntestazionePagina";
 import { GraficoAndamentoNetto } from "@/components/patrimonio/GraficoAndamentoNetto";
 import { RiquadriPatrimonio } from "@/components/patrimonio/RiquadriPatrimonio";
 import { SceltaVista } from "@/components/patrimonio/SceltaVista";
@@ -36,12 +37,11 @@ export function PaginaPatrimonio() {
   const conAndamento = mesiAndamento.some((m) => m.netto !== null);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Patrimonio personale</h1>
+    <div className="flex flex-col gap-10">
+      <IntestazionePagina pagina="patrimonio" titolo="Patrimonio personale">
         <SceltaAnno anno={anno} anni={anni} onCambia={impostaAnno} />
         <SceltaVista vista={vista} onCambia={impostaVista} />
-      </div>
+      </IntestazionePagina>
 
       {patrimonio.isError || categorie.isError ? (
         <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
@@ -69,8 +69,8 @@ export function PaginaPatrimonio() {
           ) : (
             <>
               {senzaVoci && (
-            <div className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
-              <p className="font-medium text-foreground">Nessuna voce patrimoniale</p>
+            <div className="py-6 text-center text-muted-foreground">
+              <p className="font-semibold text-foreground">Nessuna voce patrimoniale</p>
               <p className="mx-auto mt-1 max-w-prose">
                 Inizia con «Aggiungi voce»: tra le Attività ciò che possiedi (conti, investimenti, casa), tra le
                 Passività ciò che devi (mutui, prestiti). Poi ne inserirai il valore a fine mese.

@@ -12,6 +12,7 @@ import { LinkImpostazioni } from "@/components/impostazioni/LinkImpostazioni";
 import { SceltaConSuggerimenti, type Suggerimento } from "@/components/movimenti/SceltaConSuggerimenti";
 import { ErroreComando } from "@/lib/api";
 import { evidenziaMovimento } from "@/lib/evidenza";
+import { cn } from "@/lib/utils";
 import { rispettaFiltro, useFiltroRegistro } from "@/lib/filtro";
 import { formattaData, formattaImportoConSegno, importoDaDigitare } from "@/lib/formato";
 import {
@@ -156,16 +157,18 @@ export function Campo({
   etichetta,
   errore,
   aiuto,
+  className,
   children,
 }: {
   id: string;
   etichetta?: ReactNode;
   errore?: string;
   aiuto?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={etichetta ? "flex min-w-0 flex-col gap-1.5" : "flex min-w-0 flex-col gap-1"}>
+    <div className={cn("flex min-w-0 flex-col", etichetta ? "gap-1.5" : "gap-1", className)}>
       {etichetta && (
         <label htmlFor={id} className="text-sm leading-none font-medium">
           {etichetta}

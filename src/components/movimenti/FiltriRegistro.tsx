@@ -5,6 +5,18 @@ import type { Tipo } from "@/bindings/Tipo";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { MESI, contoDaSelect, filtriAttivi, valoreSelectConto } from "@/lib/filtro";
+import { cn } from "@/lib/utils";
+
+/**
+ * Select senza bordo, letta come testo: valore più freccia. Il valore
+ * predefinito è grigio, quello scelto in nero semibold.
+ */
+function comeTesto(scelto: boolean) {
+  return cn(
+    "[&_select]:[field-sizing:content] [&_select]:border-transparent [&_select]:bg-transparent [&_select]:pl-1.5 dark:[&_select]:bg-transparent [&_select]:hover:text-foreground",
+    scelto ? "[&_select]:font-semibold [&_select]:text-foreground" : "[&_select]:text-muted-foreground",
+  );
+}
 
 const GRUPPI: { tipo: Tipo; etichetta: string }[] = [
   { tipo: "entrata", etichetta: "Entrate" },
@@ -39,6 +51,7 @@ export function FiltriRegistro({
     <>
       <NativeSelect
         aria-label="Anno"
+        className={comeTesto(true)}
         value={filtro.anno}
         onChange={(e) => onCambia({ anno: Number(e.target.value) })}
       >
@@ -51,6 +64,7 @@ export function FiltriRegistro({
 
       <NativeSelect
         aria-label="Mese"
+        className={comeTesto(filtro.mese !== null)}
         value={filtro.mese ?? ""}
         onChange={(e) => onCambia({ mese: e.target.value ? Number(e.target.value) : null })}
       >
@@ -64,6 +78,7 @@ export function FiltriRegistro({
 
       <NativeSelect
         aria-label="Tipo"
+        className={comeTesto(filtro.tipo !== null)}
         value={filtro.tipo ?? ""}
         onChange={(e) => onCambia({ tipo: (e.target.value || null) as Tipo | null })}
       >
@@ -74,6 +89,7 @@ export function FiltriRegistro({
 
       <NativeSelect
         aria-label="Categoria"
+        className={comeTesto(filtro.categoriaId !== null)}
         value={filtro.categoriaId ?? ""}
         onChange={(e) => onCambia({ categoriaId: e.target.value ? Number(e.target.value) : null })}
       >
@@ -93,6 +109,7 @@ export function FiltriRegistro({
 
       <NativeSelect
         aria-label="Conto"
+        className={comeTesto(filtro.conto !== null)}
         value={valoreSelectConto(filtro.conto)}
         onChange={(e) => onCambia({ conto: contoDaSelect(e.target.value) })}
       >

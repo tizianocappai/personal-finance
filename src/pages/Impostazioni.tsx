@@ -1,3 +1,4 @@
+import { IntestazionePagina } from "@/components/pagina/IntestazionePagina";
 import { TabCategorie } from "@/components/categorie/TabCategorie";
 import { TabConti } from "@/components/conti/TabConti";
 import { TabPatrimonio } from "@/components/patrimonio/TabPatrimonio";
@@ -18,8 +19,8 @@ export function PaginaImpostazioni() {
   const [sezione, impostaSezione] = useSezioneImpostazioni();
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Impostazioni</h1>
+    <div className="flex max-w-3xl flex-col gap-8">
+      <IntestazionePagina pagina="impostazioni" />
       <Tabs value={sezione} onValueChange={(valore) => impostaSezione(valore as SezioneImpostazioni)}>
         <TabsList variant="line" className="w-full justify-start border-b">
           {SEZIONI_IMPOSTAZIONI.map((s) => (

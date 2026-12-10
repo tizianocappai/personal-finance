@@ -1,9 +1,8 @@
 import type { FiltroConto } from "@/bindings/FiltroConto";
 import type { VoceConto } from "@/bindings/VoceConto";
 import { ImportoCliccabile } from "@/components/riepilogo/ImportoCliccabile";
-import { coloreSaldo, formattaNumeroConSegno } from "@/lib/formato";
+import { formattaNumeroConSegno } from "@/lib/formato";
 import type { NomiRiepilogo } from "@/lib/riepilogo";
-import { cn } from "@/lib/utils";
 
 const ID_TITOLO = "titolo-per-conto";
 
@@ -31,7 +30,7 @@ export function TabellaConti({
         <table className="w-full min-w-md border-collapse text-sm tabular-nums">
           <caption className="sr-only">Totali {anno} per conto, importi in euro.</caption>
           <thead>
-            <tr className="border-b text-xs text-muted-foreground">
+            <tr className="border-b border-foreground text-xs text-muted-foreground">
               <th scope="col" className="sticky left-0 bg-background px-3 py-2 text-left font-medium">
                 Conto
               </th>
@@ -86,7 +85,7 @@ function RigaVoceConto({ anno, voce, nomi }: { anno: number; voce: VoceConto; no
           className="text-uscita"
         />
       </td>
-      <td className={cn("px-3 py-2.5 text-right", coloreSaldo(voce.saldo))}>
+      <td className="px-3 py-2.5 text-right">
         {formattaNumeroConSegno(voce.saldo)}
       </td>
     </tr>

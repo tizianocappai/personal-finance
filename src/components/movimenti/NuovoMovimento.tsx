@@ -65,7 +65,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
   }
 
   return (
-    <section aria-labelledby={`${id}-titolo`} className="rounded-xl border bg-card p-4 text-card-foreground">
+    <section aria-labelledby={`${id}-titolo`} className="@container">
       <h2 id={`${id}-titolo`} className="mb-3 text-base font-semibold">
         Nuovo movimento
       </h2>
@@ -73,7 +73,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
         noValidate
         onSubmit={aggiungi}
         onKeyDown={invioAggiunge}
-        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[9.5rem_auto_minmax(8rem,1fr)_minmax(8rem,1fr)_8.5rem_minmax(9rem,1.4fr)_auto] lg:gap-2"
+        className="grid grid-cols-1 items-start gap-3 @xl:grid-cols-2 @3xl:grid-cols-[9.5rem_auto_minmax(8rem,1fr)_minmax(8rem,1fr)] @3xl:gap-x-2 @5xl:grid-cols-[9.5rem_auto_minmax(8rem,1fr)_minmax(8rem,1fr)_8.5rem_minmax(9rem,1.4fr)_auto] @5xl:gap-2"
       >
         <Campo id={`${id}-data`} etichetta="Data" errore={errori.data}>
           <Input
@@ -177,6 +177,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
         </Campo>
 
         <Campo
+          className="@3xl:col-span-2 @5xl:col-span-1"
           id={`${id}-descrizione`}
           etichetta={
             <>
@@ -196,7 +197,7 @@ export function NuovoMovimento({ categorie, conti }: { categorie: Categoria[]; c
           />
         </Campo>
 
-        <Button type="submit" disabled={crea.isPending} className="sm:col-span-2 lg:col-span-1 lg:mt-5">
+        <Button type="submit" disabled={crea.isPending} className="w-fit @xl:col-span-2 @3xl:col-span-1 @3xl:mt-5">
           Aggiungi
         </Button>
       </form>

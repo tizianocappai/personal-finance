@@ -49,7 +49,7 @@ export function AzioniMovimento({
     return <ConfermaEliminazione movimento={movimento} descritto={descritto} onAnnulla={onAnnullaConferma} />;
   }
   return (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-end gap-1 text-muted-foreground group-hover/riga:text-foreground group-focus-within/riga:text-foreground">
       <Button
         ref={(el) => refPulsante("modifica", el)}
         variant="ghost"

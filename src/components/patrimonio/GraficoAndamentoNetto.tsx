@@ -79,9 +79,9 @@ export function GraficoAndamentoNetto({ mesi, anno }: { mesi: MeseAndamento[]; a
   const mostrato = anni.size > 1 ? anni.get(anno) : undefined;
 
   return (
-    <figure aria-labelledby={idTitolo} className="flex flex-col gap-3 rounded-xl border px-4 py-3">
+    <figure aria-labelledby={idTitolo} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <figcaption id={idTitolo} className="text-sm font-medium">
+        <figcaption id={idTitolo} className="text-sm font-semibold">
           Andamento del Patrimonio netto
         </figcaption>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -224,7 +224,7 @@ function ContenutoTooltip({ active, payload }: TooltipContentProps) {
   const { variazione } = mese;
   return (
     <div className="rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-sm">
-      <p className="mb-1 font-medium">
+      <p className="mb-1 font-semibold">
         {nomeMeseAnno(mese)}
         {mese.parziale && mese.netto !== null && <span className="ml-1.5 font-normal text-muted-foreground">(parziale)</span>}
       </p>

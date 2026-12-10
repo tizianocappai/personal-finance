@@ -2,13 +2,15 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import type { RiepilogoAnnuale } from "@/bindings/RiepilogoAnnuale";
+import { IntestazionePagina } from "@/components/pagina/IntestazionePagina";
+import { PeriodoETotali } from "@/components/pagina/PeriodoETotali";
 import { GraficoMesi } from "@/components/riepilogo/GraficoMesi";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
 import { TabellaConti } from "@/components/riepilogo/TabellaConti";
 import { TabellaRiepilogo, chiaveMese } from "@/components/riepilogo/TabellaRiepilogo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { percorsoRegistro } from "@/lib/filtro";
-import { coloreSaldo, formattaEuro, formattaSaldo } from "@/lib/formato";
+import { formattaEuro, formattaSaldo } from "@/lib/formato";
 import { useAnniDisponibili, useCategorie, useConti, useRiepilogoAnnuale } from "@/lib/query";
 import { type NomiRiepilogo, useAnnoRiepilogo } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
@@ -58,16 +60,15 @@ export function PaginaRiepilogoAnnuale() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Riepilogo {anno}</h1>
+    <div className="flex flex-col gap-10">
+      <IntestazionePagina pagina="riepilogo">
         <SceltaAnno anno={anno} anni={anni} onCambia={impostaAnno} />
         {dati && conMovimenti && (
           <Button variant="outline" size="sm" className="ml-auto" onClick={() => espandiOComprimi(dati)}>
             {chiaviAperte.size > 0 ? "Comprimi tutto" : "Espandi tutto"}
           </Button>
         )}
-      </div>
+      </IntestazionePagina>
 
       {riepilogo.isError || categorie.isError || conti.isError ? (
         <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
@@ -89,8 +90,8 @@ export function PaginaRiepilogoAnnuale() {
           Caricamento del riepilogo…
         </p>
       ) : !conMovimenti ? (
-        <div className="flex flex-col items-center rounded-xl border px-4 py-12 text-center text-muted-foreground">
-          <p className="font-medium text-foreground">Nessun movimento nel {anno}</p>
+        <div className="flex flex-col items-center py-12 text-center text-muted-foreground">
+          <p className="font-semibold text-foreground">Nessun movimento nel {anno}</p>
           <p className="mt-1">Il riepilogo si riempie man mano che registri movimenti.</p>
           <Link to={percorsoRegistro({ anno })} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3")}>
             Vai al Registro
@@ -114,22 +115,18 @@ export function PaginaRiepilogoAnnuale() {
   );
 }
 
-/** Le tre card Entrate · Uscite · Saldo dell'anno. */
+/** L'anno scritto grande, con i totali Entrate · Uscite · Saldo accanto. */
 function TotaliAnno({ riepilogo }: { riepilogo: RiepilogoAnnuale }) {
   const { anno, totale } = riepilogo;
-  const voci = [
-    { nome: `Entrate ${anno}`, valore: formattaEuro(totale.entrate), colore: "text-entrata" },
-    { nome: `Uscite ${anno}`, valore: formattaEuro(totale.uscite), colore: "text-uscita" },
-    { nome: `Saldo ${anno}`, valore: formattaSaldo(totale.saldo), colore: coloreSaldo(totale.saldo) },
-  ];
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {voci.map((v) => (
-        <div key={v.nome} className="rounded-xl border px-4 py-3">
-          <dt className="text-sm text-muted-foreground">{v.nome}</dt>
-          <dd className={cn("mt-1 text-xl font-semibold tabular-nums", v.colore)}>{v.valore}</dd>
-        </div>
-      ))}
-    </dl>
+    <PeriodoETotali
+      periodo={String(anno)}
+      dettaglio={totale.movimenti === 1 ? "1 movimento" : `${totale.movimenti} movimenti`}
+      totali={[
+        { nome: `Entrate ${anno}`, valore: formattaEuro(totale.entrate), className: "text-entrata" },
+        { nome: `Uscite ${anno}`, valore: formattaEuro(totale.uscite), className: "text-uscita" },
+        { nome: `Saldo ${anno}`, valore: formattaSaldo(totale.saldo) },
+      ]}
+    />
   );
 }

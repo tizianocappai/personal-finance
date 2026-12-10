@@ -24,11 +24,11 @@ const COLONNE = 6;
 const AIUTO_CELLA = "Doppio clic per modificare";
 
 const INTESTAZIONI: { colonna: ColonnaOrdinabile; etichetta: string; className: string }[] = [
-  { colonna: "data", etichetta: "Data", className: "w-28 pr-3" },
-  { colonna: "categoria", etichetta: "Categoria", className: "w-48 pr-3" },
-  { colonna: "conto", etichetta: "Conto", className: "w-36 pr-3" },
+  { colonna: "data", etichetta: "Data", className: "w-24 pr-3" },
+  { colonna: "categoria", etichetta: "Categoria", className: "w-40 pr-3" },
+  { colonna: "conto", etichetta: "Conto", className: "w-32 pr-3" },
   { colonna: "descrizione", etichetta: "Descrizione", className: "pr-3" },
-  { colonna: "importo", etichetta: "Importo", className: "w-40 text-right" },
+  { colonna: "importo", etichetta: "Importo", className: "w-32 text-right" },
 ];
 
 type Attiva =
@@ -85,126 +85,128 @@ export function TabellaMovimenti({
   }
 
   return (
-    <table ref={tabella} tabIndex={-1} className="w-full table-fixed border-collapse text-sm outline-none">
-      <caption className="sr-only">Movimenti, {descriviOrdinamento(ordinamento)}</caption>
-      <thead>
-        <tr className="border-b text-left text-xs text-muted-foreground">
-          {INTESTAZIONI.map(({ colonna, etichetta, className }) => (
-            <IntestazioneOrdinabile
-              key={colonna}
-              colonna={colonna}
-              ordinamento={ordinamento}
-              onOrdina={onOrdina}
-              className={className}
-            >
-              {etichetta}
-            </IntestazioneOrdinabile>
-          ))}
-          <th scope="col" className="w-60 py-2 pl-3 font-medium">
-            <span className="sr-only">Azioni</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {ordinaMovimenti(movimenti, ordinamento, categorie, conti).map((m) => {
-          const categoria = perId.get(m.categoriaId);
-          const conto = m.contoId === null ? undefined : contiPerId.get(m.contoId);
-          const attivaQui = attiva?.id === m.id ? attiva : null;
-          if (attivaQui?.azione === "modifica") {
-            return (
-              <RigaModificaMovimento
-                key={m.id}
-                movimento={m}
-                categorie={categorie}
-                conti={conti}
-                colonne={COLONNE}
-                onChiudi={() => chiudi(attivaQui)}
-              />
-            );
-          }
-
-          /** Props di una cella che si modifica col doppio clic. */
-          const cella = (campo: CampoMovimento) => {
-            const inModifica = attivaQui?.azione === "cella" && attivaQui.campo === campo;
-            return {
-              editor: inModifica ? (
-                <CellaInModifica
+    <div className="relative overflow-x-auto">
+      <table ref={tabella} tabIndex={-1} className="w-full min-w-[56rem] table-fixed border-collapse text-sm outline-none">
+        <caption className="sr-only">Movimenti, {descriviOrdinamento(ordinamento)}</caption>
+        <thead>
+          <tr className="border-b border-foreground text-left text-xs text-muted-foreground">
+            {INTESTAZIONI.map(({ colonna, etichetta, className }) => (
+              <IntestazioneOrdinabile
+                key={colonna}
+                colonna={colonna}
+                ordinamento={ordinamento}
+                onOrdina={onOrdina}
+                className={className}
+              >
+                {etichetta}
+              </IntestazioneOrdinabile>
+            ))}
+            <th scope="col" className="w-56 py-2 pl-4 font-medium">
+              <span className="sr-only">Azioni</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordinaMovimenti(movimenti, ordinamento, categorie, conti).map((m) => {
+            const categoria = perId.get(m.categoriaId);
+            const conto = m.contoId === null ? undefined : contiPerId.get(m.contoId);
+            const attivaQui = attiva?.id === m.id ? attiva : null;
+            if (attivaQui?.azione === "modifica") {
+              return (
+                <RigaModificaMovimento
+                  key={m.id}
                   movimento={m}
-                  campo={campo}
                   categorie={categorie}
                   conti={conti}
+                  colonne={COLONNE}
                   onChiudi={() => chiudi(attivaQui)}
                 />
-              ) : null,
-              onApri: () => setAttiva({ id: m.id, azione: "cella", campo }),
-            };
-          };
+              );
+            }
 
-          return (
-            <tr
-              key={m.id}
-              data-evidenziato={evidenziato === m.id || undefined}
-              onAnimationEnd={evidenziato === m.id ? fineEvidenza : undefined}
-              className="border-b transition-colors last:border-b-0 hover:bg-muted/40 data-evidenziato:animate-[evidenzia-riga_1.6s_ease-out]"
-            >
-              <CellaModificabile {...cella("data")} className="py-2 pr-3 tabular-nums">
-                {formattaData(m.data)}
-              </CellaModificabile>
-              <CellaModificabile {...cella("categoria")} className="py-2 pr-3">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate">{categoria?.nome ?? "—"}</span>
-                  {categoria?.archiviata && <Badge variant="secondary">Archiviata</Badge>}
-                </span>
-              </CellaModificabile>
-              <CellaModificabile {...cella("conto")} className="py-2 pr-3">
-                {conto ? (
+            /** Props di una cella che si modifica col doppio clic. */
+            const cella = (campo: CampoMovimento) => {
+              const inModifica = attivaQui?.azione === "cella" && attivaQui.campo === campo;
+              return {
+                editor: inModifica ? (
+                  <CellaInModifica
+                    movimento={m}
+                    campo={campo}
+                    categorie={categorie}
+                    conti={conti}
+                    onChiudi={() => chiudi(attivaQui)}
+                  />
+                ) : null,
+                onApri: () => setAttiva({ id: m.id, azione: "cella", campo }),
+              };
+            };
+
+            return (
+              <tr
+                key={m.id}
+                data-evidenziato={evidenziato === m.id || undefined}
+                onAnimationEnd={evidenziato === m.id ? fineEvidenza : undefined}
+                className="group/riga border-b transition-colors last:border-b-0 hover:bg-muted/40 data-evidenziato:animate-[evidenzia-riga_1.6s_ease-out]"
+              >
+                <CellaModificabile {...cella("data")} className="py-2 pr-3 tabular-nums">
+                  {formattaData(m.data)}
+                </CellaModificabile>
+                <CellaModificabile {...cella("categoria")} className="py-2 pr-3">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate" title={conto.nome}>
-                      {conto.nome}
-                    </span>
-                    {conto.archiviato && <Badge variant="secondary">Archiviato</Badge>}
+                    <span className="truncate">{categoria?.nome ?? "—"}</span>
+                    {categoria?.archiviata && <Badge variant="secondary">Archiviata</Badge>}
                   </span>
-                ) : (
-                  // Vuota a vista; chi usa uno screen reader sente «Nessun conto».
-                  <span className="sr-only">Nessun conto</span>
-                )}
-              </CellaModificabile>
-              <CellaModificabile
-                {...cella("descrizione")}
-                className="truncate py-2 pr-3"
-                title={m.descrizione ?? undefined}
-              >
-                {m.descrizione ?? <span className="text-muted-foreground">—</span>}
-              </CellaModificabile>
-              <CellaModificabile
-                {...cella("importo")}
-                className={cn(
-                  "py-2 text-right font-medium whitespace-nowrap tabular-nums",
-                  m.tipo === "entrata" ? "text-entrata" : "text-uscita",
-                )}
-              >
-                <span className="sr-only">{m.tipo === "entrata" ? "Entrata " : "Uscita "}</span>
-                {formattaImportoConSegno(m.importo, m.tipo)}
-              </CellaModificabile>
-              <td className="py-1 pl-3">
-                <AzioniMovimento
-                  movimento={m}
-                  inConferma={attivaQui?.azione === "elimina"}
-                  onModifica={() => setAttiva({ id: m.id, azione: "modifica" })}
-                  onChiediConferma={() => setAttiva({ id: m.id, azione: "elimina" })}
-                  onAnnullaConferma={() => attivaQui && chiudi(attivaQui)}
-                  refPulsante={(azione, el) => {
-                    const chiave = `${m.id}-${azione}`;
-                    if (el) pulsanti.current.set(chiave, el);
-                    else pulsanti.current.delete(chiave);
-                  }}
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                </CellaModificabile>
+                <CellaModificabile {...cella("conto")} className="py-2 pr-3">
+                  {conto ? (
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate" title={conto.nome}>
+                        {conto.nome}
+                      </span>
+                      {conto.archiviato && <Badge variant="secondary">Archiviato</Badge>}
+                    </span>
+                  ) : (
+                    // Vuota a vista; chi usa uno screen reader sente «Nessun conto».
+                    <span className="sr-only">Nessun conto</span>
+                  )}
+                </CellaModificabile>
+                <CellaModificabile
+                  {...cella("descrizione")}
+                  className="truncate py-2 pr-3"
+                  title={m.descrizione ?? undefined}
+                >
+                  {m.descrizione ?? <span className="text-muted-foreground">—</span>}
+                </CellaModificabile>
+                <CellaModificabile
+                  {...cella("importo")}
+                  className={cn(
+                    "py-2 text-right font-medium whitespace-nowrap tabular-nums",
+                    m.tipo === "entrata" ? "text-entrata" : "text-uscita",
+                  )}
+                >
+                  <span className="sr-only">{m.tipo === "entrata" ? "Entrata " : "Uscita "}</span>
+                  {formattaImportoConSegno(m.importo, m.tipo)}
+                </CellaModificabile>
+                <td className="py-1 pl-4">
+                  <AzioniMovimento
+                    movimento={m}
+                    inConferma={attivaQui?.azione === "elimina"}
+                    onModifica={() => setAttiva({ id: m.id, azione: "modifica" })}
+                    onChiediConferma={() => setAttiva({ id: m.id, azione: "elimina" })}
+                    onAnnullaConferma={() => attivaQui && chiudi(attivaQui)}
+                    refPulsante={(azione, el) => {
+                      const chiave = `${m.id}-${azione}`;
+                      if (el) pulsanti.current.set(chiave, el);
+                      else pulsanti.current.delete(chiave);
+                    }}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

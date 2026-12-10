@@ -116,13 +116,19 @@ export function etichettaConto(conto: FiltroConto, trova: (id: number) => Conto 
 
 /** `Marzo 2026 · Uscite · Spesa · Contanti` */
 export function etichettaFiltro(filtro: FiltroMovimenti, categorie: Categoria[], conti: Conto[]): string {
-  const parti = [filtro.mese ? `${MESI[filtro.mese - 1]} ${filtro.anno}` : String(filtro.anno)];
+  const periodo = filtro.mese ? `${MESI[filtro.mese - 1]} ${filtro.anno}` : String(filtro.anno);
+  return [periodo, ...altriFiltri(filtro, categorie, conti)].join(" · ");
+}
+
+/** I filtri oltre al periodo: `Uscite`, `Spesa`, `Contanti`. */
+export function altriFiltri(filtro: FiltroMovimenti, categorie: Categoria[], conti: Conto[]): string[] {
+  const parti: string[] = [];
   if (filtro.tipo) parti.push(ETICHETTA_TIPO[filtro.tipo]);
   if (filtro.categoriaId !== null) {
     parti.push(categorie.find((c) => c.id === filtro.categoriaId)?.nome ?? "Categoria sconosciuta");
   }
   if (filtro.conto !== null) parti.push(etichettaConto(filtro.conto, (id) => conti.find((c) => c.id === id)));
-  return parti.join(" · ");
+  return parti;
 }
 
 /** Stessa regola di `FiltroMovimenti` in `core`, per sapere se un Movimento appena salvato è visibile. */

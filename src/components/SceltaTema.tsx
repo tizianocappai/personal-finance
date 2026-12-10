@@ -25,7 +25,7 @@ export function SceltaTema() {
         <SunIcon className="dark:hidden" aria-hidden />
         <MoonIcon className="hidden dark:block" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent side="top" align="start" className="w-auto">
         <DropdownMenuRadioGroup value={tema} onValueChange={(valore) => impostaTema(valore as Tema)}>
           {opzioni.map(({ valore, etichetta, Icona }) => (
             <DropdownMenuRadioItem key={valore} value={valore}>

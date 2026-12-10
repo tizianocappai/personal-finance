@@ -1,20 +1,18 @@
-import type { ReactNode } from "react";
-
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import type { Variazione } from "@/bindings/Variazione";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
-import { SparklineNetto } from "@/components/patrimonio/SparklineNetto";
+import { PeriodoETotali } from "@/components/pagina/PeriodoETotali";
 import { coloreSaldo, formattaEuro, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
 import { nomePeriodo } from "@/lib/patrimonio";
 import { cn } from "@/lib/utils";
 
 /**
- * I tre riquadri sopra la tabella: Attività, Passività e Patrimonio netto
+ * I tre totali sopra la tabella, sotto il nome del periodo: Attività, Passività e Patrimonio netto
  * dell'ultimo periodo dell'anno con un netto (`sintesi` di `core`). Ognuno
  * porta la variazione da inizio anno: da dicembre dell'anno prima o, se non ha
  * Valori, dal primo periodo dell'anno con un netto. Il netto porta anche
- * l'avviso se il periodo è parziale e la sparkline dei periodi della vista.
+ * l'avviso se il periodo è parziale.
  */
 export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
   const { sintesi, anno, periodi } = patrimonio;
@@ -24,33 +22,40 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
   // `core` dà sempre la posizione di un periodo esistente.
   if (!periodo) return null;
   const nome = nomePeriodo(periodo);
-  const riferimento = aPeriodo(periodo, anno);
   const primo = sintesi.periodoDiPartenza === null ? undefined : periodi[sintesi.periodoDiPartenza];
   // Senza un primo periodo, la partenza è dicembre dell'anno prima.
   const partenza = primo ? aPeriodo(primo, anno) : `a dicembre ${anno - 1}`;
 
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <Riquadro titolo="Attività" riferimento={riferimento}>
-        <Cifra className="text-entrata">{sintesi.attivita === null ? <SenzaValori /> : formattaEuro(sintesi.attivita)}</Cifra>
-        <RigaVariazione variazione={sintesi.variazioneAttivita} partenza={partenza} />
-      </Riquadro>
-      <Riquadro titolo="Passività" riferimento={riferimento}>
-        <Cifra className="text-uscita">{sintesi.passivita === null ? <SenzaValori /> : formattaEuro(sintesi.passivita)}</Cifra>
-        {/* Debito che cresce: in rosso. */}
-        <RigaVariazione variazione={sintesi.variazionePassivita} partenza={partenza} invertiColore />
-      </Riquadro>
-      <Riquadro titolo="Patrimonio netto" riferimento={riferimento}>
-        <div className="flex items-center justify-between gap-2">
-          <Cifra className={coloreSaldo(sintesi.netto)}>{formattaSaldo(sintesi.netto)}</Cifra>
-          {sintesi.parziale && <AvvisoParziale nomePeriodo={`${nome} ${anno}`} voci={periodo.vociMancanti} />}
-        </div>
-        <RigaVariazione variazione={sintesi.variazione} partenza={partenza} />
-        <div className="mt-2">
-          <SparklineNetto serie={sintesi.serie} nomi={periodi.map(nomePeriodo)} />
-        </div>
-      </Riquadro>
-    </dl>
+    <PeriodoETotali
+      periodo={nome}
+      dettaglio={`${anno} · ultimo periodo con valori`}
+      totali={[
+        {
+          nome: "Attività",
+          valore: sintesi.attivita === null ? <SenzaValori /> : formattaEuro(sintesi.attivita),
+          className: "text-entrata",
+          nota: <RigaVariazione variazione={sintesi.variazioneAttivita} partenza={partenza} />,
+        },
+        {
+          nome: "Passività",
+          valore: sintesi.passivita === null ? <SenzaValori /> : formattaEuro(sintesi.passivita),
+          className: "text-uscita",
+          // Debito che cresce: in rosso.
+          nota: <RigaVariazione variazione={sintesi.variazionePassivita} partenza={partenza} invertiColore />,
+        },
+        {
+          nome: "Patrimonio netto",
+          valore: (
+            <span className="inline-flex items-center gap-2">
+              {sintesi.parziale && <AvvisoParziale nomePeriodo={`${nome} ${anno}`} voci={periodo.vociMancanti} />}
+              {formattaSaldo(sintesi.netto)}
+            </span>
+          ),
+          nota: <RigaVariazione variazione={sintesi.variazione} partenza={partenza} />,
+        },
+      ]}
+    />
   );
 }
 
@@ -71,14 +76,16 @@ function RigaVariazione({
   if (variazione === null) return null;
   const { delta, perMille, parziale } = variazione;
   return (
-    <p className="text-sm text-muted-foreground">
-      <span className={cn("font-medium tabular-nums", coloreSaldo(invertiColore ? -delta : delta))}>
+    <>
+      <span className={cn("font-semibold tabular-nums", coloreSaldo(invertiColore ? -delta : delta))}>
         {formattaSaldo(delta)}
         {perMille !== null && ` (${formattaPerMilleConSegno(perMille)})`}
-      </span>{" "}
-      rispetto {partenza}
-      {parziale && " (parziale)"}
-    </p>
+      </span>
+      <span className="block">
+        rispetto {partenza}
+        {parziale && " (parziale)"}
+      </span>
+    </>
   );
 }
 
@@ -107,8 +114,8 @@ function SenzaSintesi({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
           "Fai clic su una cella della tabella e inserisci il valore di una voce a fine mese. Dal mese dopo, «Copia dal mese precedente» riporta i valori che non cambiano.",
         ];
   return (
-    <div className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
-      <p className="font-medium text-foreground">{titolo}</p>
+    <div className="py-6 text-center text-muted-foreground">
+      <p className="font-semibold text-foreground">{titolo}</p>
       <p className="mx-auto mt-1 max-w-prose">{testo}</p>
     </div>
   );
@@ -117,21 +124,6 @@ function SenzaSintesi({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
 /** «a marzo 2026», ma «al 1° trimestre 2026». */
 function aPeriodo(periodo: PeriodoPatrimonio, anno: number) {
   return `${periodo.trimestre === null ? "a" : "al"} ${nomePeriodo(periodo).toLowerCase()} ${anno}`;
-}
-
-function Riquadro({ titolo, riferimento, children }: { titolo: string; riferimento: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col rounded-xl border px-4 py-3">
-      <dt className="text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{titolo}</span> {riferimento}
-      </dt>
-      <dd className="mt-1 flex flex-col gap-0.5">{children}</dd>
-    </div>
-  );
-}
-
-function Cifra({ className, children }: { className?: string; children: ReactNode }) {
-  return <span className={cn("text-xl font-semibold tabular-nums", className)}>{children}</span>;
 }
 
 /** Il lato non ha Valori nel periodo: trattino a schermo, testo per lo screen reader. */

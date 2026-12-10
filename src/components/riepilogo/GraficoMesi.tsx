@@ -28,9 +28,9 @@ export function GraficoMesi({ anno, mesi, idTabella }: { anno: number; mesi: Mes
   }));
 
   return (
-    <figure aria-labelledby={idTitolo} aria-describedby={idTabella} className="flex flex-col gap-3 rounded-xl border px-4 py-3">
+    <figure aria-labelledby={idTitolo} aria-describedby={idTabella} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <figcaption id={idTitolo} className="text-sm font-medium">
+        <figcaption id={idTitolo} className="text-sm font-semibold">
           Entrate e Uscite per mese, {anno}
         </figcaption>
         <ul className="flex gap-4 text-xs text-muted-foreground" aria-label="Legenda">
@@ -83,7 +83,7 @@ export function GraficoMesi({ anno, mesi, idTabella }: { anno: number; mesi: Mes
               name="Entrate"
               fill="var(--entrata)"
               radius={[4, 4, 0, 0]}
-              maxBarSize={24}
+              maxBarSize={12}
               isAnimationActive={false}
             />
             <Bar
@@ -91,7 +91,7 @@ export function GraficoMesi({ anno, mesi, idTabella }: { anno: number; mesi: Mes
               name="Uscite"
               fill={`url(#${idTratteggio})`}
               radius={[4, 4, 0, 0]}
-              maxBarSize={24}
+              maxBarSize={12}
               isAnimationActive={false}
             />
           </BarChart>
@@ -108,7 +108,7 @@ function ContenutoTooltip({ active, payload }: TooltipContentProps) {
   const { mese } = punto;
   return (
     <div className="rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-sm">
-      <p className="mb-1 font-medium">{MESI[mese.mese - 1]}</p>
+      <p className="mb-1 font-semibold">{MESI[mese.mese - 1]}</p>
       <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 tabular-nums">
         <dt className="text-muted-foreground">Entrate</dt>
         <dd className="text-right">{formattaEuro(mese.entrate)}</dd>

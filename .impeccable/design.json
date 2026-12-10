@@ -1,0 +1,625 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T11:45:00Z",
+  "title": "Design System: Finanze",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Carta",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Inchiostro",
+        "canonical": "oklch(0.16 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ink-foreground": {
+        "role": "neutral",
+        "displayName": "Carta su inchiostro",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Pietra",
+        "canonical": "oklch(0.965 0.003 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.003 85)",
+          "oklch(0.27 0.003 85)",
+          "oklch(0.39 0.003 85)",
+          "oklch(0.51 0.003 85)",
+          "oklch(0.63 0.003 85)",
+          "oklch(0.75 0.003 85)",
+          "oklch(0.86 0.003 85)",
+          "oklch(0.95 0.003 85)"
+        ]
+      },
+      "stone-hover": {
+        "role": "neutral",
+        "displayName": "Pietra al passaggio",
+        "canonical": "oklch(0.93 0.003 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.003 85)",
+          "oklch(0.27 0.003 85)",
+          "oklch(0.39 0.003 85)",
+          "oklch(0.51 0.003 85)",
+          "oklch(0.63 0.003 85)",
+          "oklch(0.75 0.003 85)",
+          "oklch(0.86 0.003 85)",
+          "oklch(0.95 0.003 85)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Grigio di lavoro",
+        "canonical": "oklch(0.965 0.002 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.002 85)",
+          "oklch(0.27 0.002 85)",
+          "oklch(0.39 0.002 85)",
+          "oklch(0.51 0.002 85)",
+          "oklch(0.63 0.002 85)",
+          "oklch(0.75 0.002 85)",
+          "oklch(0.86 0.002 85)",
+          "oklch(0.95 0.002 85)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Grigio medio",
+        "canonical": "oklch(0.5 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Filetto",
+        "canonical": "oklch(0.925 0.002 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.002 85)",
+          "oklch(0.27 0.002 85)",
+          "oklch(0.39 0.002 85)",
+          "oklch(0.51 0.002 85)",
+          "oklch(0.63 0.002 85)",
+          "oklch(0.75 0.002 85)",
+          "oklch(0.86 0.002 85)",
+          "oklch(0.95 0.002 85)"
+        ]
+      },
+      "input-stroke": {
+        "role": "neutral",
+        "displayName": "Tratto dei campi",
+        "canonical": "oklch(0.88 0.002 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.002 85)",
+          "oklch(0.27 0.002 85)",
+          "oklch(0.39 0.002 85)",
+          "oklch(0.51 0.002 85)",
+          "oklch(0.63 0.002 85)",
+          "oklch(0.75 0.002 85)",
+          "oklch(0.86 0.002 85)",
+          "oklch(0.95 0.002 85)"
+        ]
+      },
+      "ring": {
+        "role": "neutral",
+        "displayName": "Anello",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "entrata": {
+        "role": "secondary",
+        "displayName": "Verde Entrata",
+        "canonical": "oklch(0.527 0.154 150.069)",
+        "tonalRamp": [
+          "oklch(0.15 0.055 150.069)",
+          "oklch(0.27 0.087 150.069)",
+          "oklch(0.39 0.118 150.069)",
+          "oklch(0.51 0.15 150.069)",
+          "oklch(0.63 0.139 150.069)",
+          "oklch(0.75 0.108 150.069)",
+          "oklch(0.86 0.079 150.069)",
+          "oklch(0.95 0.055 150.069)"
+        ]
+      },
+      "uscita": {
+        "role": "tertiary",
+        "displayName": "Rosso Uscita",
+        "canonical": "oklch(0.505 0.213 27.518)",
+        "tonalRamp": [
+          "oklch(0.15 0.073 27.518)",
+          "oklch(0.27 0.114 27.518)",
+          "oklch(0.39 0.155 27.518)",
+          "oklch(0.51 0.196 27.518)",
+          "oklch(0.63 0.183 27.518)",
+          "oklch(0.75 0.141 27.518)",
+          "oklch(0.86 0.103 27.518)",
+          "oklch(0.95 0.073 27.518)"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Rosso distruttivo",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.15 0.083 27.325)",
+          "oklch(0.27 0.13 27.325)",
+          "oklch(0.39 0.177 27.325)",
+          "oklch(0.51 0.224 27.325)",
+          "oklch(0.63 0.209 27.325)",
+          "oklch(0.75 0.161 27.325)",
+          "oklch(0.86 0.118 27.325)",
+          "oklch(0.95 0.083 27.325)"
+        ]
+      },
+      "paper-dark": {
+        "role": "neutral",
+        "displayName": "Carta (scuro)",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Inchiostro (scuro)",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Pulsante primario (scuro)",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "primary-foreground-dark": {
+        "role": "neutral",
+        "displayName": "Testo del primario (scuro)",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "stone-dark": {
+        "role": "neutral",
+        "displayName": "Pietra (scuro)",
+        "canonical": "oklch(0.185 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Grigio di lavoro (scuro)",
+        "canonical": "oklch(0.269 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "muted-ink-dark": {
+        "role": "neutral",
+        "displayName": "Grigio medio (scuro)",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "popover-dark": {
+        "role": "neutral",
+        "displayName": "Popover (scuro)",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Filetto (scuro)",
+        "canonical": "oklch(1 0 0 / 10%)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "input-stroke-dark": {
+        "role": "neutral",
+        "displayName": "Tratto dei campi (scuro)",
+        "canonical": "oklch(1 0 0 / 15%)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ring-dark": {
+        "role": "neutral",
+        "displayName": "Anello (scuro)",
+        "canonical": "oklch(0.556 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.39 0 0)",
+          "oklch(0.51 0 0)",
+          "oklch(0.63 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "entrata-dark": {
+        "role": "secondary",
+        "displayName": "Verde Entrata (scuro)",
+        "canonical": "oklch(0.76 0.14 152)",
+        "tonalRamp": [
+          "oklch(0.15 0.052 152)",
+          "oklch(0.27 0.081 152)",
+          "oklch(0.39 0.111 152)",
+          "oklch(0.51 0.14 152)",
+          "oklch(0.63 0.13 152)",
+          "oklch(0.75 0.101 152)",
+          "oklch(0.86 0.074 152)",
+          "oklch(0.95 0.052 152)"
+        ]
+      },
+      "uscita-dark": {
+        "role": "tertiary",
+        "displayName": "Rosso Uscita (scuro)",
+        "canonical": "oklch(0.72 0.14 24)",
+        "tonalRamp": [
+          "oklch(0.15 0.052 24)",
+          "oklch(0.27 0.081 24)",
+          "oklch(0.39 0.111 24)",
+          "oklch(0.51 0.14 24)",
+          "oklch(0.63 0.13 24)",
+          "oklch(0.75 0.101 24)",
+          "oklch(0.86 0.074 24)",
+          "oklch(0.95 0.052 24)"
+        ]
+      },
+      "destructive-dark": {
+        "role": "tertiary",
+        "displayName": "Rosso distruttivo (scuro)",
+        "canonical": "oklch(0.704 0.191 22.216)",
+        "tonalRamp": [
+          "oklch(0.15 0.069 22.216)",
+          "oklch(0.27 0.108 22.216)",
+          "oklch(0.39 0.148 22.216)",
+          "oklch(0.51 0.187 22.216)",
+          "oklch(0.63 0.174 22.216)",
+          "oklch(0.75 0.135 22.216)",
+          "oklch(0.86 0.099 22.216)",
+          "oklch(0.95 0.069 22.216)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Periodo",
+        "purpose": "Solo il periodo di PeriodoETotali; 48px sotto 1024px."
+      },
+      "headline": {
+        "displayName": "Titolo di pagina",
+        "purpose": "h1 di ogni pagina, preceduto dall'icona da 28px."
+      },
+      "title": {
+        "displayName": "Totale",
+        "purpose": "Cifre dei totali accanto al periodo, tabulari."
+      },
+      "section": {
+        "displayName": "Sezione",
+        "purpose": "Titoli di sezione come «Nuovo movimento»."
+      },
+      "body": {
+        "displayName": "Corpo",
+        "purpose": "Celle, campi, barra laterale, filtri; importi di tabella in 500."
+      },
+      "label": {
+        "displayName": "Etichetta",
+        "purpose": "Intestazioni di colonna, etichette dei totali, note, legende; grigio medio."
+      }
+    },
+    "shadows": [
+      {
+        "name": "selezione-segmentata",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Voce scelta nell'interruttore Tipo e nelle tab Mese / Trimestre."
+      },
+      {
+        "name": "tooltip",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Tooltip dei grafici."
+      },
+      {
+        "name": "popover",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Combobox, menu a tendina, popover."
+      }
+    ],
+    "motion": [
+      {
+        "name": "evidenzia-riga",
+        "value": "1.6s ease-out; ring al 25% fermo fino al 30%, poi sfuma",
+        "purpose": "Riga del Registro o cella del Patrimonio appena salvata. Solo colore."
+      },
+      {
+        "name": "freccia-espandi",
+        "value": "transform 150ms ease-out (solo motion-safe)",
+        "purpose": "Rotazione della freccia delle righe espandibili del Riepilogo."
+      },
+      {
+        "name": "colore",
+        "value": "color, background-color 150ms",
+        "purpose": "Hover di righe, voci e controlli."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Griglia di 12 colonne per periodo e totali."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Barra laterale con nomi (208px), margini 48px, icona del titolo nel margine, periodo a 64px."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "Barra laterale 240px, margini 80px."
+      },
+      {
+        "name": "2xl",
+        "value": "1536px",
+        "purpose": "Saldo allineato al bordo della colonna Importo."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Pulsante primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Inchiostro su carta; al massimo uno per pagina («Aggiungi»).",
+      "html": "<button class=\"ds-btn-primary\">Aggiungi</button>",
+      "css": ".ds-btn-primary { font-family: var(--font-sans, 'Geist Variable', sans-serif); height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms; } .ds-btn-primary:hover { background: color-mix(in oklch, var(--primary) 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Pulsante outline",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Azione secondaria a livello di pagina («Espandi tutto», «Riprova»).",
+      "html": "<button class=\"ds-btn-outline\">Espandi tutto</button>",
+      "css": ".ds-btn-outline { font-family: var(--font-sans, 'Geist Variable', sans-serif); height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms; } .ds-btn-outline:hover { background: var(--muted); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Input con filetto, 32px, etichetta sopra.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Descrizione <span class=\"ds-field-opt\">(facoltativa)</span></span><input class=\"ds-input\" placeholder=\"es. Esselunga\"></label>",
+      "css": ".ds-field { font-family: var(--font-sans, 'Geist Variable', sans-serif); display: flex; flex-direction: column; gap: 6px; width: 260px; } .ds-field-label { font-size: 14px; font-weight: 500; color: var(--foreground); } .ds-field-opt { font-weight: 400; color: var(--muted-foreground); } .ds-input { height: 32px; padding: 4px 10px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); font: inherit; font-size: 14px; transition: border-color 150ms; } .ds-input::placeholder { color: var(--muted-foreground); } .ds-input:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Filtri in testo",
+      "kind": "custom",
+      "refersTo": "filter-text",
+      "description": "Select senza bordo né fondo: grigia al valore predefinito, inchiostro semibold se scelta.",
+      "html": "<div class=\"ds-filters\"><span class=\"ds-filter ds-filter-on\">2026<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></span><span class=\"ds-filter\" tabindex=\"0\">Tutti i mesi<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></span><span class=\"ds-filter\" tabindex=\"0\">Tutte le categorie<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></span></div>",
+      "css": ".ds-filters { font-family: var(--font-sans, 'Geist Variable', sans-serif); display: flex; gap: 8px; } .ds-filter { display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 4px 8px 4px 6px; border-radius: 6px; font-size: 14px; color: var(--muted-foreground); cursor: pointer; transition: color 150ms; } .ds-filter svg { color: var(--muted-foreground); } .ds-filter:hover { color: var(--foreground); } .ds-filter-on { color: var(--foreground); font-weight: 600; } .ds-filter:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Barra laterale",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Fondo pietra, voci in testo, filo d'inchiostro da 2px sulla voce attiva.",
+      "html": "<nav class=\"ds-side\"><span class=\"ds-side-name\">Finanze</span><a class=\"ds-side-item ds-side-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\"/><path d=\"M9.5 8h5\"/><path d=\"M9.5 12H16\"/><path d=\"M9.5 16H14\"/></svg>Registro</a><a class=\"ds-side-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/></svg>Riepilogo annuale</a><a class=\"ds-side-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 18v-7\"/><path d=\"M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/></svg>Patrimonio</a></nav>",
+      "css": ".ds-side { font-family: var(--font-sans, 'Geist Variable', sans-serif); display: flex; flex-direction: column; width: 240px; padding: 20px 0 12px; background: var(--sidebar); color: var(--sidebar-foreground); } .ds-side-name { padding: 0 24px 32px; font-weight: 600; letter-spacing: -0.025em; } .ds-side-item { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 24px; font-size: 14px; color: var(--muted-foreground); text-decoration: none; transition: color 150ms; } .ds-side-item:hover { color: var(--foreground); } .ds-side-item:focus-visible { outline: none; box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); } .ds-side-active { color: var(--foreground); font-weight: 600; } .ds-side-active::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 0; width: 2px; background: var(--foreground); }"
+    },
+    {
+      "name": "Periodo e totali",
+      "kind": "custom",
+      "refersTo": "period-display",
+      "description": "Firma del sistema: periodo a bandiera sinistra, totali a bandiera destra allineati alla base.",
+      "html": "<div class=\"ds-period\"><div><p class=\"ds-period-name\">2026</p><p class=\"ds-period-detail\">10 movimenti</p></div><dl class=\"ds-totals\"><div><dt>Entrate</dt><dd class=\"ds-in\">2.430,00 €</dd></div><div><dt>Uscite</dt><dd class=\"ds-out\">1.077,60 €</dd></div><div><dt>Saldo</dt><dd>+1.352,40 €</dd></div></dl></div>",
+      "css": ".ds-period { font-family: var(--font-sans, 'Geist Variable', sans-serif); display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; width: 720px; color: var(--foreground); } .ds-period-name { margin: 0; font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.04em; } .ds-period-detail { margin: 8px 0 0; font-size: 14px; color: var(--muted-foreground); } .ds-totals { display: flex; gap: 40px; margin: 0; } .ds-totals div { display: flex; flex-direction: column; align-items: flex-end; } .ds-totals dt { font-size: 12px; color: var(--muted-foreground); } .ds-totals dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-in { color: var(--entrata); } .ds-out { color: var(--uscita); }"
+    },
+    {
+      "name": "Tabella dei Movimenti",
+      "kind": "custom",
+      "refersTo": "table-row",
+      "description": "Filetto d'inchiostro sotto le intestazioni, filetti sottili tra le righe, azioni grigie fino a hover o focus.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Data</th><th>Categoria</th><th class=\"ds-num\">Importo</th><th></th></tr></thead><tbody><tr><td>09/12/2026</td><td>Svago</td><td class=\"ds-num ds-out\">−18,00 €</td><td class=\"ds-acts\"><button>Modifica</button><button>Duplica</button><button>Elimina</button></td></tr><tr><td>07/12/2026</td><td>Rimborsi</td><td class=\"ds-num ds-in\">+230,00 €</td><td class=\"ds-acts\"><button>Modifica</button><button>Duplica</button><button>Elimina</button></td></tr></tbody></table>",
+      "css": ".ds-table { font-family: var(--font-sans, 'Geist Variable', sans-serif); width: 640px; border-collapse: collapse; font-size: 14px; color: var(--foreground); } .ds-table th { padding: 8px 12px 8px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--muted-foreground); border-bottom: 1px solid var(--foreground); } .ds-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; } .ds-table tbody tr:last-child td { border-bottom: 0; } .ds-table tbody tr { transition: background-color 150ms; } .ds-table tbody tr:hover { background: color-mix(in oklch, var(--muted) 40%, transparent); } .ds-table .ds-num { text-align: right; font-weight: 500; white-space: nowrap; } .ds-in { color: var(--entrata); } .ds-out { color: var(--uscita); } .ds-acts { width: 224px; padding-left: 16px; text-align: right; white-space: nowrap; color: var(--muted-foreground); } .ds-table tr:hover .ds-acts, .ds-table tr:focus-within .ds-acts { color: var(--foreground); } .ds-acts button { height: 28px; padding: 0 10px; border: 0; border-radius: 4.8px; background: transparent; color: inherit; font: inherit; font-size: 12.8px; font-weight: 500; cursor: pointer; } .ds-acts button:hover { background: var(--muted); } .ds-acts button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Interruttore Tipo",
+      "kind": "chip",
+      "refersTo": "input",
+      "description": "Pozzetto neutro; la voce scelta è su carta con ombra minima e colore del Tipo.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg-on ds-out\" role=\"radio\" aria-checked=\"true\">Uscita</button><button role=\"radio\" aria-checked=\"false\">Entrata</button></div>",
+      "css": ".ds-seg { font-family: var(--font-sans, 'Geist Variable', sans-serif); display: inline-flex; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); box-sizing: border-box; } .ds-seg button { padding: 0 12px; border: 0; border-radius: 4.8px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 14px; cursor: pointer; transition: color 150ms; } .ds-seg button:hover { color: var(--foreground); } .ds-seg .ds-seg-on { background: var(--background); font-weight: 500; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-seg .ds-out { color: var(--uscita); } .ds-seg button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La griglia svizzera dei conti",
+    "overview": "L'ordine viene dalla griglia e dalla scala del testo, non dai contenitori. La pagina è carta bianca su cui l'inchiostro quasi nero disegna titoli, periodi e cifre; un grigio medio porta tutto ciò che è secondario. Nessun riquadro chiuso: la struttura è fatta di allineamenti, di un filetto in inchiostro pieno sotto le intestazioni delle tabelle e di filetti sottili tra le righe. La barra laterale grigio pietra chiaro è l'unica superficie tinta.\n\nLa densità resta quella di un registro: le tabelle restano tabelle, a tutta larghezza, con tutti i dati a schermo, ma con più aria tra i blocchi (32px) e righe leggere. Il segno distintivo è il periodo scritto grande, a bandiera sinistra, con i suoi totali allineati alla base sul lato destro: chi apre la pagina legge subito dove si trova, in che periodo e quanto è entrato e uscito.\n\nIl colore è informazione, mai decorazione: verde per le Entrate, rosso per le Uscite, il colore del segno sulle Variazioni. Non esiste un accento di marca. Rifiutati: la dashboard fintech a card, la barra in alto con le tab, una copia di Things, il look da app mobile, troppo colore, meno dati a schermo.",
+    "keyCharacteristics": [
+      "Barra laterale grigio pietra con voci in testo; la voce attiva ha un filo d'inchiostro da 2px.",
+      "Titolo di pagina da 28px con icona da 28px che, da 1024px, sporge nel margine.",
+      "Periodo da 64px (-0.04em) a bandiera sinistra, totali a bandiera destra allineati alla base.",
+      "Tabelle senza card: filetto in inchiostro sotto le intestazioni, filetti sottili tra le righe.",
+      "Filtri letti come testo; azioni di riga in grigio finché la riga non ha hover o focus.",
+      "Tema chiaro e scuro con gli stessi ruoli."
+    ],
+    "rules": [
+      {
+        "name": "The Amounts-Only Rule",
+        "body": "Il colore compare solo su importi e su ciò che dichiara il Tipo di un importo (segno, interruttore, legenda). Saldo e Patrimonio netto restano in inchiostro col loro segno; solo le Variazioni prendono il colore del segno.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Accent Rule",
+        "body": "Non c'è un colore di marca. Selezione, voce attiva e pulsante primario sono in inchiostro.",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral Container Rule",
+        "body": "Pozzetti, fasce e contenitori senza stato usano solo `muted`, `stone` o `paper`; mai verde, rosso o distruttivo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scale Not Boxes Rule",
+        "body": "Per separare livelli si cambia corpo o peso, non si aggiunge un contenitore.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Ogni cifra in tabella, totale o variazione usa numeri tabulari e si allinea a destra.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "Nulla nel flusso della pagina ha ombra. Un'ombra significa «sopra la pagina» o «scelto».",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do apri ogni pagina con l'icona da 28px e il titolo da 28px, e mostra il periodo con `PeriodoETotali` quando la pagina ha totali.",
+      "Do separa i blocchi con 32px di spazio e le righe con filetti da 1px; usa il filetto d'inchiostro solo sotto le intestazioni.",
+      "Do colora solo gli importi: verde Entrata, rosso Uscita, colore del segno sulle Variazioni; Saldo e Patrimonio netto in inchiostro col segno.",
+      "Do segna la selezione con un filo d'inchiostro da 2px, mai con un fondo colorato.",
+      "Do tieni a riposo in grigio le azioni ripetute su ogni riga e portale in inchiostro a hover o focus.",
+      "Do usa numeri tabulari allineati a destra per ogni cifra.",
+      "Do verifica ogni nuova schermata in chiaro e in scuro: i ruoli sono gli stessi."
+    ],
+    "donts": [
+      "Don't aggiungere un elemento visivo (riquadro, bordo, fondo, divisore, icona, badge, ombra) che non porti né un'informazione né un'azione.",
+      "Don't mettere colori di stato o di marca su contenitori decorativi: pozzetti e fasce usano solo token neutri.",
+      "Don't racchiudere tabelle, totali o grafici in card con bordo, ombra o angoli arrotondati.",
+      "Don't introdurre un colore d'accento o colorare Saldo e Patrimonio netto.",
+      "Don't spostare la navigazione in una barra in alto con le tab.",
+      "Don't ridurre i dati a schermo o le colonne per guadagnare aria: l'aria va tra i blocchi, non dentro le tabelle.",
+      "Don't imitare Things né adottare un look da app mobile.",
+      "Don't mettere ombre su elementi nel flusso della pagina, tranne l'ombra minima della voce scelta in un controllo segmentato."
+    ]
+  }
+}

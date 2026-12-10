@@ -7,7 +7,7 @@ import { ImportoCliccabile, Trattino } from "@/components/riepilogo/ImportoClicc
 import { RigheCategorie } from "@/components/riepilogo/RigheCategorie";
 import { RigheStatistiche } from "@/components/riepilogo/RigheStatistiche";
 import { MESI } from "@/lib/filtro";
-import { coloreSaldo, formattaNumeroConSegno } from "@/lib/formato";
+import { formattaNumeroConSegno } from "@/lib/formato";
 import { type NomiRiepilogo, statoMese } from "@/lib/riepilogo";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +43,7 @@ export function TabellaRiepilogo({
           Riepilogo {anno} per mese, importi in euro. Espandi un mese per la ripartizione per categoria.
         </caption>
         <thead>
-          <tr className="border-b text-xs text-muted-foreground">
+          <tr className="border-b border-foreground text-xs text-muted-foreground">
             <th scope="col" className="sticky left-0 bg-background px-3 py-2 text-left font-medium">
               Mese
             </th>
@@ -89,7 +89,7 @@ export function TabellaRiepilogo({
                 className="text-uscita"
               />
             </td>
-            <td className={cn("px-3 py-2.5 text-right", coloreSaldo(totale.saldo))}>
+            <td className="px-3 py-2.5 text-right">
               {formattaNumeroConSegno(totale.saldo)}
             </td>
             <td />
@@ -167,7 +167,7 @@ function RigaMese({
                 className="text-uscita"
               />
             </td>
-            <td className={cn("px-3 py-2.5 text-right font-medium", coloreSaldo(mese.saldo))}>
+            <td className="px-3 py-2.5 text-right font-semibold">
               {formattaNumeroConSegno(mese.saldo)}
             </td>
             <td className="px-3 py-2.5 text-right text-muted-foreground">

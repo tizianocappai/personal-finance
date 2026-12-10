@@ -131,7 +131,7 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
   }
 
   return (
-    <li className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+    <li className="group/riga flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
       <div className="min-w-32 flex-1">
         <div className="flex items-center gap-2">
           <span className={`truncate ${conto.archiviato ? "text-muted-foreground" : ""}`}>{conto.nome}</span>
@@ -139,7 +139,7 @@ export function RigaConto({ conto, inModifica, onAzione, onFine }: Props) {
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">{conteggioMovimenti(conto.movimenti)}</p>
       </div>
-      <div className="ml-auto flex flex-wrap justify-end gap-0.5">
+      <div className="ml-auto flex flex-wrap justify-end gap-0.5 text-muted-foreground group-hover/riga:text-foreground group-focus-within/riga:text-foreground">
         <Button
           ref={bottoneRinomina}
           variant="ghost"

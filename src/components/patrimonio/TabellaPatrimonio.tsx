@@ -53,7 +53,7 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
   const colonne = patrimonio.periodi.length + 1;
   return (
     // `relative`: i figli `sr-only` (absolute) restano nello scroll invece di allargare la pagina.
-    <div className="relative overflow-x-auto rounded-xl border">
+    <div className="relative overflow-x-auto">
       <table role="grid" className="w-full border-collapse text-sm tabular-nums">
         <caption className="sr-only">
           Patrimonio {patrimonio.anno}:{" "}
@@ -63,7 +63,7 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
           di ogni voce, in euro.
         </caption>
         <thead>
-          <tr className="border-b text-xs text-muted-foreground">
+          <tr className="border-b border-foreground text-xs text-muted-foreground">
             <th scope="col" className="sticky left-0 z-10 min-w-56 bg-background px-3 py-2 text-left font-medium">
               Voce
             </th>
@@ -92,7 +92,7 @@ function Tabella({ patrimonio, categorie, aggiunta, onAggiunta }: Props) {
             {patrimonio.periodi.map((periodo) => (
               <td
                 key={periodo.mese}
-                className={cn("px-3 py-2 text-right align-top", coloreSaldo(periodo.netto ?? 0))}
+                className="px-3 py-2 text-right align-top"
               >
                 {periodo.netto === null ? <Vuoto testo="nessun valore" /> : formattaNumeroConSegno(periodo.netto)}
                 {periodo.parziale && (
