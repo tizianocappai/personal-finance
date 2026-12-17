@@ -125,3 +125,7 @@ Esegue lint, build del frontend, `cargo fmt --check`, `clippy`, i test Rust e ve
 2. Fai commit e crea il tag con lo stesso numero: `git tag v0.2.0 && git push origin main v0.2.0`.
 
 Il workflow `.github/workflows/release.yml` compila l'app universal per macOS e pubblica la Release con `Finanze-macos.app.tar.gz`, `Finanze-macos.dmg`, `install.sh` e `SHA256SUMS`. Se il tag non corrisponde alla versione, si ferma.
+
+## Licenza
+
+[MIT](LICENSE).
