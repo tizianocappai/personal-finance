@@ -121,10 +121,7 @@ Esegue lint, build del frontend, `cargo fmt --check`, `clippy`, i test Rust e ve
 
 ### Pubblicare una versione
 
-1. Aggiorna `version` in `src-tauri/tauri.conf.json` (es. `0.2.0`).
-2. Fai commit e crea il tag con lo stesso numero: `git tag v0.2.0 && git push origin main v0.2.0`.
-
-Il workflow `.github/workflows/release.yml` compila l'app universal per macOS e pubblica la Release con `Finanze-macos.app.tar.gz`, `Finanze-macos.dmg`, `install.sh` e `SHA256SUMS`. Se il tag non corrisponde alla versione, si ferma.
+Si aggiorna `version` in `src-tauri/tauri.conf.json` e si spinge un tag `vX.Y.Z` uguale: il workflow `.github/workflows/release.yml` pubblica la Release. Passi completi: [`docs/rilascio.md`](docs/rilascio.md).
 
 ## Licenza
 
