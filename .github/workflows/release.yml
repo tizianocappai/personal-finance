@@ -1,0 +1,48 @@
+name: release
+
+# Pubblica una Release quando si spinge un tag vX.Y.Z uguale a "version" in src-tauri/tauri.conf.json.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Il tag corrisponde alla versione dell'app
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME, ma tauri.conf.json dice $version"; exit 1; }
+
+      # rust-toolchain.toml fissa la versione; servono entrambi i target per il binario universal.
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg
+
+      # Nomi fissi, così releases/latest/download/<nome> resta stabile tra le versioni.
+      - name: Prepara gli asset
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle
+          mkdir out
+          tar -czf out/Finanze-macos.app.tar.gz -C "$bundle/macos" Finanze.app
+          cp "$bundle"/dmg/*.dmg out/Finanze-macos.dmg
+          cp install.sh out/
+          (cd out && shasum -a 256 Finanze-macos.app.tar.gz Finanze-macos.dmg install.sh > SHA256SUMS)
+
+      - name: Pubblica la Release
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "Finanze $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
