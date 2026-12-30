@@ -4,7 +4,7 @@
 //! Subtotali, totali e netto sono `GROUP BY` in SQL su centesimi interi; qui
 //! si collocano solo nel periodo giusto.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
@@ -167,8 +167,12 @@ pub struct SintesiCategoria {
     /// ha un Valore.
     pub valore: Option<Importo>,
     /// Manca il Valore di una sua Voce che nel periodo esiste. Rende parziale
-    /// anche il Peso.
+    /// anche il Peso e la Variazione.
     pub parziale: bool,
+    /// La Variazione di `valore` dalla stessa partenza della Sintesi; `None`
+    /// senza partenza o se la Categoria non ha Valori alla partenza o nel
+    /// periodo. Parziale se la Categoria lo è nel periodo o alla partenza.
+    pub variazione: Option<Variazione>,
     /// Il Peso: `valore` in millesimi del totale del suo lato nel periodo
     /// (500 = 50,0 %), arrotondato al più vicino; `None` senza `valore` o se
     /// il totale del lato è zero o assente.
@@ -295,7 +299,7 @@ pub(crate) fn annuale(
     copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
     let sintesi = sintesi(conn, anno, corrente, &periodi, &lati)?;
     if let Some(sintesi) = &sintesi {
-        sintesi_categorie(&periodi, sintesi, &mut lati);
+        sintesi_categorie(conn, anno, &periodi, sintesi, &mut lati)?;
     }
     Ok(PatrimonioAnnuale {
         anno,
@@ -771,32 +775,105 @@ fn sintesi(
     }))
 }
 
-/// Valore, parzialità e Peso di ogni Categoria patrimoniale nel periodo della
-/// Sintesi. Una Categoria è parziale se una delle Voci mancanti del periodo è
-/// sua.
+/// Valore, parzialità, Variazione e Peso di ogni Categoria patrimoniale nel
+/// periodo della Sintesi. La Variazione parte dalla stessa partenza della
+/// Sintesi.
 fn sintesi_categorie(
+    conn: &Connection,
+    anno: i32,
     periodi: &[PeriodoPatrimonio],
     sintesi: &SintesiPatrimonio,
     lati: &mut [LatoPatrimonio],
-) {
+) -> Result<(), Errore> {
     let indice = usize::try_from(sintesi.periodo).expect("al più 12 periodi");
-    let mancanti = &periodi[indice].voci_mancanti;
+    let dicembre_precedente = match (sintesi.netto_di_partenza, sintesi.periodo_di_partenza) {
+        (Some(_), None) => categorie_del_mese(conn, anno - 1, 12)?,
+        _ => HashMap::new(),
+    };
     for lato in lati {
         let totale = lato.totali[indice].map(Importo::centesimi);
         for categoria in &mut lato.categorie {
             let valore = categoria.subtotali[indice];
+            let parziale = parziale_nel_periodo(categoria, &periodi[indice]);
+            let partenza = match (sintesi.netto_di_partenza, sintesi.periodo_di_partenza) {
+                (Some(_), None) => dicembre_precedente.get(&categoria.id).copied(),
+                (_, Some(primo)) => {
+                    let primo = usize::try_from(primo).expect("al più 12 periodi");
+                    categoria.subtotali[primo].map(|v| {
+                        (
+                            v.centesimi(),
+                            parziale_nel_periodo(categoria, &periodi[primo]),
+                        )
+                    })
+                }
+                (None, None) => None,
+            };
             categoria.sintesi = Some(SintesiCategoria {
                 valore,
-                parziale: categoria
-                    .voci
-                    .iter()
-                    .any(|v| mancanti.iter().any(|m| m.id == v.id)),
+                parziale,
+                variazione: variazione(valore.map(|v| (v.centesimi(), parziale)), partenza),
                 peso_per_mille: valore
                     .zip(totale)
                     .and_then(|(valore, totale)| per_mille(valore.centesimi(), totale)),
             });
         }
     }
+    Ok(())
+}
+
+/// Una delle Voci mancanti del periodo è della Categoria.
+fn parziale_nel_periodo(
+    categoria: &CategoriaPatrimonioAnnuale,
+    periodo: &PeriodoPatrimonio,
+) -> bool {
+    categoria
+        .voci
+        .iter()
+        .any(|v| periodo.voci_mancanti.iter().any(|m| m.id == v.id))
+}
+
+/// Per ogni Categoria patrimoniale con Valori nel mese, `(valore, parziale)`:
+/// la somma dei Valori delle sue Voci e se manca il Valore di una sua Voce
+/// che nel mese esiste, con la stessa regola di esistenza di [`parziali`].
+fn categorie_del_mese(
+    conn: &Connection,
+    anno: i32,
+    mese: u32,
+) -> Result<HashMap<i64, (i64, bool)>, Errore> {
+    let esistenze = esistenze(conn)?;
+    let mese_assoluto = mese_assoluto(anno, mese);
+    let mut stmt = conn.prepare(
+        "SELECT v.id, v.categoria_id, x.centesimi
+         FROM voce_patrimoniale v
+         LEFT JOIN valore x ON x.voce_id = v.id AND x.anno = ?1 AND x.mese = ?2",
+    )?;
+    let righe = stmt
+        .query_map(params![anno, mese], |riga| {
+            Ok((
+                riga.get::<_, i64>(0)?,
+                riga.get::<_, i64>(1)?,
+                riga.get::<_, Option<i64>>(2)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut valori: HashMap<i64, i64> = HashMap::new();
+    let mut parziali = HashSet::new();
+    for (voce, categoria, centesimi) in righe {
+        match centesimi {
+            Some(centesimi) => *valori.entry(categoria).or_default() += centesimi,
+            None if esistenze
+                .get(&voce)
+                .is_some_and(|e| e.esiste_in(mese_assoluto)) =>
+            {
+                parziali.insert(categoria);
+            }
+            None => {}
+        }
+    }
+    Ok(valori
+        .into_iter()
+        .map(|(categoria, valore)| (categoria, (valore, parziali.contains(&categoria))))
+        .collect())
 }
 
 /// Da dove parte la variazione della Sintesi: dicembre dell'anno precedente

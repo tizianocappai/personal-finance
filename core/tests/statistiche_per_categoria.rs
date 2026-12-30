@@ -1,7 +1,7 @@
 //! Statistiche per categoria: per ogni Categoria patrimoniale dell'anno, il
-//! Valore e il Peso nel periodo della Sintesi del Patrimonio.
+//! Valore, la Variazione e il Peso nel periodo della Sintesi del Patrimonio.
 
-use pf_core::{CategoriaPatrimonioAnnuale, Finanze, Importo, PatrimonioAnnuale, Vista};
+use pf_core::{CategoriaPatrimonioAnnuale, Finanze, Importo, PatrimonioAnnuale, Variazione, Vista};
 
 fn finanze() -> Finanze {
     Finanze::in_memoria().expect("apertura in memoria")
@@ -252,4 +252,230 @@ fn una_categoria_archiviata_con_una_voce_chiusa_nell_anno_ha_le_sue_statistiche(
         .expect("lettura");
     assert_eq!(valore(&gennaio, "Veicoli"), Some(100_000));
     assert_eq!(peso(&gennaio, "Veicoli"), Some(250));
+}
+
+fn variazione_di(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<Variazione> {
+    categoria(patrimonio, nome)
+        .sintesi
+        .as_ref()
+        .expect("sintesi della categoria")
+        .variazione
+}
+
+fn variazione(delta: i64, per_mille: Option<i64>, parziale: bool) -> Option<Variazione> {
+    Some(Variazione {
+        delta,
+        per_mille,
+        parziale,
+    })
+}
+
+#[test]
+fn la_variazione_di_ogni_categoria_parte_da_dicembre_dell_anno_prima() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2025, 12, "2.000");
+    imposta(&mut finanze, etf, 2025, 12, "1.000");
+    imposta(&mut finanze, mutuo, 2025, 12, "80.000");
+    // Gennaio non è la partenza: dicembre dell'anno prima ha Valori.
+    imposta(&mut finanze, conto, 2026, 1, "9.999");
+    imposta(&mut finanze, etf, 2026, 1, "9.999");
+    imposta(&mut finanze, mutuo, 2026, 1, "99.999");
+    imposta(&mut finanze, conto, 2026, 6, "2.500");
+    imposta(&mut finanze, etf, 2026, 6, "900");
+    imposta(&mut finanze, mutuo, 2026, 6, "76.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 6, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(50_000, Some(250), false)
+    );
+    assert_eq!(
+        variazione_di(&patrimonio, "Investimenti"),
+        variazione(-10_000, Some(-100), false)
+    );
+    // Passività positive: il debito che cala ha delta negativo.
+    assert_eq!(
+        variazione_di(&patrimonio, "Mutui"),
+        variazione(-400_000, Some(-50), false)
+    );
+}
+
+#[test]
+fn senza_valori_a_dicembre_la_variazione_parte_dal_primo_periodo_con_un_netto() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 2, "1.000");
+    imposta(&mut finanze, conto, 2026, 5, "1.200");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 6, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(20_000, Some(200), false)
+    );
+}
+
+#[test]
+fn una_categoria_senza_valori_alla_partenza_non_ha_variazione() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2025, 12, "1.000");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, etf, 2026, 3, "500");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 3, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Investimenti"), Some(50_000));
+    assert_eq!(variazione_di(&patrimonio, "Investimenti"), None);
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(0, Some(0), false)
+    );
+}
+
+#[test]
+fn una_categoria_senza_valori_nel_periodo_non_ha_variazione() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, etf, 2026, 1, "500");
+    imposta(&mut finanze, conto, 2026, 2, "1.000");
+    finanze.chiudi_voce_patrimoniale(etf).expect("chiusura");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 2, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Investimenti"), None);
+    assert_eq!(variazione_di(&patrimonio, "Investimenti"), None);
+}
+
+#[test]
+fn senza_partenza_nessuna_categoria_ha_variazione() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 4, "1.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 6, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Liquidità"), Some(100_000));
+    assert_eq!(variazione_di(&patrimonio, "Liquidità"), None);
+}
+
+#[test]
+fn con_partenza_a_zero_c_e_il_delta_ma_non_la_percentuale() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2025, 12, "1.000");
+    imposta(&mut finanze, etf, 2025, 12, "0");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, etf, 2026, 1, "300");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 1, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        variazione_di(&patrimonio, "Investimenti"),
+        variazione(30_000, None, false)
+    );
+}
+
+#[test]
+fn la_variazione_e_parziale_se_la_categoria_lo_e_nel_periodo() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, deposito, 2026, 1, "1.000");
+    imposta(&mut finanze, etf, 2026, 1, "1.000");
+    imposta(&mut finanze, conto, 2026, 2, "1.500");
+    imposta(&mut finanze, etf, 2026, 2, "1.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 2, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(-50_000, Some(-250), true)
+    );
+    assert_eq!(
+        variazione_di(&patrimonio, "Investimenti"),
+        variazione(0, Some(0), false)
+    );
+}
+
+#[test]
+fn la_variazione_e_parziale_se_la_categoria_lo_e_a_dicembre_dell_anno_prima() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, deposito, 2025, 11, "500");
+    imposta(&mut finanze, conto, 2025, 12, "1.000");
+    imposta(&mut finanze, etf, 2025, 12, "1.000");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, deposito, 2026, 3, "500");
+    imposta(&mut finanze, etf, 2026, 3, "1.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 3, Vista::Mese)
+        .expect("lettura");
+
+    assert!(!parziale(&patrimonio, "Liquidità"));
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(50_000, Some(500), true)
+    );
+    assert_eq!(
+        variazione_di(&patrimonio, "Investimenti"),
+        variazione(0, Some(0), false)
+    );
+}
+
+#[test]
+fn la_variazione_e_parziale_se_la_categoria_lo_e_nel_primo_periodo_con_un_netto() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    // Dicembre senza Valori: la partenza è gennaio, dove il conto deposito
+    // esiste senza Valore.
+    imposta(&mut finanze, deposito, 2025, 11, "500");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, conto, 2026, 4, "1.000");
+    imposta(&mut finanze, deposito, 2026, 4, "500");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 4, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        patrimonio
+            .sintesi
+            .as_ref()
+            .and_then(|s| s.periodo_di_partenza),
+        Some(0)
+    );
+    assert!(!parziale(&patrimonio, "Liquidità"));
+    assert_eq!(
+        variazione_di(&patrimonio, "Liquidità"),
+        variazione(50_000, Some(500), true)
+    );
 }
