@@ -216,8 +216,8 @@ fn statistiche(mesi: &[MeseRiepilogo], mesi_chiusi: u32) -> Option<StatisticheMe
 }
 
 /// Media, mediana ed estremi di `(mese, centesimi)` in ordine di mese, non
-/// vuoto.
-fn statistica(valori: Vec<(u32, i64)>) -> Statistica {
+/// vuoto. Il Patrimonio la usa con la posizione del periodo al posto del mese.
+pub(crate) fn statistica(valori: Vec<(u32, i64)>) -> Statistica {
     let n = valori.len() as i64;
     let estremo = |(mese, importo): (u32, i64)| Estremo { importo, mese };
     // `min_by_key`/`max_by_key` danno l'ultimo a parità per il massimo:

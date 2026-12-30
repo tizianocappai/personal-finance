@@ -253,3 +253,132 @@ fn una_categoria_archiviata_con_una_voce_chiusa_nell_anno_ha_le_sue_statistiche(
     assert_eq!(valore(&gennaio, "Veicoli"), Some(100_000));
     assert_eq!(peso(&gennaio, "Veicoli"), Some(250));
 }
+
+/// Media, mediana, (massimo, periodo) e (minimo, periodo), in centesimi.
+type Statistiche = (i64, i64, (i64, u32), (i64, u32));
+
+/// Le statistiche annuali della categoria.
+fn statistiche(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<Statistiche> {
+    categoria(patrimonio, nome).statistiche.as_ref().map(|s| {
+        (
+            s.media,
+            s.mediana,
+            (s.massimo.importo, s.massimo.periodo),
+            (s.minimo.importo, s.minimo.periodo),
+        )
+    })
+}
+
+#[test]
+fn le_statistiche_annuali_ignorano_i_periodi_futuri() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 1, "100");
+    imposta(&mut finanze, conto, 2026, 2, "300");
+    imposta(&mut finanze, conto, 2026, 3, "200");
+    // Dicembre è futuro a ottobre: non conta.
+    imposta(&mut finanze, conto, 2026, 12, "9.999");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 10, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        statistiche(&patrimonio, "Liquidità"),
+        Some((20_000, 20_000, (30_000, 1), (10_000, 0)))
+    );
+}
+
+#[test]
+fn le_statistiche_annuali_ignorano_i_periodi_vuoti_e_quelli_parziali() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 1, "100");
+    imposta(&mut finanze, deposito, 2026, 1, "50");
+    // Marzo è parziale per la Liquidità: il deposito manca e il minimo non
+    // crolla a 10 €.
+    imposta(&mut finanze, conto, 2026, 3, "10");
+    imposta(&mut finanze, conto, 2026, 4, "100,01");
+    imposta(&mut finanze, deposito, 2026, 4, "50");
+    // Gennaio–marzo l'ETF non esiste ancora: vuoti, non zero.
+    imposta(&mut finanze, etf, 2026, 4, "500");
+    imposta(&mut finanze, etf, 2026, 5, "700");
+    imposta(&mut finanze, etf, 2026, 6, "600");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 6, Vista::Mese)
+        .expect("lettura");
+
+    // Mediana pari: media di 150,00 e 150,01, arrotondata al centesimo.
+    assert_eq!(
+        statistiche(&patrimonio, "Liquidità"),
+        Some((15_001, 15_001, (15_001, 3), (15_000, 0)))
+    );
+    assert_eq!(
+        statistiche(&patrimonio, "Investimenti"),
+        Some((60_000, 60_000, (70_000, 4), (50_000, 3)))
+    );
+}
+
+#[test]
+fn a_parita_massimo_e_minimo_cadono_nel_primo_periodo() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 1, "100");
+    imposta(&mut finanze, conto, 2026, 2, "300");
+    imposta(&mut finanze, conto, 2026, 3, "100");
+    imposta(&mut finanze, conto, 2026, 4, "300");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 4, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(
+        statistiche(&patrimonio, "Liquidità"),
+        Some((20_000, 20_000, (30_000, 1), (10_000, 0)))
+    );
+}
+
+#[test]
+fn una_categoria_senza_periodi_validi_non_ha_statistiche_annuali() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    // La Liquidità ha Valori solo in un periodo parziale.
+    imposta(&mut finanze, deposito, 2025, 12, "50");
+    imposta(&mut finanze, conto, 2026, 1, "100");
+    // L'ETF ha solo un Valore futuro.
+    imposta(&mut finanze, etf, 2026, 12, "500");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 1, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(statistiche(&patrimonio, "Liquidità"), None);
+    assert_eq!(statistiche(&patrimonio, "Investimenti"), None);
+}
+
+#[test]
+fn in_vista_trimestre_le_statistiche_annuali_usano_i_trimestri() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    imposta(&mut finanze, conto, 2026, 3, "100");
+    imposta(&mut finanze, conto, 2026, 6, "300");
+    // Agosto non chiude un trimestre: non conta.
+    imposta(&mut finanze, conto, 2026, 8, "9.999");
+    imposta(&mut finanze, conto, 2026, 9, "250");
+    // Il quarto trimestre è futuro a ottobre.
+    imposta(&mut finanze, conto, 2026, 12, "1");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 10, Vista::Trimestre)
+        .expect("lettura");
+
+    assert_eq!(
+        statistiche(&patrimonio, "Liquidità"),
+        Some((21_667, 25_000, (30_000, 1), (10_000, 0)))
+    );
+}
