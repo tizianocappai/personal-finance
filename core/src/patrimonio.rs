@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::mese_corrente::MeseCorrente;
-use crate::{Errore, Importo, Lato, valore};
+use crate::{Errore, Importo, Lato, riepilogo, valore};
 
 /// Il Patrimonio di un anno: i periodi (colonne) e, per lato, le Categorie
 /// patrimoniali con le loro Voci (righe).
@@ -155,6 +155,35 @@ pub struct CategoriaPatrimonioAnnuale {
     /// Le Statistiche per categoria nel periodo della Sintesi del Patrimonio;
     /// `None` se l'anno non ha Sintesi.
     pub sintesi: Option<SintesiCategoria>,
+    /// Le Statistiche per categoria sull'anno; `None` se nessun periodo è
+    /// valido (non futuro, con Valori e non parziale per la Categoria).
+    pub statistiche: Option<StatisticheCategoria>,
+}
+
+/// Media, mediana, massimo e minimo del Valore di una Categoria patrimoniale
+/// sui periodi validi dell'anno: non futuri, con Valori e non parziali per la
+/// Categoria (un periodo vuoto non vale zero, ADR 0004).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct StatisticheCategoria {
+    /// In centesimi, arrotondata al più vicino (metà lontano da zero).
+    pub media: i64,
+    /// In centesimi; con un numero pari di periodi, la media dei due
+    /// centrali, arrotondata come `media`.
+    pub mediana: i64,
+    pub massimo: EstremoCategoria,
+    pub minimo: EstremoCategoria,
+}
+
+/// Il massimo o il minimo del Valore di una Categoria e il periodo in cui
+/// cade; a parità, il primo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct EstremoCategoria {
+    /// In centesimi.
+    pub importo: i64,
+    /// Posizione in [`PatrimonioAnnuale::periodi`].
+    pub periodo: u32,
 }
 
 /// La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`]: la
@@ -301,6 +330,7 @@ pub(crate) fn annuale(
     if let Some(sintesi) = &sintesi {
         sintesi_categorie(conn, anno, &periodi, sintesi, &mut lati)?;
     }
+    statistiche_categorie(anno, corrente, &periodi, &mut lati);
     Ok(PatrimonioAnnuale {
         anno,
         vista,
@@ -406,6 +436,7 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
                 voci: Vec::new(),
                 subtotali: vec![None; periodi],
                 sintesi: None,
+                statistiche: None,
             });
         }
         let categoria = categorie.last_mut().expect("appena aggiunta");
@@ -874,6 +905,43 @@ fn categorie_del_mese(
         .into_iter()
         .map(|(categoria, valore)| (categoria, (valore, parziali.contains(&categoria))))
         .collect())
+}
+
+/// Le statistiche annuali di ogni Categoria patrimoniale sui suoi periodi
+/// validi: non futuri, con un subtotale e senza sue Voci mancanti.
+fn statistiche_categorie(
+    anno: i32,
+    corrente: MeseCorrente,
+    periodi: &[PeriodoPatrimonio],
+    lati: &mut [LatoPatrimonio],
+) {
+    for categoria in lati.iter_mut().flat_map(|l| &mut l.categorie) {
+        let validi: Vec<(u32, i64)> = periodi
+            .iter()
+            .zip(&categoria.subtotali)
+            .enumerate()
+            .filter(|(_, (periodo, _))| !corrente.precede(anno, periodo.mese))
+            .filter(|(_, (periodo, _))| !parziale_nel_periodo(categoria, periodo))
+            .filter_map(|(i, (_, subtotale))| {
+                let i = u32::try_from(i).expect("al più 12 periodi");
+                subtotale.map(|s| (i, s.centesimi()))
+            })
+            .collect();
+        categoria.statistiche = (!validi.is_empty()).then(|| {
+            // Il «mese» di `Statistica` qui è la posizione del periodo.
+            let s = riepilogo::statistica(validi);
+            let estremo = |e: riepilogo::Estremo| EstremoCategoria {
+                importo: e.importo,
+                periodo: e.mese,
+            };
+            StatisticheCategoria {
+                media: s.media,
+                mediana: s.mediana,
+                massimo: estremo(s.massimo),
+                minimo: estremo(s.minimo),
+            }
+        });
+    }
 }
 
 /// Da dove parte la variazione della Sintesi: dicembre dell'anno precedente

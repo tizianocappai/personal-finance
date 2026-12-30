@@ -1,4 +1,5 @@
 import type { CategoriaPatrimonioAnnuale } from "@/bindings/CategoriaPatrimonioAnnuale";
+import type { EstremoCategoria } from "@/bindings/EstremoCategoria";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
@@ -11,8 +12,10 @@ const ID_TITOLO = "titolo-statistiche-per-categoria";
 /**
  * Statistiche per categoria: una riga per Categoria patrimoniale dell'anno,
  * divise tra Attività e Passività, con Valore, Variazione (dalla stessa
- * partenza della Sintesi) e Peso nel periodo della Sintesi del Patrimonio. Tutto arriva già calcolato da `core`; senza Sintesi
- * non c'è nulla da mostrare.
+ * partenza della Sintesi) e Peso nel periodo della Sintesi del Patrimonio e
+ * media, mediana, massimo e minimo sull'anno. Tutto arriva già calcolato da
+ * `core`; senza Sintesi non c'è nulla da mostrare: nessun periodo non futuro
+ * ha Valori, quindi nemmeno le statistiche annuali.
  */
 export function StatistichePerCategoria({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
   const { sintesi, anno, periodi, lati } = patrimonio;
@@ -25,8 +28,11 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
         Statistiche per categoria
       </h2>
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-sm border-collapse text-sm tabular-nums">
-          <caption className="sr-only">Valore, variazione da inizio anno e peso sul lato di ogni categoria patrimoniale, {nome}.</caption>
+        <table className="w-full min-w-3xl border-collapse text-sm tabular-nums">
+          <caption className="sr-only">
+            Valore, variazione da inizio anno e peso sul lato di ogni categoria patrimoniale, {nome}; media, mediana,
+            massimo e minimo nell'anno.
+          </caption>
           <thead>
             <tr className="border-b border-foreground text-xs text-muted-foreground">
               <th scope="col" className="sticky left-0 bg-background px-3 py-2 text-left font-medium">
@@ -41,6 +47,11 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
               <th scope="col" className="px-3 py-2 text-right font-medium">
                 Peso
               </th>
+              {["Media", "Mediana", "Massimo", "Minimo"].map((nome) => (
+                <th key={nome} scope="col" className="px-3 py-2 text-right font-medium">
+                  {nome}
+                </th>
+              ))}
             </tr>
           </thead>
           {lati
@@ -50,7 +61,7 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
                 <tr>
                   <th
                     scope="rowgroup"
-                    colSpan={4}
+                    colSpan={8}
                     className="sticky left-0 bg-background px-3 pt-4 pb-1 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                   >
                     {NOMI_LATO[lato.lato]}
@@ -60,6 +71,7 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
                   <RigaCategoria
                     key={categoria.id}
                     categoria={categoria}
+                    periodi={periodi}
                     periodo={periodo}
                     nome={nome}
                     passivita={lato.lato === "passivita"}
@@ -75,21 +87,24 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
 
 /**
  * Una Categoria: nome, Valore (con l'avviso se parziale), Variazione (colore
- * del segno invertito per le Passività) e Peso; trattino dove manca.
+ * del segno invertito per le Passività), Peso e statistiche annuali; trattino
+ * dove manca.
  */
 function RigaCategoria({
   categoria,
+  periodi,
   periodo,
   nome,
   passivita,
 }: {
   categoria: CategoriaPatrimonioAnnuale;
+  periodi: PeriodoPatrimonio[];
   periodo: PeriodoPatrimonio;
   nome: string;
   passivita: boolean;
 }) {
-  const variazione = categoria.sintesi?.variazione ?? null;
-  const sintesi = categoria.sintesi;
+  const { sintesi, statistiche } = categoria;
+  const variazione = sintesi?.variazione ?? null;
   const idVoci = new Set(categoria.voci.map((v) => v.id));
   return (
     <tr className="border-b">
@@ -126,6 +141,34 @@ function RigaCategoria({
       <td className="px-3 py-2.5 text-right">
         {sintesi?.pesoPerMille == null ? <SenzaValori /> : formattaPerMille(sintesi.pesoPerMille)}
       </td>
+      <td className="px-3 py-2.5 text-right">
+        {statistiche ? formattaEuro(statistiche.media) : <SenzaValori />}
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        {statistiche ? formattaEuro(statistiche.mediana) : <SenzaValori />}
+      </td>
+      <CellaEstremo estremo={statistiche?.massimo} periodi={periodi} />
+      <CellaEstremo estremo={statistiche?.minimo} periodi={periodi} />
     </tr>
+  );
+}
+
+/** Massimo o minimo e, abbreviato, il periodo in cui cade (per esteso allo screen reader); trattino senza valore. */
+function CellaEstremo({ estremo, periodi }: { estremo: EstremoCategoria | undefined; periodi: PeriodoPatrimonio[] }) {
+  const periodo = estremo ? periodi[estremo.periodo] : undefined;
+  return (
+    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+      {!estremo || !periodo ? (
+        <SenzaValori />
+      ) : (
+        <>
+          {formattaEuro(estremo.importo)}
+          <span aria-hidden="true" className="ml-1.5 text-xs text-muted-foreground">
+            · {periodo.trimestre === null ? nomePeriodo(periodo).slice(0, 3).toLowerCase() : `T${periodo.trimestre}`}
+          </span>
+          <span className="sr-only">, {nomePeriodo(periodo).toLowerCase()}</span>
+        </>
+      )}
+    </td>
   );
 }
