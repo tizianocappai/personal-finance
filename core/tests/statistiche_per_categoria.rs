@@ -1,0 +1,255 @@
+//! Statistiche per categoria: per ogni Categoria patrimoniale dell'anno, il
+//! Valore e il Peso nel periodo della Sintesi del Patrimonio.
+
+use pf_core::{CategoriaPatrimonioAnnuale, Finanze, Importo, PatrimonioAnnuale, Vista};
+
+fn finanze() -> Finanze {
+    Finanze::in_memoria().expect("apertura in memoria")
+}
+
+/// Crea una Voce nella Categoria patrimoniale predefinita indicata e ne
+/// restituisce l'id.
+fn crea_voce(finanze: &mut Finanze, nome: &str, nome_categoria: &str) -> i64 {
+    let categoria = finanze
+        .elenca_categorie_patrimoniali()
+        .expect("elenco")
+        .into_iter()
+        .find(|c| c.nome == nome_categoria)
+        .expect("categoria patrimoniale presente");
+    finanze
+        .crea_voce_patrimoniale(nome, categoria.id)
+        .expect("creazione voce")
+        .id
+}
+
+fn imposta(finanze: &mut Finanze, voce_id: i64, anno: i32, mese: u32, importo: &str) {
+    finanze
+        .imposta_valore(voce_id, anno, mese, importo)
+        .expect("impostazione valore");
+}
+
+/// La Categoria patrimoniale dell'anno col nome indicato.
+fn categoria<'a>(patrimonio: &'a PatrimonioAnnuale, nome: &str) -> &'a CategoriaPatrimonioAnnuale {
+    patrimonio
+        .lati
+        .iter()
+        .flat_map(|l| &l.categorie)
+        .find(|c| c.nome == nome)
+        .expect("categoria nell'anno")
+}
+
+fn valore(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<i64> {
+    categoria(patrimonio, nome)
+        .sintesi
+        .as_ref()
+        .expect("sintesi della categoria")
+        .valore
+        .map(Importo::centesimi)
+}
+
+fn peso(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<i64> {
+    categoria(patrimonio, nome)
+        .sintesi
+        .as_ref()
+        .expect("sintesi della categoria")
+        .peso_per_mille
+}
+
+fn parziale(patrimonio: &PatrimonioAnnuale, nome: &str) -> bool {
+    categoria(patrimonio, nome)
+        .sintesi
+        .as_ref()
+        .expect("sintesi della categoria")
+        .parziale
+}
+
+#[test]
+fn ogni_categoria_ha_valore_e_peso_nel_periodo_della_sintesi() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    let fondo = crea_voce(&mut finanze, "Fondo pensione", "Previdenza");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    imposta(&mut finanze, deposito, 2026, 3, "999");
+    imposta(&mut finanze, conto, 2026, 9, "3.000");
+    imposta(&mut finanze, deposito, 2026, 9, "2.000");
+    imposta(&mut finanze, etf, 2026, 9, "3.000");
+    imposta(&mut finanze, fondo, 2026, 9, "2.000");
+    imposta(&mut finanze, mutuo, 2026, 9, "80.000");
+    // Dicembre è futuro a ottobre: il suo Valore non conta.
+    imposta(&mut finanze, conto, 2026, 12, "99.999");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 10, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Liquidità"), Some(500_000));
+    assert_eq!(valore(&patrimonio, "Investimenti"), Some(300_000));
+    assert_eq!(valore(&patrimonio, "Previdenza"), Some(200_000));
+    assert_eq!(valore(&patrimonio, "Mutui"), Some(8_000_000));
+    // 50 % + 30 % + 20 % = 100 % delle Attività.
+    assert_eq!(peso(&patrimonio, "Liquidità"), Some(500));
+    assert_eq!(peso(&patrimonio, "Investimenti"), Some(300));
+    assert_eq!(peso(&patrimonio, "Previdenza"), Some(200));
+    assert_eq!(peso(&patrimonio, "Mutui"), Some(1000));
+    assert!(!parziale(&patrimonio, "Liquidità"));
+}
+
+#[test]
+fn una_categoria_con_una_voce_mancante_e_parziale_e_mostra_lo_stesso_il_valore() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let deposito = crea_voce(&mut finanze, "Conto deposito", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, deposito, 2026, 1, "500");
+    imposta(&mut finanze, etf, 2026, 1, "500");
+    imposta(&mut finanze, conto, 2026, 2, "1.500");
+    imposta(&mut finanze, etf, 2026, 2, "500");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Liquidità"), Some(150_000));
+    assert!(parziale(&patrimonio, "Liquidità"));
+    assert_eq!(peso(&patrimonio, "Liquidità"), Some(750));
+    assert!(!parziale(&patrimonio, "Investimenti"));
+}
+
+#[test]
+fn una_voce_chiusa_che_esiste_nel_periodo_senza_valore_rende_parziale_la_categoria() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let vecchio = crea_voce(&mut finanze, "Vecchio conto", "Liquidità");
+    imposta(&mut finanze, vecchio, 2026, 1, "100");
+    imposta(&mut finanze, vecchio, 2026, 6, "100");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, conto, 2026, 3, "1.000");
+    finanze.chiudi_voce_patrimoniale(vecchio).expect("chiusura");
+
+    let marzo = finanze
+        .patrimonio_annuale(2026, 2026, 3, Vista::Mese)
+        .expect("lettura");
+    assert!(
+        parziale(&marzo, "Liquidità"),
+        "a marzo la Voce chiusa esiste"
+    );
+
+    imposta(&mut finanze, conto, 2026, 7, "1.000");
+    let luglio = finanze
+        .patrimonio_annuale(2026, 2026, 7, Vista::Mese)
+        .expect("lettura");
+    assert!(
+        !parziale(&luglio, "Liquidità"),
+        "dopo l'ultimo Valore la Voce chiusa non esiste più"
+    );
+}
+
+#[test]
+fn una_categoria_senza_valori_nel_periodo_non_ha_valore_ne_peso() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Investimenti"), None);
+    assert_eq!(peso(&patrimonio, "Investimenti"), None);
+    assert!(!parziale(&patrimonio, "Investimenti"));
+    assert_eq!(peso(&patrimonio, "Liquidità"), Some(1000));
+}
+
+#[test]
+fn con_il_totale_del_lato_a_zero_non_c_e_peso() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let mutuo = crea_voce(&mut finanze, "Mutuo casa", "Mutui");
+    imposta(&mut finanze, conto, 2026, 1, "1.000");
+    imposta(&mut finanze, mutuo, 2026, 1, "0");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(valore(&patrimonio, "Mutui"), Some(0));
+    assert_eq!(peso(&patrimonio, "Mutui"), None);
+}
+
+#[test]
+fn un_anno_senza_sintesi_non_ha_statistiche_per_categoria() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    // Solo un Valore futuro: nessun periodo ha un netto.
+    imposta(&mut finanze, conto, 2026, 12, "1.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 6, Vista::Mese)
+        .expect("lettura");
+
+    assert_eq!(patrimonio.sintesi, None);
+    assert_eq!(categoria(&patrimonio, "Liquidità").sintesi, None);
+}
+
+#[test]
+fn in_vista_trimestre_il_periodo_e_il_trimestre_della_sintesi() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let etf = crea_voce(&mut finanze, "ETF", "Investimenti");
+    imposta(&mut finanze, conto, 2026, 6, "1.000");
+    imposta(&mut finanze, etf, 2026, 6, "3.000");
+    // Agosto non chiude un trimestre: non conta.
+    imposta(&mut finanze, conto, 2026, 8, "9.000");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 8, Vista::Trimestre)
+        .expect("lettura");
+
+    assert_eq!(patrimonio.sintesi.as_ref().map(|s| s.periodo), Some(1));
+    assert_eq!(valore(&patrimonio, "Liquidità"), Some(100_000));
+    assert_eq!(peso(&patrimonio, "Liquidità"), Some(250));
+    assert_eq!(peso(&patrimonio, "Investimenti"), Some(750));
+}
+
+#[test]
+fn una_categoria_archiviata_con_una_voce_chiusa_nell_anno_ha_le_sue_statistiche() {
+    let mut finanze = finanze();
+    let conto = crea_voce(&mut finanze, "Conto corrente", "Liquidità");
+    let auto = crea_voce(&mut finanze, "Auto", "Veicoli");
+    imposta(&mut finanze, conto, 2026, 1, "3.000");
+    imposta(&mut finanze, auto, 2026, 1, "1.000");
+    imposta(&mut finanze, conto, 2026, 2, "3.000");
+    finanze.chiudi_voce_patrimoniale(auto).expect("chiusura");
+    let veicoli = categoria(
+        &finanze
+            .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+            .expect("lettura"),
+        "Veicoli",
+    )
+    .id;
+    finanze
+        .archivia_categoria_patrimoniale(veicoli)
+        .expect("archiviazione");
+
+    let patrimonio = finanze
+        .patrimonio_annuale(2026, 2026, 12, Vista::Mese)
+        .expect("lettura");
+
+    assert!(categoria(&patrimonio, "Veicoli").archiviata);
+    assert_eq!(
+        valore(&patrimonio, "Veicoli"),
+        None,
+        "febbraio senza Valori"
+    );
+    assert!(!parziale(&patrimonio, "Veicoli"));
+    let gennaio = finanze
+        .patrimonio_annuale(2026, 2026, 1, Vista::Mese)
+        .expect("lettura");
+    assert_eq!(valore(&gennaio, "Veicoli"), Some(100_000));
+    assert_eq!(peso(&gennaio, "Veicoli"), Some(250));
+}

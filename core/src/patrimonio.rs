@@ -152,6 +152,27 @@ pub struct CategoriaPatrimonioAnnuale {
     /// Somma dei Valori delle sue Voci in ogni periodo; `None` se nessuna
     /// Voce ha un Valore nel periodo.
     pub subtotali: Vec<Option<Importo>>,
+    /// Le Statistiche per categoria nel periodo della Sintesi del Patrimonio;
+    /// `None` se l'anno non ha Sintesi.
+    pub sintesi: Option<SintesiCategoria>,
+}
+
+/// La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`]: la
+/// parte sintesi delle Statistiche per categoria.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SintesiCategoria {
+    /// Somma dei Valori delle sue Voci nel periodo; `None` se nessuna Voce vi
+    /// ha un Valore.
+    pub valore: Option<Importo>,
+    /// Manca il Valore di una sua Voce che nel periodo esiste. Rende parziale
+    /// anche il Peso.
+    pub parziale: bool,
+    /// Il Peso: `valore` in millesimi del totale del suo lato nel periodo
+    /// (500 = 50,0 %), arrotondato al più vicino; `None` senza `valore` o se
+    /// il totale del lato è zero o assente.
+    pub peso_per_mille: Option<i64>,
 }
 
 /// Una riga della tabella.
@@ -273,6 +294,9 @@ pub(crate) fn annuale(
     variazioni(conn, anno, corrente, &mut periodi)?;
     copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
     let sintesi = sintesi(conn, anno, corrente, &periodi, &lati)?;
+    if let Some(sintesi) = &sintesi {
+        sintesi_categorie(&periodi, sintesi, &mut lati);
+    }
     Ok(PatrimonioAnnuale {
         anno,
         vista,
@@ -377,6 +401,7 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
                 archiviata: riga.get("archiviata")?,
                 voci: Vec::new(),
                 subtotali: vec![None; periodi],
+                sintesi: None,
             });
         }
         let categoria = categorie.last_mut().expect("appena aggiunta");
@@ -744,6 +769,34 @@ fn sintesi(
         variazione_passivita: variazione_lato(Lato::Passivita),
         serie: periodi.iter().map(|p| p.netto).collect(),
     }))
+}
+
+/// Valore, parzialità e Peso di ogni Categoria patrimoniale nel periodo della
+/// Sintesi. Una Categoria è parziale se una delle Voci mancanti del periodo è
+/// sua.
+fn sintesi_categorie(
+    periodi: &[PeriodoPatrimonio],
+    sintesi: &SintesiPatrimonio,
+    lati: &mut [LatoPatrimonio],
+) {
+    let indice = usize::try_from(sintesi.periodo).expect("al più 12 periodi");
+    let mancanti = &periodi[indice].voci_mancanti;
+    for lato in lati {
+        let totale = lato.totali[indice].map(Importo::centesimi);
+        for categoria in &mut lato.categorie {
+            let valore = categoria.subtotali[indice];
+            categoria.sintesi = Some(SintesiCategoria {
+                valore,
+                parziale: categoria
+                    .voci
+                    .iter()
+                    .any(|v| mancanti.iter().any(|m| m.id == v.id)),
+                peso_per_mille: valore
+                    .zip(totale)
+                    .and_then(|(valore, totale)| per_mille(valore.centesimi(), totale)),
+            });
+        }
+    }
 }
 
 /// Da dove parte la variazione della Sintesi: dicembre dell'anno precedente

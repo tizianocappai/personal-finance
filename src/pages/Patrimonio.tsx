@@ -4,6 +4,7 @@ import { IntestazionePagina } from "@/components/pagina/IntestazionePagina";
 import { GraficoAndamentoNetto } from "@/components/patrimonio/GraficoAndamentoNetto";
 import { RiquadriPatrimonio } from "@/components/patrimonio/RiquadriPatrimonio";
 import { SceltaVista } from "@/components/patrimonio/SceltaVista";
+import { StatistichePerCategoria } from "@/components/patrimonio/StatistichePerCategoria";
 import { type AggiuntaAperta, TabellaPatrimonio } from "@/components/patrimonio/TabellaPatrimonio";
 import { SceltaAnno } from "@/components/riepilogo/SceltaAnno";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export function PaginaPatrimonio() {
           {dati && !senzaVoci && <RiquadriPatrimonio patrimonio={dati} />}
           {/* Fuori dall'attesa del dato annuale: cambiando anno o vista resta montato e si sposta solo la banda. */}
           {conAndamento && <GraficoAndamentoNetto mesi={mesiAndamento} anno={anno} />}
+          {dati && !senzaVoci && <StatistichePerCategoria patrimonio={dati} />}
           {!dati || !categorie.data ? (
             <p role="status" className="py-12 text-center text-muted-foreground">
               Caricamento del patrimonio…

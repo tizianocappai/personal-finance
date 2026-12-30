@@ -41,6 +41,11 @@ const percento = new Intl.NumberFormat("it-IT", {
   maximumFractionDigits: 1,
 });
 
+/** Millesimi senza segno, per una quota: `500` → `50,0%`. */
+export function formattaPerMille(perMille: number): string {
+  return percento.format(perMille / 1000);
+}
+
 /** Millesimi con segno: `200` → `+20,0%`, `-5` → `−0,5%`, `0` → `0,0%`. */
 export function formattaPerMilleConSegno(perMille: number): string {
   return conSegno(perMille, (v) => percento.format(v / 1000));

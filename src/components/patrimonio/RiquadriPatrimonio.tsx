@@ -127,7 +127,7 @@ function aPeriodo(periodo: PeriodoPatrimonio, anno: number) {
 }
 
 /** Il lato non ha Valori nel periodo: trattino a schermo, testo per lo screen reader. */
-function SenzaValori() {
+export function SenzaValori() {
   return (
     <>
       <span aria-hidden="true" className="text-muted-foreground/50">

@@ -30,8 +30,8 @@ pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
     AndamentoPatrimonio, CategoriaPatrimonioAnnuale, LatoPatrimonio, MeseAndamento,
-    PatrimonioAnnuale, PeriodoPatrimonio, SintesiPatrimonio, Variazione, Vista, VoceMancante,
-    VocePatrimonioAnnuale,
+    PatrimonioAnnuale, PeriodoPatrimonio, SintesiCategoria, SintesiPatrimonio, Variazione, Vista,
+    VoceMancante, VocePatrimonioAnnuale,
 };
 pub use riepilogo::{
     Estremo, MeseRiepilogo, RiepilogoAnnuale, Statistica, StatisticheMensili, TotaleRiepilogo,
