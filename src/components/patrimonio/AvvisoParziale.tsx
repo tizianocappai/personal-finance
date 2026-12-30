@@ -6,8 +6,9 @@ import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigg
 
 /**
  * Indicatore «parziale» sotto il Patrimonio netto (o la Variazione) di un
- * periodo, o accanto al Valore di una Categoria nelle Statistiche per categoria: è un bottone (raggiungibile con Tab) che apre l'elenco delle Voci a
- * cui manca il Valore, preceduto dalla `nota` se c'è. Icona e testo, non solo
+ * periodo, o accanto al Valore di una Categoria nelle Statistiche per
+ * categoria: è un bottone (raggiungibile con Tab) che apre l'elenco delle Voci
+ * a cui manca il Valore, preceduto dalla `nota` se c'è. Icona e testo, non solo
  * colore: l'importo ha già il suo colore di segno.
  */
 export function AvvisoParziale({

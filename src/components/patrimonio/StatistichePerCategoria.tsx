@@ -2,12 +2,20 @@ import type { CategoriaPatrimonioAnnuale } from "@/bindings/CategoriaPatrimonioA
 import type { EstremoCategoria } from "@/bindings/EstremoCategoria";
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import { PeriodoAbbreviato } from "@/components/pagina/PeriodoAbbreviato";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
-import { SenzaValori } from "@/components/patrimonio/RiquadriPatrimonio";
-import { coloreSaldo, formattaEuro, formattaPerMille, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
+import { ImportoVariazione } from "@/components/patrimonio/ImportoVariazione";
+import { SenzaValori } from "@/components/patrimonio/SenzaValori";
+import { formattaEuro, formattaPerMille } from "@/lib/formato";
 import { NOMI_LATO, nomePeriodo } from "@/lib/patrimonio";
 
 const ID_TITOLO = "titolo-statistiche-per-categoria";
+
+/** Le colonne dopo quella della Categoria, nell'ordine delle celle di `RigaCategoria`. */
+const COLONNE = ["Valore", "Variazione", "Peso", "Media", "Mediana", "Massimo", "Minimo"] as const;
+
+/** «(parziale)» dopo una cifra parziale. */
+const PARZIALE = <span className="font-normal text-muted-foreground"> (parziale)</span>;
 
 /**
  * Statistiche per categoria: una riga per Categoria patrimoniale dell'anno,
@@ -38,18 +46,9 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
               <th scope="col" className="sticky left-0 bg-background px-3 py-2 text-left font-medium">
                 Categoria
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                Valore
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                Variazione
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                Peso
-              </th>
-              {["Media", "Mediana", "Massimo", "Minimo"].map((nome) => (
-                <th key={nome} scope="col" className="px-3 py-2 text-right font-medium">
-                  {nome}
+              {COLONNE.map((colonna) => (
+                <th key={colonna} scope="col" className="px-3 py-2 text-right font-medium">
+                  {colonna}
                 </th>
               ))}
             </tr>
@@ -61,7 +60,7 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
                 <tr>
                   <th
                     scope="rowgroup"
-                    colSpan={8}
+                    colSpan={COLONNE.length + 1}
                     className="sticky left-0 bg-background px-3 pt-4 pb-1 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                   >
                     {NOMI_LATO[lato.lato]}
@@ -87,8 +86,8 @@ export function StatistichePerCategoria({ patrimonio }: { patrimonio: Patrimonio
 
 /**
  * Una Categoria: nome, Valore (con l'avviso se parziale), Variazione (colore
- * del segno invertito per le Passività), Peso e statistiche annuali; trattino
- * dove manca.
+ * del segno invertito per le Passività) e Peso, con «(parziale)» se lo sono,
+ * e statistiche annuali; trattino dove manca.
  */
 function RigaCategoria({
   categoria,
@@ -108,11 +107,11 @@ function RigaCategoria({
   const idVoci = new Set(categoria.voci.map((v) => v.id));
   return (
     <tr className="border-b">
-      <th scope="row" className="sticky left-0 bg-background px-3 py-2.5 text-left font-medium">
+      <th scope="row" className="sticky left-0 bg-background px-3 py-2 text-left font-medium">
         {categoria.nome}
         {categoria.archiviata && <span className="ml-2 text-xs font-normal text-muted-foreground">(archiviata)</span>}
       </th>
-      <td className="px-3 py-2.5 text-right">
+      <td className="px-3 py-2 text-right font-medium">
         <span className="inline-flex items-center gap-2">
           {nelPeriodo?.parziale && (
             <AvvisoParziale
@@ -125,26 +124,30 @@ function RigaCategoria({
           {nelPeriodo?.valore == null ? <SenzaValori /> : formattaEuro(nelPeriodo.valore)}
         </span>
       </td>
-      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+      <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
         {variazione === null ? (
           <SenzaValori />
         ) : (
           <>
-            <span className={coloreSaldo(passivita ? -variazione.delta : variazione.delta)}>
-              {formattaSaldo(variazione.delta)}
-              {variazione.perMille !== null && ` (${formattaPerMilleConSegno(variazione.perMille)})`}
-            </span>
-            {variazione.parziale && <span className="text-muted-foreground"> (parziale)</span>}
+            <ImportoVariazione variazione={variazione} invertiColore={passivita} />
+            {variazione.parziale && PARZIALE}
           </>
         )}
       </td>
-      <td className="px-3 py-2.5 text-right">
-        {nelPeriodo?.pesoPerMille == null ? <SenzaValori /> : formattaPerMille(nelPeriodo.pesoPerMille)}
+      <td className="px-3 py-2 text-right whitespace-nowrap">
+        {nelPeriodo?.pesoPerMille == null ? (
+          <SenzaValori />
+        ) : (
+          <>
+            {formattaPerMille(nelPeriodo.pesoPerMille)}
+            {nelPeriodo.parziale && PARZIALE}
+          </>
+        )}
       </td>
-      <td className="px-3 py-2.5 text-right">
+      <td className="px-3 py-2 text-right font-medium">
         {statistiche ? formattaEuro(statistiche.media) : <SenzaValori />}
       </td>
-      <td className="px-3 py-2.5 text-right">
+      <td className="px-3 py-2 text-right font-medium">
         {statistiche ? formattaEuro(statistiche.mediana) : <SenzaValori />}
       </td>
       <CellaEstremo estremo={statistiche?.massimo} periodi={periodi} />
@@ -153,20 +156,20 @@ function RigaCategoria({
   );
 }
 
-/** Massimo o minimo e, abbreviato, il periodo in cui cade (per esteso allo screen reader); trattino senza valore. */
+/** Massimo o minimo col periodo in cui cade («T1» in vista Trimestre); trattino senza valore. */
 function CellaEstremo({ estremo, periodi }: { estremo: EstremoCategoria | undefined; periodi: PeriodoPatrimonio[] }) {
   const periodo = estremo ? periodi[estremo.periodo] : undefined;
   return (
-    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+    <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
       {!estremo || !periodo ? (
         <SenzaValori />
       ) : (
         <>
           {formattaEuro(estremo.importo)}
-          <span aria-hidden="true" className="ml-1.5 text-xs text-muted-foreground">
-            · {periodo.trimestre === null ? nomePeriodo(periodo).slice(0, 3).toLowerCase() : `T${periodo.trimestre}`}
-          </span>
-          <span className="sr-only">, {nomePeriodo(periodo).toLowerCase()}</span>
+          <PeriodoAbbreviato
+            nome={nomePeriodo(periodo)}
+            abbreviato={periodo.trimestre === null ? undefined : `T${periodo.trimestre}`}
+          />
         </>
       )}
     </td>

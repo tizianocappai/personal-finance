@@ -2,10 +2,11 @@ import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import type { Variazione } from "@/bindings/Variazione";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
+import { ImportoVariazione } from "@/components/patrimonio/ImportoVariazione";
+import { SenzaValori } from "@/components/patrimonio/SenzaValori";
 import { PeriodoETotali } from "@/components/pagina/PeriodoETotali";
-import { coloreSaldo, formattaEuro, formattaPerMilleConSegno, formattaSaldo } from "@/lib/formato";
+import { formattaEuro, formattaSaldo } from "@/lib/formato";
 import { nomePeriodo } from "@/lib/patrimonio";
-import { cn } from "@/lib/utils";
 
 /**
  * I tre totali sopra la tabella, sotto il nome del periodo: Attività, Passività e Patrimonio netto
@@ -74,16 +75,12 @@ function RigaVariazione({
   invertiColore?: boolean;
 }) {
   if (variazione === null) return null;
-  const { delta, perMille, parziale } = variazione;
   return (
     <>
-      <span className={cn("font-semibold tabular-nums", coloreSaldo(invertiColore ? -delta : delta))}>
-        {formattaSaldo(delta)}
-        {perMille !== null && ` (${formattaPerMilleConSegno(perMille)})`}
-      </span>
+      <ImportoVariazione variazione={variazione} invertiColore={invertiColore} className="font-semibold tabular-nums" />
       <span className="block">
         rispetto {partenza}
-        {parziale && " (parziale)"}
+        {variazione.parziale && " (parziale)"}
       </span>
     </>
   );
@@ -124,16 +121,4 @@ function SenzaSintesi({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
 /** «a marzo 2026», ma «al 1° trimestre 2026». */
 function aPeriodo(periodo: PeriodoPatrimonio, anno: number) {
   return `${periodo.trimestre === null ? "a" : "al"} ${nomePeriodo(periodo).toLowerCase()} ${anno}`;
-}
-
-/** Il lato non ha Valori nel periodo: trattino a schermo, testo per lo screen reader. */
-export function SenzaValori() {
-  return (
-    <>
-      <span aria-hidden="true" className="text-muted-foreground/50">
-        –
-      </span>
-      <span className="sr-only">nessun valore</span>
-    </>
-  );
 }

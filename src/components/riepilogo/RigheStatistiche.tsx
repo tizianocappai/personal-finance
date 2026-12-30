@@ -1,5 +1,6 @@
 import type { Statistica } from "@/bindings/Statistica";
 import type { StatisticheMensili } from "@/bindings/StatisticheMensili";
+import { PeriodoAbbreviato } from "@/components/pagina/PeriodoAbbreviato";
 import { Trattino } from "@/components/riepilogo/ImportoCliccabile";
 import { MESI } from "@/lib/filtro";
 import { formattaNumero, formattaNumeroConSegno } from "@/lib/formato";
@@ -74,14 +75,7 @@ function Cella({
       ) : (
         <>
           {formatta(valore.importo)}
-          {mese && (
-            <>
-              <span aria-hidden="true" className="ml-1.5 text-xs text-muted-foreground">
-                · {mese.slice(0, 3).toLowerCase()}
-              </span>
-              <span className="sr-only">, {mese.toLowerCase()}</span>
-            </>
-          )}
+          {mese && <PeriodoAbbreviato nome={mese} />}
         </>
       )}
     </td>
