@@ -29,8 +29,8 @@ pub use errore::{CodiceErrore, Errore, ErroreApp};
 pub use importo::Importo;
 pub use movimento::{FiltroConto, FiltroMovimenti, Movimento, NuovoMovimento, TotaliMovimenti};
 pub use patrimonio::{
-    AndamentoPatrimonio, CategoriaPatrimonioAnnuale, EstremoCategoria, LatoPatrimonio,
-    MeseAndamento, PatrimonioAnnuale, PeriodoPatrimonio, SintesiCategoria, SintesiPatrimonio,
+    AndamentoPatrimonio, CategoriaNelPeriodo, CategoriaPatrimonioAnnuale, EstremoCategoria,
+    LatoPatrimonio, MeseAndamento, PatrimonioAnnuale, PeriodoPatrimonio, SintesiPatrimonio,
     StatisticheCategoria, Variazione, Vista, VoceMancante, VocePatrimonioAnnuale,
 };
 pub use riepilogo::{

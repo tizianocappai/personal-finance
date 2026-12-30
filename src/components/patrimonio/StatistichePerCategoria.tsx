@@ -103,8 +103,8 @@ function RigaCategoria({
   nome: string;
   passivita: boolean;
 }) {
-  const { sintesi, statistiche } = categoria;
-  const variazione = sintesi?.variazione ?? null;
+  const { nelPeriodo, statistiche } = categoria;
+  const variazione = nelPeriodo?.variazione ?? null;
   const idVoci = new Set(categoria.voci.map((v) => v.id));
   return (
     <tr className="border-b">
@@ -114,7 +114,7 @@ function RigaCategoria({
       </th>
       <td className="px-3 py-2.5 text-right">
         <span className="inline-flex items-center gap-2">
-          {sintesi?.parziale && (
+          {nelPeriodo?.parziale && (
             <AvvisoParziale
               nomePeriodo={`${categoria.nome}, ${nome}`}
               oggetto="Valore"
@@ -122,7 +122,7 @@ function RigaCategoria({
               voci={periodo.vociMancanti.filter((v) => idVoci.has(v.id))}
             />
           )}
-          {sintesi?.valore == null ? <SenzaValori /> : formattaEuro(sintesi.valore)}
+          {nelPeriodo?.valore == null ? <SenzaValori /> : formattaEuro(nelPeriodo.valore)}
         </span>
       </td>
       <td className="px-3 py-2.5 text-right whitespace-nowrap">
@@ -139,7 +139,7 @@ function RigaCategoria({
         )}
       </td>
       <td className="px-3 py-2.5 text-right">
-        {sintesi?.pesoPerMille == null ? <SenzaValori /> : formattaPerMille(sintesi.pesoPerMille)}
+        {nelPeriodo?.pesoPerMille == null ? <SenzaValori /> : formattaPerMille(nelPeriodo.pesoPerMille)}
       </td>
       <td className="px-3 py-2.5 text-right">
         {statistiche ? formattaEuro(statistiche.media) : <SenzaValori />}

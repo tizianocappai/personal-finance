@@ -3,10 +3,10 @@ import type { Importo } from "./Importo";
 import type { Variazione } from "./Variazione";
 
 /**
- * La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`]: la
- * parte sintesi delle Statistiche per categoria.
+ * La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`], con la
+ * stessa partenza: Valore, Variazione e Peso.
  */
-export type SintesiCategoria = { 
+export type CategoriaNelPeriodo = { 
 /**
  * Somma dei Valori delle sue Voci nel periodo; `None` se nessuna Voce vi
  * ha un Valore.

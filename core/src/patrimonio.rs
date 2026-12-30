@@ -139,6 +139,7 @@ pub struct LatoPatrimonio {
 
 /// Una Categoria patrimoniale nella tabella dell'anno.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CategoriaPatrimonioAnnuale {
     pub id: i64,
@@ -152,11 +153,14 @@ pub struct CategoriaPatrimonioAnnuale {
     /// Somma dei Valori delle sue Voci in ogni periodo; `None` se nessuna
     /// Voce ha un Valore nel periodo.
     pub subtotali: Vec<Option<Importo>>,
-    /// Le Statistiche per categoria nel periodo della Sintesi del Patrimonio;
-    /// `None` se l'anno non ha Sintesi.
-    pub sintesi: Option<SintesiCategoria>,
-    /// Le Statistiche per categoria sull'anno; `None` se nessun periodo è
-    /// valido (non futuro, con Valori e non parziale per la Categoria).
+    /// Valore, Variazione e Peso della Categoria nel periodo della Sintesi del
+    /// Patrimonio, prima parte delle sue Statistiche per categoria; `None` se
+    /// l'anno non ha Sintesi.
+    pub nel_periodo: Option<CategoriaNelPeriodo>,
+    /// Media, mediana, massimo e minimo del Valore della Categoria sui
+    /// periodi validi dell'anno, seconda parte delle sue Statistiche per
+    /// categoria; `None` se nessun periodo è valido (non futuro, con Valori e
+    /// non parziale per la Categoria).
     pub statistiche: Option<StatisticheCategoria>,
 }
 
@@ -186,12 +190,12 @@ pub struct EstremoCategoria {
     pub periodo: u32,
 }
 
-/// La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`]: la
-/// parte sintesi delle Statistiche per categoria.
+/// La Categoria patrimoniale nel periodo della [`SintesiPatrimonio`], con la
+/// stessa partenza: Valore, Variazione e Peso.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SintesiCategoria {
+pub struct CategoriaNelPeriodo {
     /// Somma dei Valori delle sue Voci nel periodo; `None` se nessuna Voce vi
     /// ha un Valore.
     pub valore: Option<Importo>,
@@ -326,10 +330,14 @@ pub(crate) fn annuale(
     parziali(conn, anno, corrente, &lati, &mut periodi)?;
     variazioni(conn, anno, corrente, &mut periodi)?;
     copie_disponibili(conn, anno, corrente, vista, &mut periodi)?;
-    let sintesi = sintesi(conn, anno, corrente, &periodi, &lati)?;
-    if let Some(sintesi) = &sintesi {
-        sintesi_categorie(conn, anno, &periodi, sintesi, &mut lati)?;
-    }
+    let sintesi = match sintesi(conn, anno, corrente, &periodi, &lati)? {
+        Some((sintesi, partenza)) => {
+            let indice = usize::try_from(sintesi.periodo).expect("al più 12 periodi");
+            categorie_nel_periodo(conn, anno, &periodi, indice, partenza.as_ref(), &mut lati)?;
+            Some(sintesi)
+        }
+        None => None,
+    };
     statistiche_categorie(anno, corrente, &periodi, &mut lati);
     Ok(PatrimonioAnnuale {
         anno,
@@ -435,7 +443,7 @@ fn righe(conn: &Connection, anno: i32, periodi: usize) -> Result<Vec<LatoPatrimo
                 archiviata: riga.get("archiviata")?,
                 voci: Vec::new(),
                 subtotali: vec![None; periodi],
-                sintesi: None,
+                nel_periodo: None,
                 statistiche: None,
             });
         }
@@ -729,14 +737,14 @@ fn copie_disponibili(
 /// La sintesi sull'ultimo periodo con un netto (quindi non futuro e con almeno
 /// un Valore), a pipeline completata, confrontata con dicembre dell'anno
 /// precedente o, se quel dicembre non ha Valori, col primo periodo dell'anno
-/// con un netto.
+/// con un netto. Dà anche la [`Partenza`], che le Categorie riusano.
 fn sintesi(
     conn: &Connection,
     anno: i32,
     corrente: MeseCorrente,
     periodi: &[PeriodoPatrimonio],
     lati: &[LatoPatrimonio],
-) -> Result<Option<SintesiPatrimonio>, Errore> {
+) -> Result<Option<(SintesiPatrimonio, Option<Partenza>)>, Errore> {
     let Some(indice) = periodi.iter().rposition(|p| p.netto.is_some()) else {
         return Ok(None);
     };
@@ -786,7 +794,7 @@ fn sintesi(
             prima.map(|t| (t, partenza.parziale)),
         )
     };
-    Ok(Some(SintesiPatrimonio {
+    let sintesi = SintesiPatrimonio {
         periodo: u32::try_from(indice).expect("al più 12 periodi"),
         attivita: totale(Lato::Attivita, indice).map(Importo::da_centesimi),
         passivita: totale(Lato::Passivita, indice).map(Importo::da_centesimi),
@@ -803,22 +811,22 @@ fn sintesi(
         variazione_attivita: variazione_lato(Lato::Attivita),
         variazione_passivita: variazione_lato(Lato::Passivita),
         serie: periodi.iter().map(|p| p.netto).collect(),
-    }))
+    };
+    Ok(Some((sintesi, partenza)))
 }
 
 /// Valore, parzialità, Variazione e Peso di ogni Categoria patrimoniale nel
-/// periodo della Sintesi. La Variazione parte dalla stessa partenza della
-/// Sintesi.
-fn sintesi_categorie(
+/// periodo `indice` della Sintesi, con la Variazione dalla stessa `partenza`.
+fn categorie_nel_periodo(
     conn: &Connection,
     anno: i32,
     periodi: &[PeriodoPatrimonio],
-    sintesi: &SintesiPatrimonio,
+    indice: usize,
+    partenza: Option<&Partenza>,
     lati: &mut [LatoPatrimonio],
 ) -> Result<(), Errore> {
-    let indice = usize::try_from(sintesi.periodo).expect("al più 12 periodi");
-    let dicembre_precedente = match (sintesi.netto_di_partenza, sintesi.periodo_di_partenza) {
-        (Some(_), None) => categorie_del_mese(conn, anno - 1, 12)?,
+    let dicembre_precedente = match partenza {
+        Some(Partenza { periodo: None, .. }) => categorie_del_mese(conn, anno - 1, 12)?,
         _ => HashMap::new(),
     };
     for lato in lati {
@@ -826,23 +834,19 @@ fn sintesi_categorie(
         for categoria in &mut lato.categorie {
             let valore = categoria.subtotali[indice];
             let parziale = parziale_nel_periodo(categoria, &periodi[indice]);
-            let partenza = match (sintesi.netto_di_partenza, sintesi.periodo_di_partenza) {
-                (Some(_), None) => dicembre_precedente.get(&categoria.id).copied(),
-                (_, Some(primo)) => {
-                    let primo = usize::try_from(primo).expect("al più 12 periodi");
-                    categoria.subtotali[primo].map(|v| {
-                        (
-                            v.centesimi(),
-                            parziale_nel_periodo(categoria, &periodi[primo]),
-                        )
-                    })
-                }
-                (None, None) => None,
-            };
-            categoria.sintesi = Some(SintesiCategoria {
+            let prima = partenza.and_then(|p| match p.periodo {
+                None => dicembre_precedente.get(&categoria.id).copied(),
+                Some(primo) => categoria.subtotali[primo].map(|v| {
+                    (
+                        v.centesimi(),
+                        parziale_nel_periodo(categoria, &periodi[primo]),
+                    )
+                }),
+            });
+            categoria.nel_periodo = Some(CategoriaNelPeriodo {
                 valore,
                 parziale,
-                variazione: variazione(valore.map(|v| (v.centesimi(), parziale)), partenza),
+                variazione: variazione(valore.map(|v| (v.centesimi(), parziale)), prima),
                 peso_per_mille: valore
                     .zip(totale)
                     .and_then(|(valore, totale)| per_mille(valore.centesimi(), totale)),
@@ -871,36 +875,38 @@ fn categorie_del_mese(
     anno: i32,
     mese: u32,
 ) -> Result<HashMap<i64, (i64, bool)>, Errore> {
+    let mut stmt = conn.prepare(
+        "SELECT v.categoria_id, SUM(x.centesimi)
+         FROM valore x
+         JOIN voce_patrimoniale v ON v.id = x.voce_id
+         WHERE x.anno = ?1 AND x.mese = ?2
+         GROUP BY v.categoria_id",
+    )?;
+    let valori: HashMap<i64, i64> = stmt
+        .query_map(params![anno, mese], |riga| Ok((riga.get(0)?, riga.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let esistenze = esistenze(conn)?;
     let mese_assoluto = mese_assoluto(anno, mese);
     let mut stmt = conn.prepare(
-        "SELECT v.id, v.categoria_id, x.centesimi
+        "SELECT v.id, v.categoria_id
          FROM voce_patrimoniale v
-         LEFT JOIN valore x ON x.voce_id = v.id AND x.anno = ?1 AND x.mese = ?2",
+         WHERE NOT EXISTS (SELECT 1 FROM valore x
+                           WHERE x.voce_id = v.id AND x.anno = ?1 AND x.mese = ?2)",
     )?;
-    let righe = stmt
+    let senza_valore = stmt
         .query_map(params![anno, mese], |riga| {
-            Ok((
-                riga.get::<_, i64>(0)?,
-                riga.get::<_, i64>(1)?,
-                riga.get::<_, Option<i64>>(2)?,
-            ))
+            Ok((riga.get::<_, i64>(0)?, riga.get::<_, i64>(1)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let mut valori: HashMap<i64, i64> = HashMap::new();
-    let mut parziali = HashSet::new();
-    for (voce, categoria, centesimi) in righe {
-        match centesimi {
-            Some(centesimi) => *valori.entry(categoria).or_default() += centesimi,
-            None if esistenze
-                .get(&voce)
-                .is_some_and(|e| e.esiste_in(mese_assoluto)) =>
-            {
-                parziali.insert(categoria);
-            }
-            None => {}
-        }
-    }
+    let parziali: HashSet<i64> = senza_valore
+        .into_iter()
+        .filter(|(voce, _)| {
+            esistenze
+                .get(voce)
+                .is_some_and(|e| e.esiste_in(mese_assoluto))
+        })
+        .map(|(_, categoria)| categoria)
+        .collect();
     Ok(valori
         .into_iter()
         .map(|(categoria, valore)| (categoria, (valore, parziali.contains(&categoria))))

@@ -40,26 +40,26 @@ fn categoria<'a>(patrimonio: &'a PatrimonioAnnuale, nome: &str) -> &'a Categoria
 
 fn valore(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<i64> {
     categoria(patrimonio, nome)
-        .sintesi
+        .nel_periodo
         .as_ref()
-        .expect("sintesi della categoria")
+        .expect("categoria nel periodo della Sintesi")
         .valore
         .map(Importo::centesimi)
 }
 
 fn peso(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<i64> {
     categoria(patrimonio, nome)
-        .sintesi
+        .nel_periodo
         .as_ref()
-        .expect("sintesi della categoria")
+        .expect("categoria nel periodo della Sintesi")
         .peso_per_mille
 }
 
 fn parziale(patrimonio: &PatrimonioAnnuale, nome: &str) -> bool {
     categoria(patrimonio, nome)
-        .sintesi
+        .nel_periodo
         .as_ref()
-        .expect("sintesi della categoria")
+        .expect("categoria nel periodo della Sintesi")
         .parziale
 }
 
@@ -193,7 +193,7 @@ fn un_anno_senza_sintesi_non_ha_statistiche_per_categoria() {
         .expect("lettura");
 
     assert_eq!(patrimonio.sintesi, None);
-    assert_eq!(categoria(&patrimonio, "Liquidità").sintesi, None);
+    assert_eq!(categoria(&patrimonio, "Liquidità").nel_periodo, None);
 }
 
 #[test]
@@ -256,9 +256,9 @@ fn una_categoria_archiviata_con_una_voce_chiusa_nell_anno_ha_le_sue_statistiche(
 
 fn variazione_di(patrimonio: &PatrimonioAnnuale, nome: &str) -> Option<Variazione> {
     categoria(patrimonio, nome)
-        .sintesi
+        .nel_periodo
         .as_ref()
-        .expect("sintesi della categoria")
+        .expect("categoria nel periodo della Sintesi")
         .variazione
 }
 
