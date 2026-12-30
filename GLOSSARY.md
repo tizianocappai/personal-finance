@@ -104,6 +104,19 @@ _Da evitare_: modalità, granularità.
 I tre totali sopra la tabella del **Patrimonio** (Attività, Passività, **Patrimonio netto**): riassumono l'ultimo periodo non futuro dell'anno con almeno un Valore, ognuno con la sua variazione da inizio anno (rispetto a dicembre dell'anno prima o, se non ha Valori, al primo periodo dell'anno con un netto).
 _Da evitare_: recap; riepilogo (è il **Riepilogo annuale** dei Movimenti).
 
+## Statistiche per categoria
+
+Nel **Patrimonio**, una riga per ogni **Categoria patrimoniale** dell'anno (le stesse della tabella, archiviate comprese), divise tra **Attività** e **Passività**. Ogni riga ha due parti:
+- la sintesi della Categoria: il suo **Valore** (somma dei Valori delle sue Voci), la sua **Variazione** e il suo **Peso**, nello stesso periodo e con la stessa partenza della **Sintesi del Patrimonio**. Una Categoria senza Valori alla partenza non ha Variazione;
+- media, mediana, massimo e minimo del Valore della Categoria sui periodi non futuri dell'anno nella **Vista** scelta, contando solo i periodi in cui la Categoria ha Valori e non è **parziale**. Massimo e minimo indicano anche il periodo in cui cadono (a parità, il primo).
+
+Una Categoria patrimoniale è **parziale** in un periodo quando manca il Valore di una sua Voce che in quel periodo esiste; con lei sono parziali anche la sua Variazione e il suo Peso.
+_Da evitare_: KPI, analisi; riepilogo per categoria; sintesi per categoria (la **Sintesi del Patrimonio** è un'altra cosa).
+
+## Peso
+
+La quota del **Valore** di una **Categoria patrimoniale** sul totale del suo lato (**Attività** o **Passività**) nello stesso periodo, in percentuale. Se il totale del lato è zero, il Peso non c'è.
+
 ## Andamento del Patrimonio netto
 
 Il **Patrimonio netto** di ogni mese, dal primo mese con un **Valore** al mese corrente, su tutti gli anni. È sempre mensile, indipendente dalla **Vista**; un mese senza Valori non ha netto (non vale zero e non eredita il mese prima), i mesi futuri non ne fanno parte. Ogni mese porta la sua parzialità e la **Variazione** rispetto al mese prima.
