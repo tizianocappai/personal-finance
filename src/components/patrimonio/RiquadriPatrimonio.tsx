@@ -1,12 +1,11 @@
 import type { PatrimonioAnnuale } from "@/bindings/PatrimonioAnnuale";
-import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
 import type { Variazione } from "@/bindings/Variazione";
 import { AvvisoParziale } from "@/components/patrimonio/AvvisoParziale";
 import { ImportoVariazione } from "@/components/patrimonio/ImportoVariazione";
 import { SenzaValori } from "@/components/patrimonio/SenzaValori";
 import { PeriodoETotali } from "@/components/pagina/PeriodoETotali";
 import { formattaEuro, formattaSaldo } from "@/lib/formato";
-import { nomePeriodo } from "@/lib/patrimonio";
+import { nomePeriodo, partenzaSintesi } from "@/lib/patrimonio";
 
 /**
  * I tre totali sopra la tabella, sotto il nome del periodo: Attività, Passività e Patrimonio netto
@@ -23,9 +22,7 @@ export function RiquadriPatrimonio({ patrimonio }: { patrimonio: PatrimonioAnnua
   // `core` dà sempre la posizione di un periodo esistente.
   if (!periodo) return null;
   const nome = nomePeriodo(periodo);
-  const primo = sintesi.periodoDiPartenza === null ? undefined : periodi[sintesi.periodoDiPartenza];
-  // Senza un primo periodo, la partenza è dicembre dell'anno prima.
-  const partenza = primo ? aPeriodo(primo, anno) : `a dicembre ${anno - 1}`;
+  const partenza = partenzaSintesi(sintesi, periodi, anno);
 
   return (
     <PeriodoETotali
@@ -116,9 +113,4 @@ function SenzaSintesi({ patrimonio }: { patrimonio: PatrimonioAnnuale }) {
       <p className="mx-auto mt-1 max-w-prose">{testo}</p>
     </div>
   );
-}
-
-/** «a marzo 2026», ma «al 1° trimestre 2026». */
-function aPeriodo(periodo: PeriodoPatrimonio, anno: number) {
-  return `${periodo.trimestre === null ? "a" : "al"} ${nomePeriodo(periodo).toLowerCase()} ${anno}`;
 }

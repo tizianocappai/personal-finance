@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import type { Lato } from "@/bindings/Lato";
 import type { PeriodoPatrimonio } from "@/bindings/PeriodoPatrimonio";
+import type { SintesiPatrimonio } from "@/bindings/SintesiPatrimonio";
 import type { Vista } from "@/bindings/Vista";
 import { MESI } from "@/lib/filtro";
 import { annoDaRicerca } from "@/lib/riepilogo";
@@ -17,6 +18,21 @@ export const NOMI_LATO: Record<Lato, string> = { attivita: "Attività", passivit
 export function nomePeriodo(periodo: PeriodoPatrimonio): string {
   if (periodo.trimestre !== null) return `${periodo.trimestre}° trimestre`;
   return nomeMese(periodo.mese);
+}
+
+/** «a marzo 2026», ma «al 1° trimestre 2026». */
+export function aPeriodo(periodo: PeriodoPatrimonio, anno: number): string {
+  return `${periodo.trimestre === null ? "a" : "al"} ${nomePeriodo(periodo).toLowerCase()} ${anno}`;
+}
+
+/**
+ * La partenza della Variazione della Sintesi, da leggere dopo «rispetto»:
+ * «a dicembre 2025» o, se quel dicembre non ha Valori, il primo periodo
+ * dell'anno con un netto («a febbraio 2026», «al 1° trimestre 2026»).
+ */
+export function partenzaSintesi(sintesi: SintesiPatrimonio, periodi: PeriodoPatrimonio[], anno: number): string {
+  const primo = sintesi.periodoDiPartenza === null ? undefined : periodi[sintesi.periodoDiPartenza];
+  return primo ? aPeriodo(primo, anno) : `a dicembre ${anno - 1}`;
 }
 
 /** Nome del mese (1–12), con l'iniziale maiuscola. */
